@@ -4,7 +4,7 @@
 import './style.css';
 import { parseSoundPref, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
-import { chooseUpgrade, createGame, step, togglePause } from './core/game';
+import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
 import { UPGRADES } from './core/upgrades';
 import { InputController } from './input/input';
@@ -19,7 +19,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 const view = $('view');
 const renderer = new Renderer($<HTMLCanvasElement>('c'));
 const input = new InputController(view);
-const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), pause: $('pauseO') };
+const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO') };
 
 const BEST_KEY = 'night-meadow-best';
 let best = 0;
@@ -103,7 +103,9 @@ function finishRun(s: GameState): void {
     best = s.time;
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
   }
-  $('sum').textContent = `Продержались ${fmt(s.time)}, уровень ${s.player.level}, убито монстров: ${s.kills}.`;
+  const stats = `уровень ${s.player.level}, убито монстров: ${s.kills}.`;
+  $('sum').textContent = `Продержались ${fmt(s.time)}, ${stats}`;
+  $('wonSum').textContent = `Время ${fmt(s.time)}, ${stats}`;
 }
 
 function updateHud(s: GameState): void {
@@ -113,9 +115,8 @@ function updateHud(s: GameState): void {
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
-$('bt').textContent = fmt(best);
-updateSoundButton();
+  $('dn').textContent = fmt(Math.ceil(timeToDawn(s)));
+  $('bt').textContent = fmt(best);
 }
 
 let lastPhase: GameState['phase'] | null = null;
@@ -131,6 +132,7 @@ function frame(now: number): void {
       lastPhase = state.phase;
       if (state.phase === 'levelUp') { renderUpgradeCards(state); showOverlay('levelUp'); }
       else if (state.phase === 'dead') { finishRun(state); showOverlay('dead'); }
+      else if (state.phase === 'won') { finishRun(state); showOverlay('won'); }
       else if (state.phase === 'paused') showOverlay('pause');
       else showOverlay(null);
     }
@@ -146,7 +148,7 @@ addEventListener('keydown', () => sound.unlock(), true);
 
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
-  if (!state || state.phase === 'dead') {
+  if (!state || state.phase === 'dead' || state.phase === 'won') {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
     return;
   }
@@ -157,6 +159,7 @@ addEventListener('blur', () => { if (state?.phase === 'playing') togglePause(sta
 view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
 $('startB').addEventListener('click', startRun);
 $('againB').addEventListener('click', startRun);
+$('againWonB').addEventListener('click', startRun);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 $('bt').textContent = fmt(best);
 updateSoundButton();

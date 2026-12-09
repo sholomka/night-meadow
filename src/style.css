@@ -117,3 +117,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .card small { display: none; }
   .view { aspect-ratio: 3 / 4; }
 }
+.dawn { color: var(--dim); font-size: 0.85em; white-space: nowrap; }
+.over.won { background: linear-gradient(#ffb5474d, #000b 70%); }
+.over.won h2 { color: #ffe2a3; }
