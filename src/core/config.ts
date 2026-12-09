@@ -35,6 +35,7 @@ export const STATS_START: Readonly<Stats> = {
   orbitBlades: 0,
   magnet: 70,
   regen: 0,
+  lightningLevel: 0,
 };
 
 export const BALANCE = {
@@ -76,3 +77,21 @@ export function enemyPool(t: number): EnemyKind[] {
 }
 
 export const nextXpRequirement = (current: number): number => Math.round(current * 1.35 + 3);
+
+/**
+ * Цепная молния. Массивы по уровню оружия: индекс 0 — оружия нет.
+ */
+export const LIGHTNING = {
+  /** Пауза между ударами, секунды. */
+  cooldown: [0, 2.2, 2.0, 1.8, 1.6, 1.4],
+  /** Сколько врагов задевает одна молния. */
+  targets: [0, 3, 4, 5, 6, 7],
+  /** Урон по первой цели. */
+  damage: [0, 4, 5, 6, 7, 8],
+  /** Каждый следующий перескок наносит такую долю урона предыдущего. */
+  damageFalloff: 0.8,
+  /** Как далеко от героя может быть первая цель, пиксели. */
+  radius: 260,
+  /** Как далеко молния перескакивает от предыдущей цели, пиксели. */
+  jumpRadius: 140,
+} as const;

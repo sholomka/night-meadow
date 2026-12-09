@@ -10,6 +10,7 @@ import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
+import { updateLightning } from './systems/lightning';
 
 export { chooseUpgrade } from './systems/progression';
 
@@ -41,6 +42,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     kills: 0,
     spawnTimer: BALANCE.firstSpawnDelay,
     fireTimer: 0,
+    lightningTimer: 0,
     nextId: 1,
     rng: new Rng(options.seed ?? Date.now()),
     upgradeChoices: [],
@@ -58,6 +60,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updatePlayer(state, input, d);
   updateSpawning(state, d);
   updateWeapons(state, d, events);
+  updateLightning(state, d, events);
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
