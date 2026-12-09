@@ -1,0 +1,198 @@
+/**
+ * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
+ * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
+ */
+import { ENEMIES } from '../core/config';
+import type { Enemy, GameEvent, GameState } from '../core/types';
+import { orbitBladePosition } from '../core/systems/weapons';
+import type { Joystick } from '../input/input';
+
+interface FloatText { x: number; y: number; text: string; life: number }
+interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
+
+const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+
+export class Renderer {
+  private g: CanvasRenderingContext2D;
+  private w = 800;
+  private h = 500;
+  private dpr = 1;
+  private camX = 0;
+  private camY = 0;
+  private shake = 0;
+  private texts: FloatText[] = [];
+  private particles: Particle[] = [];
+
+  constructor(private canvas: HTMLCanvasElement) {
+    const g = canvas.getContext('2d');
+    if (!g) throw new Error('Canvas 2D недоступен');
+    this.g = g;
+  }
+
+  /** Подгоняет canvas под размер контейнера; возвращает размер в CSS-пикселях. */
+  resize(width: number, height: number): { w: number; h: number } {
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.w = width;
+    this.h = height;
+    this.canvas.width = Math.round(width * this.dpr);
+    this.canvas.height = Math.round(height * this.dpr);
+    return { w: width, h: height };
+  }
+
+  reset(state: GameState): void {
+    this.camX = state.player.x;
+    this.camY = state.player.y;
+    this.texts = [];
+    this.particles = [];
+    this.shake = 0;
+  }
+
+  handleEvents(events: GameEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'enemyHit') {
+        this.texts.push({ x: ev.x, y: ev.y - 10, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
+      } else if (ev.type === 'enemyKilled') {
+        const color = ENEMIES[ev.kind].color;
+        for (let i = 0; i < 6; i++) {
+          this.particles.push({ x: ev.x, y: ev.y, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160, color, life: 0.4 });
+        }
+      } else if (ev.type === 'playerHit') {
+        this.shake = 0.2;
+      }
+    }
+  }
+
+  /** Анимация эффектов идёт и на паузе выбора улучшения, поэтому отдельно от логики. */
+  updateEffects(dt: number): void {
+    for (const t of this.texts) { t.life -= dt; t.y -= 30 * dt; }
+    for (const p of this.particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    this.texts = this.texts.filter((t) => t.life > 0);
+    this.particles = this.particles.filter((p) => p.life > 0);
+    this.shake = Math.max(0, this.shake - dt);
+  }
+
+  draw(state: GameState, joystick: Joystick | null, joyRadius: number): void {
+    const g = this.g;
+    const { w: W, h: H } = this;
+    const p = state.player;
+    const t = state.time;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.camX += (p.x - this.camX) * 0.15;
+    this.camY += (p.y - this.camY) * 0.15;
+    const sx = this.shake ? (Math.random() - 0.5) * 8 : 0;
+    const sy = this.shake ? (Math.random() - 0.5) * 8 : 0;
+    const ox = W / 2 - this.camX + sx;
+    const oy = H / 2 - this.camY + sy;
+
+    this.drawGround(ox, oy);
+
+    for (const gem of state.gems) {
+      const x = gem.x + ox, y = gem.y + oy;
+      g.fillStyle = gem.value > 3 ? '#ff8ad8' : '#5fd4ff';
+      g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.fill();
+      g.fillStyle = '#ffffff99'; g.fillRect(x - 1, y - 4, 2, 3);
+    }
+
+    for (const e of state.enemies) this.drawEnemy(e, e.x + ox, e.y + oy, t);
+    this.drawHero(state, p.x + ox, p.y + oy);
+
+    for (let i = 0; i < state.stats.orbitBlades; i++) {
+      const o = orbitBladePosition(state, i);
+      g.save(); g.translate(o.x + ox, o.y + oy); g.rotate(o.angle + Math.PI / 2);
+      g.fillStyle = '#bfefff'; g.shadowColor = '#5fd4ff'; g.shadowBlur = 12;
+      g.beginPath(); g.moveTo(0, -12); g.lineTo(5, 0); g.lineTo(0, 12); g.lineTo(-5, 0); g.fill();
+      g.restore();
+    }
+
+    g.shadowColor = '#ffb547'; g.shadowBlur = 14; g.fillStyle = '#ffe2a3';
+    for (const b of state.projectiles) { g.beginPath(); g.arc(b.x + ox, b.y + oy, 5, 0, Math.PI * 2); g.fill(); }
+    g.shadowBlur = 0;
+
+    for (const pt of this.particles) {
+      g.globalAlpha = Math.min(1, pt.life * 3); g.fillStyle = pt.color; g.fillRect(pt.x + ox - 2, pt.y + oy - 2, 4, 4);
+    }
+    g.font = 'bold 14px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.fillStyle = '#fff';
+    for (const tx of this.texts) { g.globalAlpha = Math.min(1, tx.life * 3); g.fillText(tx.text, tx.x + ox, tx.y + oy); }
+    g.globalAlpha = 1;
+
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#000a');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+
+    if (joystick) {
+      const len = Math.hypot(joystick.dx, joystick.dy) || 1;
+      const k = Math.min(joyRadius, len) / len;
+      g.strokeStyle = '#ffffff55'; g.lineWidth = 2;
+      g.beginPath(); g.arc(joystick.x0, joystick.y0, joyRadius, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffffff44';
+      g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  private drawGround(ox: number, oy: number): void {
+    const g = this.g;
+    g.fillStyle = '#16302a'; g.fillRect(0, 0, this.w, this.h);
+    const S = 48;
+    const x0 = Math.floor((this.camX - this.w / 2) / S) - 1;
+    const y0 = Math.floor((this.camY - this.h / 2) / S) - 1;
+    for (let y = y0; y < y0 + this.h / S + 3; y++) {
+      for (let x = x0; x < x0 + this.w / S + 3; x++) {
+        const h = hash(x, y), px = x * S + ox, py = y * S + oy;
+        if (h % 3 === 0) { g.fillStyle = '#1d3a2c'; g.fillRect(px + (h % 30), py + ((h >> 5) % 30), 14, 8); }
+        if (h % 5 === 0) {
+          const bx = px + ((h >> 3) % 40), by = py + ((h >> 7) % 40);
+          g.strokeStyle = '#2f5a3e'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - 3, by - 8); g.moveTo(bx + 4, by); g.lineTo(bx + 5, by - 9); g.stroke();
+        }
+        if (h % 23 === 0) { g.fillStyle = h % 2 ? '#e8d7ff' : '#fff1b8'; g.beginPath(); g.arc(px + 20, py + 20, 2.5, 0, Math.PI * 2); g.fill(); }
+      }
+    }
+  }
+
+  private drawEnemy(e: Enemy, x: number, y: number, t: number): void {
+    const g = this.g;
+    const def = ENEMIES[e.kind];
+    const r = def.radius;
+    const c = e.flash > 0 ? '#fff' : def.color;
+    g.fillStyle = '#0005'; g.beginPath(); g.ellipse(x, y + r * 0.9, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = c;
+    if (e.kind === 'bat') {
+      const wing = Math.sin(t * 18 + e.phase) * 6;
+      g.beginPath();
+      g.moveTo(x, y); g.lineTo(x - r * 1.8, y - 6 + wing); g.lineTo(x - r * 0.6, y + 4);
+      g.moveTo(x, y); g.lineTo(x + r * 1.8, y - 6 + wing); g.lineTo(x + r * 0.6, y + 4);
+      g.fill();
+      g.beginPath(); g.arc(x, y, r * 0.7, 0, Math.PI * 2); g.fill();
+    } else if (e.kind === 'golem') {
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+      g.fillStyle = '#ffffff22'; g.fillRect(x - r, y - r, r * 2, 5);
+      g.fillStyle = '#5a666e'; g.fillRect(x - r + 4, y + 2, 8, 6); g.fillRect(x + 3, y - r + 6, 10, 7);
+    } else {
+      const sq = 1 + Math.sin(t * 6 + e.phase) * 0.08;
+      g.beginPath(); g.ellipse(x, y + 2, r * sq, (r / sq) * 0.85, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff35'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.3, r * 0.3, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#ff4040'; g.fillRect(x - r * 0.4, y - 3, 3, 3); g.fillRect(x + r * 0.4 - 3, y - 3, 3, 3);
+    if (e.kind === 'golem' && e.hp < e.maxHp) {
+      g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4);
+      g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 8, (r * 2 * e.hp) / e.maxHp, 4);
+    }
+  }
+
+  private drawHero(state: GameState, x: number, y: number): void {
+    const g = this.g;
+    const p = state.player;
+    const f = p.facing;
+    g.fillStyle = '#ffb54722'; g.beginPath(); g.arc(x, y, 38, 0, Math.PI * 2); g.fill();
+    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return; // мигание после удара
+    g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y + 14, 11, 4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3a4fa8';
+    g.beginPath(); g.moveTo(x - 11, y + 13); g.lineTo(x + 11, y + 13); g.lineTo(x + 6, y - 4); g.lineTo(x - 6, y - 4); g.fill();
+    g.fillStyle = '#f0c9a0'; g.beginPath(); g.arc(x, y - 8, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2c3a80';
+    g.beginPath(); g.moveTo(x - 10, y - 8); g.lineTo(x + 10, y - 8); g.lineTo(x + f * 4, y - 26); g.fill();
+    g.strokeStyle = '#8b5a2b'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x + f * 13, y + 13); g.lineTo(x + f * 13, y - 12); g.stroke();
+    g.fillStyle = '#ffb547'; g.beginPath(); g.arc(x + f * 13, y - 14, 4, 0, Math.PI * 2); g.fill();
+  }
+}

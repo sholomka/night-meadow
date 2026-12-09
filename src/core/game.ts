@@ -1,0 +1,70 @@
+/**
+ * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
+ * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
+ */
+import { BALANCE, PLAYER_START, STATS_START } from './config';
+import { Rng } from './rng';
+import type { GameEvent, GameState, Input } from './types';
+import { updateEnemies } from './systems/enemies';
+import { updatePlayer } from './systems/movement';
+import { updatePickups } from './systems/pickups';
+import { updateSpawning } from './systems/spawning';
+import { updateWeapons } from './systems/weapons';
+
+export { chooseUpgrade } from './systems/progression';
+
+export interface CreateGameOptions {
+  seed?: number;
+  view?: { w: number; h: number };
+}
+
+export function createGame(options: CreateGameOptions = {}): GameState {
+  return {
+    time: 0,
+    phase: 'playing',
+    player: {
+      x: 0,
+      y: 0,
+      hp: PLAYER_START.hp,
+      maxHp: PLAYER_START.hp,
+      speed: PLAYER_START.speed,
+      level: 1,
+      xp: 0,
+      xpToNext: PLAYER_START.xpToNext,
+      invuln: 0,
+      facing: 1,
+    },
+    stats: { ...STATS_START },
+    enemies: [],
+    projectiles: [],
+    gems: [],
+    kills: 0,
+    spawnTimer: BALANCE.firstSpawnDelay,
+    fireTimer: 0,
+    nextId: 1,
+    rng: new Rng(options.seed ?? Date.now()),
+    upgradeChoices: [],
+    upgradeLevels: {},
+    view: options.view ?? { w: 800, h: 500 },
+  };
+}
+
+/** Один шаг симуляции. Возвращает события для отрисовки и звука. */
+export function step(state: GameState, input: Input, dt: number): GameEvent[] {
+  const events: GameEvent[] = [];
+  if (state.phase !== 'playing') return events;
+  const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
+  state.time += d;
+  updatePlayer(state, input, d);
+  updateSpawning(state, d);
+  updateWeapons(state, d, events);
+  updateEnemies(state, d, events);
+  if (state.phase !== 'playing') return events;
+  updatePickups(state, d, events);
+  return events;
+}
+
+export function togglePause(state: GameState): void {
+  if (state.phase === 'playing') state.phase = 'paused';
+  else if (state.phase === 'paused') state.phase = 'playing';
+}

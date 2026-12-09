@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прототип: выживание</title>
+<meta name="claude:search" content="Мини-прототип survivor-like (аркадной стрелялки с видом сверху) в браузере: маг на ночной поляне сам стреляет по ближайшим монстрам, игрок уворачивается от толп слизней, летучих мышей и големов, собирает кристаллы опыта и на каждом уровне выбирает одно из трёх улучшений. Управление WASD или пальцем по экрану. Ночная зелёно-синяя палитра, светящиеся снаряды.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: азартная ночная аркада, светящаяся магия против толпы
+   IDEA: игровой автомат: поле игры в корпусе с табло сверху
+   PICTURE: живой canvas — лунная поляна, маг, рои монстров
+   COLOUR and TYPE: ночь #0d1a1f, трава #1d3a2c, магия #ffb547, кристаллы #5fd4ff; Pixelify Sans + Inter
+   LAYOUT: заголовок, табло-строка, поле 16:10 на всю ширину; на телефоне то же, управление пальцем */
+:root{color-scheme:dark;--bg:#0d1a1f;--panel:#13262b;--edge:#2f5a52;--ink:#e8f3ee;--dim:#9db8ae;--amber:#ffb547;--cyan:#5fd4ff;--red:#ef5350}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1f3a44,var(--bg) 65%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,12px)}
+h1{font:700 clamp(30px,5vw,46px)/1.05 "Pixelify Sans",monospace;margin:0 0 4px;color:var(--amber);text-shadow:0 0 18px #ffb54766}
+.sub{color:var(--dim);margin:0 0 18px;font-size:15px}
+.box{background:var(--panel);border:3px solid var(--edge);border-radius:14px;padding:12px;box-shadow:0 20px 50px #0009,inset 0 1px 0 #ffffff14}
+.hud{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) repeat(3,auto);gap:8px 18px;align-items:center;font:500 15px "Pixelify Sans",monospace;margin-bottom:10px;padding:0 4px}
+.bar{height:12px;background:#0008;border-radius:6px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(#ff7b74,var(--red))}
+.bar.xp i{background:linear-gradient(#a3e8ff,var(--cyan))}
+.view{position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#000;touch-action:none;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;text-align:center;gap:12px;background:#000b;padding:16px}
+.over.on{display:grid}.over h2{font:700 clamp(24px,4vw,34px)/1.1 "Pixelify Sans",monospace;margin:0;color:var(--amber)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,190px));gap:10px}
+.card{display:grid;gap:4px;text-align:left;padding:12px;background:#1a3238;border:2px solid var(--edge);border-radius:10px;color:var(--ink);font:15px/1.35 Inter,sans-serif;cursor:pointer;min-height:44px}
+.card b{font:700 17px "Pixelify Sans",monospace;color:var(--amber)}.card small{color:var(--dim);font-size:13px}
+.card:hover,.card:focus-visible{border-color:var(--amber);outline:none;background:#21404a}
+.go{font:600 16px Inter,sans-serif;padding:0 24px;min-height:44px;border-radius:10px;border:2px solid #8a5a10;background:var(--amber);color:#2a1a05;cursor:pointer}
+.go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.keys{font-size:13px;color:var(--dim);margin:10px 4px 0}
+@media(max-width:600px){.hud{grid-template-columns:1fr 1fr 1fr;font-size:14px}.hud .wide{grid-column:span 3}.cards{grid-template-columns:1fr;width:min(280px,100%)}.card small{display:none}.view{aspect-ratio:3/4}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Ночь на поляне</h1>
+<p class="sub">Прототип survivor-like: маг стреляет сам, ваша задача — бегать, собирать кристаллы и выбирать улучшения. Продержитесь как можно дольше.</p>
+<div class="box">
+ <div class="hud">
+  <div class="wide">Здоровье<div class="bar"><i id="hpB"></i></div></div>
+  <div class="wide">Уровень <span id="lv">1</span><div class="bar xp"><i id="xpB"></i></div></div>
+  <div>Время: <span id="tm">0:00</span></div><div>Убито: <span id="kl">0</span></div><div>Рекорд: <span id="bt">0:00</span></div>
+ </div>
+ <div class="view" id="view"><canvas id="c"></canvas>
+  <div class="over on" id="startO"><h2>Ночь на поляне</h2><p>WASD / стрелки — бег.<br>На телефоне — ведите пальцем по полю.</p><button class="go" id="startB">Начать</button></div>
+  <div class="over" id="lvlO"><h2>Новый уровень!</h2><p>Выберите улучшение (клавиши 1–3)</p><div class="cards" id="cards"></div></div>
+  <div class="over" id="deadO"><h2>Ночь победила</h2><p id="sum"></p><button class="go" id="againB">Ещё раз</button></div>
+ </div>
+ <p class="keys">Пауза — P. Снаряды летят в ближайшего врага автоматически.</p>
+</div>
+</div>
+<script>
+{
+const cv=document.getElementById('c'),g=cv.getContext('2d'),view=document.getElementById('view');
+const $=id=>document.getElementById(id);
+let VW=800,VH=500,dpr=1;
+function fit(){dpr=Math.min(2,devicePixelRatio||1);VW=view.clientWidth;VH=view.clientHeight;cv.width=VW*dpr;cv.height=VH*dpr}
+const ro=new ResizeObserver(fit);ro.observe(view);fit();
+
+const ENEMY={
+ slime:{hp:3,spd:55,r:13,dmg:8,c:'#7bd35b',xp:1},
+ bat:{hp:2,spd:105,r:10,dmg:6,c:'#a77be0',xp:1},
+ golem:{hp:22,spd:38,r:22,dmg:18,c:'#8d9aa3',xp:6}};
+const UPS=[
+ {id:'dmg',n:'Жгучая искра',d:'Урон снарядов +30%',f:s=>s.dmg*=1.3},
+ {id:'rate',n:'Быстрые руки',d:'Стрельба чаще на 20%',f:s=>s.cd*=.8},
+ {id:'multi',n:'Двойное заклинание',d:'+1 снаряд за выстрел',f:s=>s.count++},
+ {id:'pierce',n:'Пронзающий луч',d:'Снаряд пробивает +1 врага',f:s=>s.pierce++},
+ {id:'orbit',n:'Лунные клинки',d:'+1 клинок кружит вокруг вас',f:s=>s.orbit++},
+ {id:'spd',n:'Лёгкие сапоги',d:'Скорость бега +12%',f:s=>s.spd*=1.12},
+ {id:'hp',n:'Крепкое сердце',d:'Макс. здоровье +25 и лечение',f:s=>{s.max+=25;s.hp=Math.min(s.max,s.hp+25)}},
+ {id:'mag',n:'Магнит',d:'Кристаллы притягиваются издалека',f:s=>s.mag*=1.6},
+ {id:'regen',n:'Роса',d:'Восстановление 1 здоровья в секунду',f:s=>s.regen+=1}];
+
+let P,en,bl,gems,fx,t,kills,spawnT,fireT,state='start',keys={},joy=null,shake=0,camX=0,camY=0;
+let best=0;try{best=+localStorage.getItem('sv-best')||0}catch(e){}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+$('bt').textContent=fmt(best);
+
+function reset(){
+ P={x:0,y:0,hp:100,max:100,spd:150,lvl:1,xp:0,next:5,dmg:2,cd:.7,count:1,pierce:0,orbit:0,mag:70,regen:0,inv:0,face:1};
+ en=[];bl=[];gems=[];fx=[];t=0;kills=0;spawnT=0;fireT=0;state='play';
+ ['startO','lvlO','deadO'].forEach(id=>$(id).classList.remove('on'));
+}
+function spawn(){
+ const a=Math.random()*Math.PI*2,d=Math.hypot(VW,VH)/2+40;
+ const pool=['slime','slime','bat'];if(t>40)pool.push('bat','bat');if(t>60)pool.push('golem');if(t>120)pool.push('golem','golem');
+ const k=pool[Math.floor(Math.random()*pool.length)],E=ENEMY[k],m=1+t/70;
+ en.push({k,x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,hp:E.hp*m,max:E.hp*m,flash:0,ph:Math.random()*6});
+}
+function nearest(){let b=null,bd=1e9;for(const e of en){const d=(e.x-P.x)**2+(e.y-P.y)**2;if(d<bd){bd=d;b=e}}return b}
+function damage(e,d){
+ e.hp-=d;e.flash=.08;fx.push({x:e.x,y:e.y-10,t:Math.round(d*10)/10,life:.6});
+ if(e.hp<=0){e.dead=true;kills++;gems.push({x:e.x,y:e.y,v:ENEMY[e.k].xp});for(let i=0;i<6;i++)fx.push({x:e.x,y:e.y,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,c:ENEMY[e.k].c,life:.4,p:1})}
+}
+function levelUp(){
+ state='lvl';const pick=[...UPS].sort(()=>Math.random()-.5).slice(0,3);
+ const box=$('cards');box.innerHTML='';
+ pick.forEach((u,i)=>{const b=document.createElement('button');b.className='card';
+  const n=document.createElement('b');n.textContent=(i+1)+'. '+u.n;const s=document.createElement('span');s.textContent=u.d;b.append(n,s);
+  b.onclick=()=>{u.f(P);$('lvlO').classList.remove('on');state='play';last=performance.now()};box.appendChild(b)});
+ $('lvlO').classList.add('on');box.firstChild.focus();
+}
+function die(){
+ state='dead';if(t>best){best=t;try{localStorage.setItem('sv-best',best)}catch(e){}}
+ $('bt').textContent=fmt(best);$('sum').textContent='Продержались '+fmt(t)+', уровень '+P.lvl+', убито монстров: '+kills+'.';$('deadO').classList.add('on');
+}
+
+function update(dt){
+ t+=dt;
+ let mx=(keys.right?1:0)-(keys.left?1:0),my=(keys.down?1:0)-(keys.up?1:0);
+ if(joy&&joy.dx!==undefined){const l=Math.hypot(joy.dx,joy.dy);if(l>8){mx=joy.dx/l;my=joy.dy/l}}
+ const l=Math.hypot(mx,my);if(l){P.x+=mx/l*P.spd*dt;P.y+=my/l*P.spd*dt;if(mx)P.face=Math.sign(mx)}
+ P.hp=Math.min(P.max,P.hp+P.regen*dt);P.inv-=dt;
+ // спавн
+ spawnT-=dt;const every=Math.max(.12,.65-t/150);while(spawnT<=0){spawnT+=every;spawn();if(t>30&&Math.random()<.3)spawn()}
+ // стрельба
+ fireT-=dt;const target=nearest();
+ if(fireT<=0&&target){fireT=P.cd;const base=Math.atan2(target.y-P.y,target.x-P.x);
+  for(let i=0;i<P.count;i++){const a=base+(i-(P.count-1)/2)*.18;bl.push({x:P.x,y:P.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,life:1.4,pierce:P.pierce,hit:new Set()})}}
+ for(const b of bl){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+  for(const e of en){if(e.dead||b.hit.has(e))continue;const r=ENEMY[e.k].r+5;if((e.x-b.x)**2+(e.y-b.y)**2<r*r){b.hit.add(e);damage(e,P.dmg);if(b.pierce--<=0){b.life=0;break}}}}
+ bl=bl.filter(b=>b.life>0);
+ // клинки
+ for(let i=0;i<P.orbit;i++){const a=t*3+i*Math.PI*2/P.orbit,ox=P.x+Math.cos(a)*62,oy=P.y+Math.sin(a)*62;
+  for(const e of en){if(e.dead)continue;const r=ENEMY[e.k].r+9;if((e.x-ox)**2+(e.y-oy)**2<r*r&&!(e.oc>0)){damage(e,P.dmg*.8);e.oc=.3}}}
+ // враги
+ for(const e of en){if(e.dead)continue;const E=ENEMY[e.k];e.flash-=dt;e.oc=(e.oc||0)-dt;
+  const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*E.spd*dt;e.y+=dy/d*E.spd*dt;
+  if(d<E.r+12&&P.inv<=0){P.hp-=E.dmg;P.inv=.5;shake=.2;if(P.hp<=0){P.hp=0;die();return}}}
+ // расталкивание врагов друг от друга (грубо)
+ for(let i=0;i<en.length;i++){const a=en[i];for(let j=i+1;j<Math.min(en.length,i+12);j++){const b=en[j],r=ENEMY[a.k].r+ENEMY[b.k].r,dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+  if(d2<r*r&&d2>.01){const d=Math.sqrt(d2),p=(r-d)/2/d;a.x-=dx*p;a.y-=dy*p;b.x+=dx*p;b.y+=dy*p}}}
+ en=en.filter(e=>!e.dead&&Math.abs(e.x-P.x)<VW*1.5&&Math.abs(e.y-P.y)<VH*1.5+200);
+ // кристаллы
+ for(const gm of gems){const dx=P.x-gm.x,dy=P.y-gm.y,d=Math.hypot(dx,dy);
+  if(d<P.mag){gm.x+=dx/d*360*dt;gm.y+=dy/d*360*dt}
+  if(d<16){gm.got=true;P.xp+=gm.v;if(P.xp>=P.next){P.xp-=P.next;P.lvl++;P.next=Math.round(P.next*1.35+3);levelUp()}}}
+ gems=gems.filter(gm=>!gm.got);
+ for(const f of fx){f.life-=dt;if(f.p){f.x+=f.vx*dt;f.y+=f.vy*dt}else f.y-=30*dt}
+ fx=fx.filter(f=>f.life>0);
+ shake=Math.max(0,shake-dt);
+}
+
+const hash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
+function draw(){
+ g.setTransform(dpr,0,0,dpr,0,0);
+ camX+=(P.x-camX)*.15;camY+=(P.y-camY)*.15;
+ const sx=shake?(Math.random()-.5)*8:0,sy=shake?(Math.random()-.5)*8:0;
+ const ox=VW/2-camX+sx,oy=VH/2-camY+sy;
+ g.fillStyle='#16302a';g.fillRect(0,0,VW,VH);
+ const S=48,x0=Math.floor((camX-VW/2)/S)-1,y0=Math.floor((camY-VH/2)/S)-1;
+ for(let y=y0;y<y0+VH/S+3;y++)for(let x=x0;x<x0+VW/S+3;x++){const h=hash(x,y),px=x*S+ox,py=y*S+oy;
+  if(h%3===0){g.fillStyle='#1d3a2c';g.fillRect(px+h%30,py+(h>>5)%30,14,8)}
+  if(h%5===0){g.strokeStyle='#2f5a3e';g.lineWidth=2;g.beginPath();const bx=px+(h>>3)%40,by=py+(h>>7)%40;g.moveTo(bx,by);g.lineTo(bx-3,by-8);g.moveTo(bx+4,by);g.lineTo(bx+5,by-9);g.stroke()}
+  if(h%23===0){g.fillStyle=h%2?'#e8d7ff':'#fff1b8';g.beginPath();g.arc(px+20,py+20,2.5,0,7);g.fill()}}
+ // кристаллы
+ for(const gm of gems){const x=gm.x+ox,y=gm.y+oy;g.fillStyle=gm.v>3?'#ff8ad8':'#5fd4ff';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+5,y);g.lineTo(x,y+7);g.lineTo(x-5,y);g.fill();g.fillStyle='#ffffff99';g.fillRect(x-1,y-4,2,3)}
+ // враги
+ for(const e of en){const E=ENEMY[e.k],x=e.x+ox,y=e.y+oy,r=E.r,c=e.flash>0?'#fff':E.c;
+  g.fillStyle='#0005';g.beginPath();g.ellipse(x,y+r*.9,r*.9,r*.3,0,0,7);g.fill();
+  if(e.k==='bat'){const w=Math.sin(t*18+e.ph)*6;g.fillStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(x-r*1.8,y-6+w);g.lineTo(x-r*.6,y+4);g.moveTo(x,y);g.lineTo(x+r*1.8,y-6+w);g.lineTo(x+r*.6,y+4);g.fill();g.beginPath();g.arc(x,y,r*.7,0,7);g.fill()}
+  else if(e.k==='golem'){g.fillStyle=c;g.fillRect(x-r,y-r,r*2,r*2);g.fillStyle='#ffffff22';g.fillRect(x-r,y-r,r*2,5);g.fillStyle='#5a666e';g.fillRect(x-r+4,y+2,8,6);g.fillRect(x+3,y-r+6,10,7)}
+  else{const sq=1+Math.sin(t*6+e.ph)*.08;g.fillStyle=c;g.beginPath();g.ellipse(x,y+2,r*sq,r/sq*.85,0,0,7);g.fill();g.fillStyle='#ffffff35';g.beginPath();g.arc(x-r*.35,y-r*.3,r*.3,0,7);g.fill()}
+  g.fillStyle='#ff4040';g.fillRect(x-r*.4,y-3,3,3);g.fillRect(x+r*.4-3,y-3,3,3);
+  if(e.hp<e.max&&e.k==='golem'){g.fillStyle='#000';g.fillRect(x-r,y-r-8,r*2,4);g.fillStyle='#ef5350';g.fillRect(x-r,y-r-8,r*2*e.hp/e.max,4)}}
+ // игрок
+ {const x=P.x+ox,y=P.y+oy,blink=P.inv>0&&Math.floor(t*20)%2;
+  g.fillStyle='#ffb54722';g.beginPath();g.arc(x,y,38,0,7);g.fill();
+  if(!blink){g.fillStyle='#0006';g.beginPath();g.ellipse(x,y+14,11,4,0,0,7);g.fill();
+   g.fillStyle='#3a4fa8';g.beginPath();g.moveTo(x-11,y+13);g.lineTo(x+11,y+13);g.lineTo(x+6,y-4);g.lineTo(x-6,y-4);g.fill();
+   g.fillStyle='#f0c9a0';g.beginPath();g.arc(x,y-8,6,0,7);g.fill();
+   g.fillStyle='#2c3a80';g.beginPath();g.moveTo(x-10,y-8);g.lineTo(x+10,y-8);g.lineTo(x+P.face*4,y-26);g.fill();
+   g.strokeStyle='#8b5a2b';g.lineWidth=3;g.beginPath();g.moveTo(x+P.face*13,y+13);g.lineTo(x+P.face*13,y-12);g.stroke();
+   g.fillStyle='#ffb547';g.beginPath();g.arc(x+P.face*13,y-14,4,0,7);g.fill()}}
+ // клинки
+ for(let i=0;i<P.orbit;i++){const a=t*3+i*Math.PI*2/P.orbit,x=P.x+Math.cos(a)*62+ox,y=P.y+Math.sin(a)*62+oy;
+  g.save();g.translate(x,y);g.rotate(a+Math.PI/2);g.fillStyle='#bfefff';g.shadowColor='#5fd4ff';g.shadowBlur=12;g.beginPath();g.moveTo(0,-12);g.lineTo(5,0);g.lineTo(0,12);g.lineTo(-5,0);g.fill();g.restore()}
+ // снаряды
+ g.shadowColor='#ffb547';g.shadowBlur=14;g.fillStyle='#ffe2a3';
+ for(const b of bl){g.beginPath();g.arc(b.x+ox,b.y+oy,5,0,7);g.fill()}
+ g.shadowBlur=0;
+ g.font='bold 14px "Pixelify Sans",monospace';g.textAlign='center';
+ for(const f of fx){g.globalAlpha=Math.min(1,f.life*3);if(f.p){g.fillStyle=f.c;g.fillRect(f.x+ox-2,f.y+oy-2,4,4)}else{g.fillStyle='#fff';g.fillText(f.t,f.x+ox,f.y+oy)}}
+ g.globalAlpha=1;
+ // ночная виньетка
+ const vg=g.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.3,VW/2,VH/2,Math.max(VW,VH)*.7);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#000a');g.fillStyle=vg;g.fillRect(0,0,VW,VH);
+ if(joy&&joy.dx!==undefined){g.strokeStyle='#ffffff55';g.lineWidth=2;g.beginPath();g.arc(joy.x0,joy.y0,40,0,7);g.stroke();g.fillStyle='#ffffff44';const l=Math.min(40,Math.hypot(joy.dx,joy.dy))/(Math.hypot(joy.dx,joy.dy)||1);g.beginPath();g.arc(joy.x0+joy.dx*l,joy.y0+joy.dy*l,16,0,7);g.fill()}
+}
+function hud(){
+ $('hpB').style.width=100*P.hp/P.max+'%';$('xpB').style.width=100*P.xp/P.next+'%';
+ $('lv').textContent=P.lvl;$('tm').textContent=fmt(t);$('kl').textContent=kills;
+}
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(state==='play')update(dt);
+ if(P){draw();hud()}
+ requestAnimationFrame(loop);
+}
+
+const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+ if(KM[e.code]){keys[KM[e.code]]=true;e.preventDefault()}
+ if(state==='lvl'&&/^Digit[1-3]$/.test(e.code)){const b=$('cards').children[+e.code.slice(5)-1];if(b)b.click()}
+ if(e.code==='KeyP'&&(state==='play'||state==='pause')){state=state==='play'?'pause':'play';last=performance.now()}
+ if(e.code==='Enter'&&(state==='start'||state==='dead'))reset();
+});
+addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false});
+addEventListener('blur',()=>{keys={};if(state==='play')state='pause'});
+view.addEventListener('pointerdown',e=>{if(state==='pause'){state='play';last=performance.now()}if(e.target!==cv)return;const r=view.getBoundingClientRect();joy={x0:e.clientX-r.left,y0:e.clientY-r.top,dx:0,dy:0,id:e.pointerId};cv.setPointerCapture(e.pointerId)});
+view.addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;const r=view.getBoundingClientRect();joy.dx=e.clientX-r.left-joy.x0;joy.dy=e.clientY-r.top-joy.y0});
+const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null};
+view.addEventListener('pointerup',endJoy);view.addEventListener('pointercancel',endJoy);
+$('startB').addEventListener('click',reset);$('againB').addEventListener('click',reset);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

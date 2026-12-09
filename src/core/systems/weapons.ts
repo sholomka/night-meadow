@@ -1,0 +1,82 @@
+import { BALANCE, ENEMIES } from '../config';
+import type { Enemy, GameEvent, GameState } from '../types';
+import { damageEnemy } from './combat';
+
+export function nearestEnemy(state: GameState): Enemy | undefined {
+  const p = state.player;
+  let best: Enemy | undefined;
+  let bestD = Infinity;
+  for (const e of state.enemies) {
+    if (e.dead) continue;
+    const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
+export function orbitBladePosition(state: GameState, index: number): { x: number; y: number; angle: number } {
+  const angle = state.time * BALANCE.orbitSpeed + (index * Math.PI * 2) / state.stats.orbitBlades;
+  return {
+    x: state.player.x + Math.cos(angle) * BALANCE.orbitRadius,
+    y: state.player.y + Math.sin(angle) * BALANCE.orbitRadius,
+    angle,
+  };
+}
+
+/** Автострельба по ближайшему врагу, полёт снарядов и вращающиеся клинки. */
+export function updateWeapons(state: GameState, dt: number, events: GameEvent[]): void {
+  const p = state.player;
+  const st = state.stats;
+
+  state.fireTimer = Math.max(0, state.fireTimer - dt);
+  const target = nearestEnemy(state);
+  if (state.fireTimer === 0 && target) {
+    state.fireTimer = st.cooldown;
+    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    for (let i = 0; i < st.projectiles; i++) {
+      const a = base + (i - (st.projectiles - 1) / 2) * BALANCE.projectileSpread;
+      state.projectiles.push({
+        x: p.x,
+        y: p.y,
+        vx: Math.cos(a) * BALANCE.projectileSpeed,
+        vy: Math.sin(a) * BALANCE.projectileSpeed,
+        life: BALANCE.projectileLife,
+        pierce: st.pierce,
+        hit: new Set(),
+      });
+    }
+  }
+
+  for (const b of state.projectiles) {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+    for (const e of state.enemies) {
+      if (e.dead || b.hit.has(e.id)) continue;
+      const r = ENEMIES[e.kind].radius + BALANCE.projectileRadius;
+      if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 >= r * r) continue;
+      b.hit.add(e.id);
+      damageEnemy(state, e, st.damage, events);
+      if (b.pierce <= 0) {
+        b.life = 0;
+        break;
+      }
+      b.pierce -= 1;
+    }
+  }
+  state.projectiles = state.projectiles.filter((b) => b.life > 0);
+
+  for (let i = 0; i < st.orbitBlades; i++) {
+    const o = orbitBladePosition(state, i);
+    for (const e of state.enemies) {
+      if (e.dead || e.bladeCooldown > 0) continue;
+      const r = ENEMIES[e.kind].radius + BALANCE.orbitBladeRadius;
+      if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 >= r * r) continue;
+      damageEnemy(state, e, st.damage * BALANCE.orbitDamageMul, events);
+      e.bladeCooldown = BALANCE.orbitHitCooldown;
+    }
+  }
+}

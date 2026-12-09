@@ -1,0 +1,98 @@
+import type { Rng } from './rng';
+import type { UpgradeId } from './upgrades';
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export type EnemyKind = 'slime' | 'bat' | 'golem';
+
+export interface Player extends Vec {
+  hp: number;
+  maxHp: number;
+  /** Скорость бега, пикселей в секунду. */
+  speed: number;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  /** Секунды неуязвимости после удара. */
+  invuln: number;
+  facing: 1 | -1;
+}
+
+/** Характеристики оружия и героя, которые меняют улучшения. */
+export interface Stats {
+  damage: number;
+  /** Пауза между выстрелами, секунды. */
+  cooldown: number;
+  projectiles: number;
+  pierce: number;
+  orbitBlades: number;
+  /** Радиус притяжения кристаллов, пиксели. */
+  magnet: number;
+  /** Восстановление здоровья в секунду. */
+  regen: number;
+}
+
+export interface Enemy extends Vec {
+  id: number;
+  kind: EnemyKind;
+  hp: number;
+  maxHp: number;
+  /** Сколько ещё секунд враг подсвечен после попадания. */
+  flash: number;
+  /** Пауза перед следующим ударом клинка по этому врагу. */
+  bladeCooldown: number;
+  /** Сдвиг анимации, чтобы враги двигались не синхронно. */
+  phase: number;
+  dead: boolean;
+}
+
+export interface Projectile extends Vec {
+  vx: number;
+  vy: number;
+  life: number;
+  pierce: number;
+  hit: Set<number>;
+}
+
+export interface Gem extends Vec {
+  value: number;
+  collected: boolean;
+}
+
+export type Phase = 'playing' | 'levelUp' | 'paused' | 'dead';
+
+export interface GameState {
+  time: number;
+  phase: Phase;
+  player: Player;
+  stats: Stats;
+  enemies: Enemy[];
+  projectiles: Projectile[];
+  gems: Gem[];
+  kills: number;
+  spawnTimer: number;
+  fireTimer: number;
+  nextId: number;
+  rng: Rng;
+  upgradeChoices: UpgradeId[];
+  upgradeLevels: Partial<Record<UpgradeId, number>>;
+  /** Размер видимой области: нужен, чтобы враги появлялись за краем экрана. */
+  view: { w: number; h: number };
+}
+
+/** Направление движения от -1 до 1 по каждой оси. */
+export interface Input {
+  moveX: number;
+  moveY: number;
+}
+
+/** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
+export type GameEvent =
+  | { type: 'enemyHit'; x: number; y: number; amount: number }
+  | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind }
+  | { type: 'playerHit'; amount: number }
+  | { type: 'levelUp' }
+  | { type: 'gameOver' };

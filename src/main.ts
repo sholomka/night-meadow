@@ -1,0 +1,129 @@
+/**
+ * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
+ */
+import './style.css';
+import { chooseUpgrade, createGame, step, togglePause } from './core/game';
+import type { GameState } from './core/types';
+import { UPGRADES } from './core/upgrades';
+import { InputController } from './input/input';
+import { Renderer } from './render/renderer';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Нет элемента #${id}`);
+  return el as T;
+};
+
+const view = $('view');
+const renderer = new Renderer($<HTMLCanvasElement>('c'));
+const input = new InputController(view);
+const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), pause: $('pauseO') };
+
+const BEST_KEY = 'night-meadow-best';
+let best = 0;
+try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хранилище недоступно */ }
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+let state: GameState | null = null;
+let size = { w: 800, h: 500 };
+
+const resizeObserver = new ResizeObserver(() => {
+  size = renderer.resize(view.clientWidth, view.clientHeight);
+  if (state) state.view = size;
+});
+resizeObserver.observe(view);
+
+function showOverlay(which: keyof typeof overlays | null): void {
+  for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
+}
+
+function startRun(): void {
+  state = createGame({ view: size });
+  renderer.reset(state);
+  showOverlay(null);
+}
+
+function renderUpgradeCards(s: GameState): void {
+  const box = $('cards');
+  box.replaceChildren();
+  s.upgradeChoices.forEach((id, i) => {
+    const u = UPGRADES[id];
+    const level = s.upgradeLevels[id] ?? 0;
+    const btn = document.createElement('button');
+    btn.className = 'card';
+    const title = document.createElement('b');
+    title.textContent = `${i + 1}. ${u.name}`;
+    const desc = document.createElement('span');
+    desc.textContent = u.description;
+    const lvl = document.createElement('small');
+    lvl.textContent = level ? `Уже взято: ${level}${u.maxLevel ? ` из ${u.maxLevel}` : ''}` : 'Новое';
+    btn.append(title, desc, lvl);
+    btn.addEventListener('click', () => pick(i));
+    box.appendChild(btn);
+  });
+  (box.firstElementChild as HTMLElement | null)?.focus();
+}
+
+function pick(index: number): void {
+  if (!state || state.phase !== 'levelUp') return;
+  const id = state.upgradeChoices[index];
+  if (!id) return;
+  renderer.handleEvents(chooseUpgrade(state, id));
+}
+
+function finishRun(s: GameState): void {
+  if (s.time > best) {
+    best = s.time;
+    try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
+  }
+  $('sum').textContent = `Продержались ${fmt(s.time)}, уровень ${s.player.level}, убито монстров: ${s.kills}.`;
+}
+
+function updateHud(s: GameState): void {
+  const p = s.player;
+  $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
+  $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
+  $('lv').textContent = String(p.level);
+  $('tm').textContent = fmt(s.time);
+  $('kl').textContent = String(s.kills);
+  $('bt').textContent = fmt(best);
+}
+
+let lastPhase: GameState['phase'] | null = null;
+let last = performance.now();
+
+function frame(now: number): void {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state) {
+    renderer.handleEvents(step(state, input.read(), dt));
+    renderer.updateEffects(dt);
+    if (state.phase !== lastPhase) {
+      lastPhase = state.phase;
+      if (state.phase === 'levelUp') { renderUpgradeCards(state); showOverlay('levelUp'); }
+      else if (state.phase === 'dead') { finishRun(state); showOverlay('dead'); }
+      else if (state.phase === 'paused') showOverlay('pause');
+      else showOverlay(null);
+    }
+    renderer.draw(state, input.joystick, input.joyRadius);
+    updateHud(state);
+  }
+  requestAnimationFrame(frame);
+}
+
+addEventListener('keydown', (e) => {
+  if (!state || state.phase === 'dead') {
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
+    return;
+  }
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
+  if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
+});
+addEventListener('blur', () => { if (state?.phase === 'playing') togglePause(state); });
+view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
+$('startB').addEventListener('click', startRun);
+$('againB').addEventListener('click', startRun);
+$('bt').textContent = fmt(best);
+
+requestAnimationFrame(frame);

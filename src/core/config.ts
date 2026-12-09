@@ -1,0 +1,78 @@
+/**
+ * Все числа баланса живут здесь. Меняете сложность — меняйте этот файл,
+ * а не системы.
+ */
+import type { EnemyKind, Stats } from './types';
+
+export interface EnemyDef {
+  name: string;
+  hp: number;
+  speed: number;
+  radius: number;
+  damage: number;
+  xp: number;
+  color: string;
+}
+
+export const ENEMIES: Record<EnemyKind, EnemyDef> = {
+  slime: { name: 'Слизень', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
+  bat: { name: 'Летучая мышь', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
+  golem: { name: 'Голем', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
+};
+
+export const PLAYER_START = {
+  hp: 100,
+  speed: 150,
+  xpToNext: 5,
+  radius: 12,
+} as const;
+
+export const STATS_START: Readonly<Stats> = {
+  damage: 2,
+  cooldown: 0.7,
+  projectiles: 1,
+  pierce: 0,
+  orbitBlades: 0,
+  magnet: 70,
+  regen: 0,
+};
+
+export const BALANCE = {
+  projectileSpeed: 420,
+  projectileLife: 1.4,
+  projectileRadius: 5,
+  /** Угол между снарядами одного залпа, радианы. */
+  projectileSpread: 0.18,
+  orbitRadius: 62,
+  /** Радиан в секунду. */
+  orbitSpeed: 3,
+  orbitBladeRadius: 9,
+  orbitHitCooldown: 0.3,
+  orbitDamageMul: 0.8,
+  contactInvuln: 0.5,
+  gemPickupRadius: 16,
+  gemMagnetSpeed: 360,
+  /** Наибольший шаг симуляции: защищает от «телепортов» после зависания вкладки. */
+  maxDt: 0.05,
+  firstSpawnDelay: 0.5,
+} as const;
+
+/** Пауза между появлениями врагов: со временем короче. */
+export const spawnInterval = (t: number): number => Math.max(0.12, 0.65 - t / 150);
+
+/** Вероятность, что вместе с врагом появится ещё один. */
+export const extraSpawnChance = (t: number): number => (t > 30 ? 0.3 : 0);
+
+/** Враги со временем становятся крепче. */
+export const enemyHpMultiplier = (t: number): number => 1 + t / 70;
+
+/** Кто может появиться в момент t. Повтор в массиве увеличивает шанс. */
+export function enemyPool(t: number): EnemyKind[] {
+  const pool: EnemyKind[] = ['slime', 'slime', 'bat'];
+  if (t > 40) pool.push('bat', 'bat');
+  if (t > 60) pool.push('golem');
+  if (t > 120) pool.push('golem', 'golem');
+  return pool;
+}
+
+export const nextXpRequirement = (current: number): number => Math.round(current * 1.35 + 3);

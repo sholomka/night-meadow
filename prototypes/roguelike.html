@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прототип: рогалик</title>
+<meta name="claude:search" content="Мини-прототип пошагового рогалика в браузере: герой исследует случайно сгенерированное подземелье, сражается с крысами, гоблинами, скелетами и орками, собирает зелья и спускается всё глубже. Управление стрелками или кнопками на экране, смерть означает новый забег. Тёмная каменная палитра, пиксельный шрифт, рисованные спрайты на canvas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тёмное, уютно-опасное подземелье, как старая настольная игра
+   IDEA: игра встроена в каменную «шкатулку» с латунной окантовкой
+   PICTURE: сам canvas с картой — главный объект, сбоку журнал героя
+   COLOUR and TYPE: базальт #15120f, факельный янтарь #e9a23b, кровь #c8423b; Pixelify Sans + Inter
+   LAYOUT: заголовок, затем шкатулка: карта слева, панель справа; на телефоне панель под картой и крестовина */
+:root{color-scheme:dark;--bg:#15120f;--panel:#221d18;--edge:#5a4632;--ink:#efe6d6;--dim:#a8998a;--amber:#e9a23b;--red:#c8423b;--green:#6fbf5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#2b221a,var(--bg) 70%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,12px)}
+h1{font:700 clamp(30px,5vw,46px)/1.05 "Pixelify Sans",monospace;margin:0 0 4px;color:var(--amber);text-shadow:0 2px 0 #7a4a12}
+.sub{color:var(--dim);margin:0 0 18px;font-size:15px}
+.box{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;background:var(--panel);border:3px solid var(--edge);border-radius:14px;padding:14px;box-shadow:0 0 0 2px #0008,0 20px 50px #0009,inset 0 1px 0 #ffffff14}
+.view{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:21/15}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.side{display:flex;flex-direction:column;gap:12px}
+.stat{font:500 15px "Pixelify Sans",monospace}
+.bar{height:14px;background:#0007;border-radius:7px;overflow:hidden;border:1px solid #0009;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(#e15c52,var(--red));transition:width .2s}
+.bar.xp i{background:linear-gradient(#f3c56b,var(--amber))}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.log{flex:1;min-height:120px;background:#0005;border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.4;color:var(--dim);overflow:hidden}
+.log p{margin:0 0 3px}.log p:first-child{color:var(--ink)}
+.keys{font-size:13px;color:var(--dim)}
+.pad{display:none;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px;justify-content:center;margin-top:12px}
+button{font:600 16px Inter,sans-serif;color:var(--ink);background:#3a3027;border:2px solid var(--edge);border-radius:10px;min-height:44px;cursor:pointer}
+button:hover{background:#4a3d31}button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.over{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:12px;background:#000b;padding:20px}
+.over.on{display:grid}.over h2{font:700 34px/1.1 "Pixelify Sans",monospace;color:var(--red);margin:0}
+.over button{padding:0 22px;background:var(--amber);color:#2a1a05;border-color:#7a4a12}
+@media(max-width:760px){.box{grid-template-columns:1fr}.pad{display:grid}.log{min-height:90px}}
+@media(hover:none){.pad{display:grid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Подземелье</h1>
+<p class="sub">Прототип пошагового рогалика: дойдите как можно глубже. Умерли — новый забег, новая карта.</p>
+<div class="box">
+ <div>
+  <div class="view"><canvas id="c"></canvas>
+   <div class="over" id="over"><h2>Вы погибли</h2><p id="sum"></p><button id="again">Ещё забег</button></div>
+  </div>
+  <div class="pad" id="pad">
+   <span></span><button data-d="0,-1" aria-label="Вверх">▲</button><span></span>
+   <button data-d="-1,0" aria-label="Влево">◀</button><button data-d="0,0" aria-label="Ждать">·</button><button data-d="1,0" aria-label="Вправо">▶</button>
+   <span></span><button data-d="0,1" aria-label="Вниз">▼</button><button id="qb" aria-label="Выпить зелье" style="font-size:12px">Зелье</button>
+  </div>
+ </div>
+ <div class="side">
+  <div class="stat">Здоровье <span id="hpT"></span><div class="bar"><i id="hpB"></i></div></div>
+  <div class="stat">Уровень <span id="lvT"></span><div class="bar xp"><i id="xpB"></i></div></div>
+  <div class="grid2 stat"><span>Глубина: <b id="dT"></b></span><span>Атака: <b id="aT"></b></span><span>Зелья: <b id="pT"></b></span><span>Рекорд: <b id="bT"></b></span></div>
+  <div class="log" id="log"></div>
+  <div class="keys">Стрелки / WASD — ходить и бить (шагните во врага).<br>Пробел — ждать, Q — выпить зелье.<br>Лестница ▼ ведёт глубже.</div>
+ </div>
+</div>
+</div>
+<script>
+{
+const W=48,H=36,VW=21,VH=15,T=32;
+const cv=document.getElementById('c'),g=cv.getContext('2d');cv.width=VW*T;cv.height=VH*T;
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const KINDS={
+ rat:{n:'Крыса',hp:3,atk:1,c:'#b9a38a',xp:1,s:.55},
+ gob:{n:'Гоблин',hp:6,atk:2,c:'#7bc043',xp:3,s:.7},
+ skel:{n:'Скелет',hp:10,atk:3,c:'#e8e2d0',xp:5,s:.78},
+ orc:{n:'Орк',hp:16,atk:5,c:'#c0563b',xp:8,s:.9}};
+let map,seen,vis,ents,items,stairs,player,depth,log,dead,fx=[];
+let best=0;try{best=+localStorage.getItem('rl-best')||0}catch(e){}
+
+function carve(x1,y1,x2,y2){
+ const h=Math.random()<.5;
+ const lx=(a,b,y)=>{for(let x=Math.min(a,b);x<=Math.max(a,b);x++)map[y][x]=0};
+ const ly=(a,b,x)=>{for(let y=Math.min(a,b);y<=Math.max(a,b);y++)map[y][x]=0};
+ if(h){lx(x1,x2,y1);ly(y1,y2,x2)}else{ly(y1,y2,x1);lx(x1,x2,y2)}
+}
+function occupied(x,y){return (player&&player.x===x&&player.y===y)||ents.some(e=>e.x===x&&e.y===y)}
+function freeIn(r){for(let i=0;i<20;i++){const x=r.x+rnd(r.w),y=r.y+rnd(r.h);if(!occupied(x,y)&&!items.some(it=>it.x===x&&it.y===y)&&!(stairs.x===x&&stairs.y===y))return{x,y}}}
+function pickKind(){const pool=['rat','rat','gob'];if(depth>1)pool.push('gob','skel');if(depth>2)pool.push('skel','orc');if(depth>4)pool.push('orc','orc');return pool[rnd(pool.length)]}
+function mk(k,p){const K=KINDS[k],b=1+(depth-1)*.15;return{...p,k,hp:Math.round(K.hp*b),max:Math.round(K.hp*b),atk:Math.round(K.atk*b),flash:0}}
+
+function gen(){
+ map=Array.from({length:H},()=>Array(W).fill(1));
+ seen=map.map(r=>r.map(()=>false));
+ const rooms=[];ents=[];items=[];
+ for(let i=0;i<200&&rooms.length<11;i++){
+  const w=4+rnd(7),h=4+rnd(5),x=1+rnd(W-w-2),y=1+rnd(H-h-2);
+  if(rooms.some(r=>x<r.x+r.w+1&&x+w+1>r.x&&y<r.y+r.h+1&&y+h+1>r.y))continue;
+  for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)map[yy][xx]=0;
+  const c={x,y,w,h,cx:x+(w>>1),cy:y+(h>>1)};
+  if(rooms.length){const p=rooms[rooms.length-1];carve(p.cx,p.cy,c.cx,c.cy)}
+  rooms.push(c);
+ }
+ const last=rooms[rooms.length-1];stairs={x:last.cx,y:last.cy};
+ player.x=rooms[0].cx;player.y=rooms[0].cy;
+ rooms.slice(1).forEach(r=>{
+  const n=rnd(2+Math.min(depth,3));
+  for(let i=0;i<n;i++){const p=freeIn(r);if(p)ents.push(mk(pickKind(),p))}
+  if(Math.random()<.45){const p=freeIn(r);if(p)items.push({...p,t:Math.random()<.75?'pot':'sword'})}
+ });
+ fov();
+}
+
+function fov(){
+ vis=new Set();const R=7;
+ for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
+  if(dx*dx+dy*dy>R*R)continue;
+  const tx=player.x+dx,ty=player.y+dy;if(tx<0||ty<0||tx>=W||ty>=H)continue;
+  const n=Math.max(Math.abs(dx),Math.abs(dy));let ok=true;
+  for(let i=1;i<n;i++){const x=Math.round(player.x+dx*i/n),y=Math.round(player.y+dy*i/n);if(map[y][x]){ok=false;break}}
+  if(ok){vis.add(tx+','+ty);seen[ty][tx]=true}
+ }
+}
+const isVis=(x,y)=>vis.has(x+','+y);
+function say(m){log.unshift(m);log.length=Math.min(log.length,8)}
+function hit(a,dmgBase){return Math.max(1,dmgBase-1+rnd(3))}
+function pop(x,y,t,c){fx.push({x,y,t,c,life:40})}
+
+function move(dx,dy){
+ if(dead)return;
+ if(dx||dy){
+  const nx=player.x+dx,ny=player.y+dy;
+  const e=ents.find(e=>e.x===nx&&e.y===ny);
+  if(e){
+   const d=hit(player,player.atk);e.hp-=d;e.flash=8;pop(nx,ny,'-'+d,'#fff');
+   if(e.hp<=0){ents.splice(ents.indexOf(e),1);say(KINDS[e.k].n+' повержен(а)!');gainXp(KINDS[e.k].xp)}
+   else say('Вы бьёте: '+KINDS[e.k].n.toLowerCase()+' −'+d);
+  }else if(!map[ny][nx]){
+   player.x=nx;player.y=ny;
+   const it=items.find(i=>i.x===nx&&i.y===ny);
+   if(it){items.splice(items.indexOf(it),1);
+    if(it.t==='pot'){player.pot++;say('Подобрано зелье лечения.')}
+    else{player.atk++;say('Меч острее! Атака +1.')}}
+   if(nx===stairs.x&&ny===stairs.y){depth++;say('Вы спускаетесь на глубину '+depth+'…');gen();ui();return}
+  }else return;
+ }
+ enemies();fov();ui();
+}
+function drink(){
+ if(dead||!player.pot)return;player.pot--;const h=Math.min(10,player.max-player.hp);player.hp+=h;
+ pop(player.x,player.y,'+'+h,'#7f7');say('Вы пьёте зелье: +'+h+' здоровья.');enemies();fov();ui();
+}
+function gainXp(n){
+ player.xp+=n;
+ while(player.xp>=player.next){player.xp-=player.next;player.lvl++;player.next=Math.round(player.next*1.6);player.max+=5;player.hp=player.max;player.atk++;say('Новый уровень '+player.lvl+'! Здоровье восстановлено.')}
+}
+function enemies(){
+ for(const e of ents){
+  const dx=player.x-e.x,dy=player.y-e.y,dist=Math.abs(dx)+Math.abs(dy);
+  if(dist===1){
+   const d=hit(e,e.atk);player.hp-=d;pop(player.x,player.y,'-'+d,'#f66');shake=6;
+   say(KINDS[e.k].n+' бьёт вас: −'+d);
+   if(player.hp<=0){die(KINDS[e.k].n);return}
+  }else if(isVis(e.x,e.y)&&dist<10){
+   const opts=[[Math.sign(dx),0],[0,Math.sign(dy)]].filter(([a,b])=>a||b);
+   if(Math.abs(dy)>Math.abs(dx))opts.reverse();
+   for(const [a,b] of opts){const nx=e.x+a,ny=e.y+b;if(!map[ny][nx]&&!occupied(nx,ny)){e.x=nx;e.y=ny;break}}
+  }
+ }
+}
+function die(by){
+ dead=true;player.hp=0;
+ if(depth>best){best=depth;try{localStorage.setItem('rl-best',best)}catch(e){}}
+ $('sum').textContent='Убийца: '+by.toLowerCase()+'. Глубина '+depth+', уровень '+player.lvl+'.';
+ $('over').classList.add('on');ui();
+}
+function start(){
+ player={x:0,y:0,hp:20,max:20,atk:3,lvl:1,xp:0,next:5,pot:1};depth=1;log=[];dead=false;
+ $('over').classList.remove('on');gen();say('Вы входите в подземелье. Найдите лестницу ▼.');ui();
+}
+function ui(){
+ $('hpT').textContent=player.hp+' / '+player.max;$('hpB').style.width=100*player.hp/player.max+'%';
+ $('lvT').textContent=player.lvl;$('xpB').style.width=100*player.xp/player.next+'%';
+ $('dT').textContent=depth;$('aT').textContent=player.atk;$('pT').textContent=player.pot;$('bT').textContent=best;
+ $('log').innerHTML='';log.forEach(m=>{const p=document.createElement('p');p.textContent=m;$('log').appendChild(p)});
+}
+
+// --- отрисовка ---
+const hash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
+let shake=0;
+function drawTile(sx,sy,x,y){
+ const h=hash(x,y);
+ if(map[y][x]){
+  g.fillStyle='#4a3b2e';g.fillRect(sx,sy,T,T);
+  g.fillStyle='#5d4a39';g.fillRect(sx,sy,T,T-8);
+  g.fillStyle='#3a2e24';g.fillRect(sx,sy+T/2-6,T,2);g.fillRect(sx+(h%2?8:20),sy,2,T/2-6);g.fillRect(sx+(h%2?20:8),sy+T/2-4,2,T/2-4);
+ }else{
+  g.fillStyle=h%7===0?'#463c32':'#3d342b';g.fillRect(sx,sy,T,T);
+  g.fillStyle='#ffffff08';if(h%5===0)g.fillRect(sx+h%20+4,sy+(h>>4)%20+4,3,3);
+ }
+}
+function blob(cx,cy,r,c,flash){
+ g.fillStyle='#0006';g.beginPath();g.ellipse(cx,cy+r*.85,r*.9,r*.3,0,0,7);g.fill();
+ g.fillStyle=flash?'#fff':c;g.beginPath();g.arc(cx,cy,r,0,7);g.fill();
+ g.fillStyle='#ffffff30';g.beginPath();g.arc(cx-r*.35,cy-r*.4,r*.35,0,7);g.fill();
+ g.fillStyle='#111';g.fillRect(cx-r*.45,cy-r*.15,r*.25,r*.3);g.fillRect(cx+r*.2,cy-r*.15,r*.25,r*.3);
+}
+function hero(cx,cy){
+ g.fillStyle='#0006';g.beginPath();g.ellipse(cx,cy+12,10,3.5,0,0,7);g.fill();
+ g.fillStyle='#3d6fb6';g.fillRect(cx-7,cy-2,14,13);
+ g.fillStyle='#f0c9a0';g.beginPath();g.arc(cx,cy-7,6,0,7);g.fill();
+ g.fillStyle='#8d9aa8';g.fillRect(cx-7,cy-14,14,5);
+ g.strokeStyle='#dfe6ee';g.lineWidth=3;g.beginPath();g.moveTo(cx+10,cy+8);g.lineTo(cx+10,cy-10);g.stroke();
+ g.fillStyle='#e9a23b';g.fillRect(cx+6,cy+3,8,3);
+}
+function frame(){
+ const cx=Math.max(0,Math.min(W-VW,player.x-(VW>>1))),cy=Math.max(0,Math.min(H-VH,player.y-(VH>>1)));
+ const ox=shake?rnd(5)-2:0,oy=shake?rnd(5)-2:0;if(shake)shake--;
+ g.setTransform(1,0,0,1,ox,oy);g.fillStyle='#000';g.fillRect(-4,-4,cv.width+8,cv.height+8);
+ for(let y=0;y<VH;y++)for(let x=0;x<VW;x++){
+  const mx=cx+x,my=cy+y;if(!seen[my][mx])continue;
+  drawTile(x*T,y*T,mx,my);
+  if(!isVis(mx,my)){g.fillStyle='#000b';g.fillRect(x*T,y*T,T,T)}
+ }
+ const at=(o)=>[(o.x-cx)*T+T/2,(o.y-cy)*T+T/2];
+ if(seen[stairs.y][stairs.x]){const[sx,sy]=at(stairs);g.fillStyle='#0b0907';g.fillRect(sx-12,sy-12,24,24);g.fillStyle='#e9a23b';for(let i=0;i<4;i++)g.fillRect(sx-12+i*3,sy-12+i*6,24-i*6,3)}
+ for(const it of items){if(!isVis(it.x,it.y))continue;const[sx,sy]=at(it);
+  if(it.t==='pot'){g.fillStyle='#ddd';g.fillRect(sx-2,sy-10,4,5);g.fillStyle='#d0384a';g.beginPath();g.arc(sx,sy+2,7,0,7);g.fill();g.fillStyle='#fff5';g.fillRect(sx-4,sy-2,3,3)}
+  else{g.strokeStyle='#cfd8e2';g.lineWidth=3;g.beginPath();g.moveTo(sx-8,sy+8);g.lineTo(sx+8,sy-8);g.stroke();g.strokeStyle='#e9a23b';g.beginPath();g.moveTo(sx-7,sy+1);g.lineTo(sx-1,sy+7);g.stroke()}}
+ for(const e of ents){if(!isVis(e.x,e.y))continue;const[sx,sy]=at(e);const K=KINDS[e.k];
+  blob(sx,sy,T*.42*K.s,K.c,e.flash>0);if(e.flash)e.flash--;
+  if(e.hp<e.max){g.fillStyle='#000';g.fillRect(sx-12,sy-16,24,4);g.fillStyle='#c8423b';g.fillRect(sx-12,sy-16,24*e.hp/e.max,4)}}
+ {const[sx,sy]=at(player);hero(sx,sy)}
+ g.font='bold 15px "Pixelify Sans",monospace';g.textAlign='center';
+ fx=fx.filter(f=>f.life-->0);for(const f of fx){const[sx,sy]=at(f);g.globalAlpha=Math.min(1,f.life/20);g.fillStyle=f.c;g.fillText(f.t,sx,sy-16-(40-f.life)*.6)}g.globalAlpha=1;
+ requestAnimationFrame(frame);
+}
+
+const KEYMAP={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],' ':[0,0]};
+addEventListener('keydown',e=>{
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ const code={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyQ:'q'}[e.code];
+ const key=KEYMAP[k]?k:code||k;
+ if(KEYMAP[key]){e.preventDefault();move(...KEYMAP[key])}
+ else if(key==='q')drink();
+ else if(key==='Enter'&&dead)start();
+});
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)move(...b.dataset.d.split(',').map(Number))});
+$('qb').addEventListener('click',drink);
+$('again').addEventListener('click',start);
+start();frame();
+}
+</script>
+</body>
+</html>
