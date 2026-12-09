@@ -34,7 +34,7 @@ h1 {
 }
 .hud {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) repeat(4, auto);
   gap: 8px 18px;
   align-items: center;
   font: 500 15px "Pixelify Sans", monospace;
@@ -96,10 +96,23 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   cursor: pointer;
 }
 .go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.snd {
+  font: 500 14px "Pixelify Sans", monospace;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 2px solid var(--edge);
+  background: #1a3238;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.snd:hover, .snd:focus-visible { border-color: var(--amber); outline: none; }
+.snd[aria-pressed="false"] { color: var(--dim); }
 .keys { font-size: 13px; color: var(--dim); margin: 10px 4px 0; }
 @media (max-width: 600px) {
   .hud { grid-template-columns: 1fr 1fr 1fr; font-size: 14px; }
-  .hud .wide { grid-column: span 3; }
+  .hud .wide, .hud .snd { grid-column: span 3; }
   .cards { grid-template-columns: 1fr; width: min(280px, 100%); }
   .card small { display: none; }
   .view { aspect-ratio: 3 / 4; }

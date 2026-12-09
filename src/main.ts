@@ -2,8 +2,10 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
+import { parseSoundPref, serializeSoundPref } from './audio/limiter';
+import { SoundPlayer } from './audio/sound';
 import { chooseUpgrade, createGame, step, togglePause } from './core/game';
-import type { GameState } from './core/types';
+import type { GameEvent, GameState } from './core/types';
 import { UPGRADES } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
@@ -22,6 +24,30 @@ const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), pau
 const BEST_KEY = 'night-meadow-best';
 let best = 0;
 try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хранилище недоступно */ }
+
+const SOUND_KEY = 'night-meadow-sound';
+let soundPref: string | null = null;
+try { soundPref = localStorage.getItem(SOUND_KEY); } catch { /* хранилище недоступно */ }
+const sound = new SoundPlayer(parseSoundPref(soundPref));
+const soundBtn = $<HTMLButtonElement>('sndB');
+
+function updateSoundButton(): void {
+  soundBtn.textContent = `Звук: ${sound.enabled ? 'вкл' : 'выкл'}`;
+  soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+}
+
+function toggleSound(): void {
+  sound.unlock();
+  const on = sound.toggle();
+  try { localStorage.setItem(SOUND_KEY, serializeSoundPref(on)); } catch { /* не страшно */ }
+  updateSoundButton();
+}
+
+/** События шага получают и рендерер, и звук. */
+function dispatch(events: GameEvent[]): void {
+  renderer.handleEvents(events);
+  sound.handleEvents(events);
+}
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -69,7 +95,7 @@ function pick(index: number): void {
   if (!state || state.phase !== 'levelUp') return;
   const id = state.upgradeChoices[index];
   if (!id) return;
-  renderer.handleEvents(chooseUpgrade(state, id));
+  dispatch(chooseUpgrade(state, id));
 }
 
 function finishRun(s: GameState): void {
@@ -87,7 +113,9 @@ function updateHud(s: GameState): void {
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  $('bt').textContent = fmt(best);
+  soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
+$('bt').textContent = fmt(best);
+updateSoundButton();
 }
 
 let lastPhase: GameState['phase'] | null = null;
@@ -97,7 +125,7 @@ function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (state) {
-    renderer.handleEvents(step(state, input.read(), dt));
+    dispatch(step(state, input.read(), dt));
     renderer.updateEffects(dt);
     if (state.phase !== lastPhase) {
       lastPhase = state.phase;
@@ -112,7 +140,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
+// Браузер разрешает звук только после жеста игрока: создаём AudioContext на первом из них.
+addEventListener('pointerdown', () => sound.unlock(), true);
+addEventListener('keydown', () => sound.unlock(), true);
+
 addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead') {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
     return;
@@ -124,6 +157,8 @@ addEventListener('blur', () => { if (state?.phase === 'playing') togglePause(sta
 view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
 $('startB').addEventListener('click', startRun);
 $('againB').addEventListener('click', startRun);
+soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 $('bt').textContent = fmt(best);
+updateSoundButton();
 
 requestAnimationFrame(frame);
