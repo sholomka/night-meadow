@@ -6,6 +6,7 @@ import { BALANCE, PLAYER_START, STATS_START } from './config';
 import { Rng } from './rng';
 import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
+import { updateKnockback } from './systems/knockback';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
@@ -46,6 +47,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     fireTimer: 0,
     lightningTimer: 0,
     nextId: 1,
+    knockback: new Map(),
     rng: new Rng(options.seed ?? Date.now()),
     upgradeChoices: [],
     upgradeLevels: {},
@@ -65,6 +67,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateLightning(state, d, events);
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
+  updateKnockback(state, d);
   updateDawn(state, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
