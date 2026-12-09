@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "node tests/browser/run-upgrade-cards.mjs",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test"
   },
