@@ -6,7 +6,7 @@ export interface Vec {
   y: number;
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'golem' | 'ghost';
+export type EnemyKind = 'slime' | 'bat' | 'golem' | 'ghost' | 'boss';
 
 export interface Player extends Vec {
   hp: number;
@@ -51,6 +51,15 @@ export interface Enemy extends Vec {
   dead: boolean;
   /** Импульс отбрасывания от попадания; нет поля — эффекта нет. */
   knockback?: { vx: number; vy: number };
+  /** Пауза перед следующим выстрелом; есть только у босса. */
+  shotTimer?: number;
+}
+
+/** Медленный вражеский снаряд босса, летящий по прямой к точке выстрела. */
+export interface BossProjectile extends Vec {
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 export interface Projectile extends Vec {
@@ -75,8 +84,11 @@ export interface GameState {
   stats: Stats;
   enemies: Enemy[];
   projectiles: Projectile[];
+  bossProjectiles: BossProjectile[];
   gems: Gem[];
   kills: number;
+  /** Сколько стражей поляны уже появилось: индекс следующей отметки времени. */
+  bossSpawnIndex: number;
   spawnTimer: number;
   fireTimer: number;
   /** Сколько секунд до следующего удара цепной молнии. */
@@ -105,4 +117,8 @@ export type GameEvent =
   /** Цепочка разряда: от героя до последней цели. */
   | { type: 'lightning'; points: { x: number; y: number }[] }
   /** Герой дожил до рассвета. */
-  | { type: 'victory' };
+  | { type: 'victory' }
+  /** Страж поляны появился на поляне. */
+  | { type: 'bossSpawn'; x: number; y: number }
+  /** Страж поляны выстрелил медленным снарядом. */
+  | { type: 'bossShot'; x: number; y: number };
