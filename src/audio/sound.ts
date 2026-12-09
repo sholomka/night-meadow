@@ -90,6 +90,11 @@ export class SoundPlayer {
         this.tone(t, 440, 70, 1.2, 'sawtooth', 0.22);
         this.tone(t + 0.05, 330, 55, 1.2, 'triangle', 0.25);
         break;
+      case 'victory':
+        // фанфара рассвета: соль-до-ми-соль и долгий аккорд до мажор
+        [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(t + i * 0.11, f, f, 0.18, 'square', 0.12));
+        [523.25, 659.25, 783.99, 1046.5].forEach((f) => this.tone(t + 0.48, f, f, 1.1, 'triangle', 0.16));
+        break;
     }
   }
 

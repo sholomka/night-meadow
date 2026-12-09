@@ -6,6 +6,7 @@ import { ENEMIES } from '../core/config';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import type { Joystick } from '../input/input';
+import { RUN_LENGTH } from '../core/config';
 
 interface FloatText { x: number; y: number; text: string; life: number }
 interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
@@ -13,6 +14,8 @@ interface Particle { x: number; y: number; vx: number; vy: number; color: string
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
 const BOLT_LIFE = 0.15;
+/** За сколько секунд до рассвета небо начинает светлеть (чисто визуально). */
+const DAWN_GLOW = 30;
 
 const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 
@@ -131,6 +134,8 @@ export class Renderer {
     vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#000a');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
+    this.drawDawn(state.time);
+
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
       const k = Math.min(joyRadius, len) / len;
@@ -139,6 +144,17 @@ export class Renderer {
       g.fillStyle = '#ffffff44';
       g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
     }
+  }
+
+  /** Последние секунды перед рассветом небо понемногу светлеет; состояние не меняется. */
+  private drawDawn(time: number): void {
+    const k = Math.min(1, Math.max(0, (time - (RUN_LENGTH - DAWN_GLOW)) / DAWN_GLOW));
+    if (k <= 0) return;
+    const g = this.g;
+    const sky = g.createLinearGradient(0, 0, 0, this.h);
+    sky.addColorStop(0, `rgba(255, 196, 120, ${0.35 * k})`);
+    sky.addColorStop(1, `rgba(140, 170, 220, ${0.12 * k})`);
+    g.fillStyle = sky; g.fillRect(0, 0, this.w, this.h);
   }
 
   private drawBolts(ox: number, oy: number): void {

@@ -64,7 +64,7 @@ export interface Gem extends Vec {
   collected: boolean;
 }
 
-export type Phase = 'playing' | 'levelUp' | 'paused' | 'dead';
+export type Phase = 'playing' | 'levelUp' | 'paused' | 'dead' | 'won';
 
 export interface GameState {
   time: number;
@@ -101,4 +101,6 @@ export type GameEvent =
   | { type: 'levelUp' }
   | { type: 'gameOver' }
   /** Цепочка разряда: от героя до последней цели. */
-  | { type: 'lightning'; points: { x: number; y: number }[] };
+  | { type: 'lightning'; points: { x: number; y: number }[] }
+  /** Герой дожил до рассвета. */
+  | { type: 'victory' };

@@ -11,8 +11,10 @@ import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
+import { updateDawn } from './systems/dawn';
 
 export { chooseUpgrade } from './systems/progression';
+export { timeToDawn } from './systems/dawn';
 
 export interface CreateGameOptions {
   seed?: number;
@@ -62,6 +64,8 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
   updateEnemies(state, d, events);
+  if (state.phase !== 'playing') return events;
+  updateDawn(state, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
   return events;
