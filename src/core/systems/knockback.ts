@@ -14,7 +14,7 @@ export function applyKnockback(state: GameState, enemy: Enemy): void {
   if (d === 0) return;
   const nx = dx / d;
   const ny = dy / d;
-  const current = state.knockback.get(enemy.id);
+  const current = enemy.knockback;
   let vx = (current?.vx ?? 0) + nx * KNOCKBACK.impulse;
   let vy = (current?.vy ?? 0) + ny * KNOCKBACK.impulse;
   const speed = Math.hypot(vx, vy);
@@ -23,28 +23,36 @@ export function applyKnockback(state: GameState, enemy: Enemy): void {
     vx *= scale;
     vy *= scale;
   }
-  state.knockback.set(enemy.id, { vx, vy });
+  enemy.knockback = { vx, vy };
 }
 
-/** Двигает отброшенных врагов и гасит импульс; убирает записи умерших и исчезнувших врагов. */
-export function updateKnockback(state: GameState, dt: number): void {
-  if (state.knockback.size === 0) return;
-  const decay = Math.exp(-KNOCKBACK.decayRate * dt);
-  const alive = new Map(state.enemies.map((e) => [e.id, e] as const));
-  for (const [id, k] of state.knockback) {
-    const enemy = alive.get(id);
-    if (!enemy) {
-      state.knockback.delete(id);
-      continue;
-    }
-    enemy.x += k.vx * dt;
-    enemy.y += k.vy * dt;
-    const vx = k.vx * decay;
-    const vy = k.vy * decay;
-    if (Math.hypot(vx, vy) < KNOCKBACK.stopSpeed) {
-      state.knockback.delete(id);
-    } else {
-      state.knockback.set(id, { vx, vy });
-    }
+/**
+ * Двигает врага импульсом отбрасывания и гасит его экспоненциально.
+ * Путь за шаг — точный интеграл затухания (∫v0·e^-kt dt), а не v·dt: так общий
+ * пройденный путь не зависит от частоты кадров. Если скорость падает ниже порога
+ * внутри шага, путь считается только до этого момента и эффект завершается сразу,
+ * а не ждёт следующего шага.
+ */
+export function updateEnemyKnockback(enemy: Enemy, dt: number): void {
+  const kb = enemy.knockback;
+  if (!kb) return;
+  const k = KNOCKBACK.decayRate;
+  const speed = Math.hypot(kb.vx, kb.vy);
+  if (speed <= KNOCKBACK.stopSpeed) {
+    enemy.knockback = undefined;
+    return;
   }
+  const speedAfter = speed * Math.exp(-k * dt);
+  if (speedAfter < KNOCKBACK.stopSpeed) {
+    const factor = (1 - KNOCKBACK.stopSpeed / speed) / k;
+    enemy.x += kb.vx * factor;
+    enemy.y += kb.vy * factor;
+    enemy.knockback = undefined;
+    return;
+  }
+  const factor = (1 - Math.exp(-k * dt)) / k;
+  enemy.x += kb.vx * factor;
+  enemy.y += kb.vy * factor;
+  const decay = Math.exp(-k * dt);
+  enemy.knockback = { vx: kb.vx * decay, vy: kb.vy * decay };
 }

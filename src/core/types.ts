@@ -49,6 +49,8 @@ export interface Enemy extends Vec {
   /** Сдвиг анимации, чтобы враги двигались не синхронно. */
   phase: number;
   dead: boolean;
+  /** Импульс отбрасывания от попадания; нет поля — эффекта нет. */
+  knockback?: { vx: number; vy: number };
 }
 
 export interface Projectile extends Vec {
@@ -80,8 +82,6 @@ export interface GameState {
   /** Сколько секунд до следующего удара цепной молнии. */
   lightningTimer: number;
   nextId: number;
-  /** Импульс отбрасывания по id врага; запись живёт, пока эффект не затухнет. */
-  knockback: Map<number, { vx: number; vy: number }>;
   rng: Rng;
   upgradeChoices: UpgradeId[];
   upgradeLevels: Partial<Record<UpgradeId, number>>;
