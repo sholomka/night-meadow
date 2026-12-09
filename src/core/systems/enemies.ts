@@ -2,6 +2,8 @@ import { BALANCE, ENEMIES, PLAYER_START } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { updateGhostMovement } from './ghost';
 
+import { updateEnemyKnockback } from './knockback';
+
 /** Враги идут к герою, бьют при касании и расталкивают друг друга. */
 export function updateEnemies(state: GameState, dt: number, events: GameEvent[]): void {
   const p = state.player;
@@ -32,6 +34,8 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
         return;
       }
     }
+
+    updateEnemyKnockback(e, dt);
   }
 
   separate(state);
