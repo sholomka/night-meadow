@@ -181,6 +181,10 @@ export class Renderer {
     const def = ENEMIES[e.kind];
     const r = def.radius;
     const c = e.flash > 0 ? '#fff' : def.color;
+    if (e.kind === 'ghost') {
+      this.drawGhost(x, y, r, c, t, e.phase);
+      return;
+    }
     g.fillStyle = '#0005'; g.beginPath(); g.ellipse(x, y + r * 0.9, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = c;
     if (e.kind === 'bat') {
@@ -204,6 +208,32 @@ export class Renderer {
       g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4);
       g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 8, (r * 2 * e.hp) / e.maxHp, 4);
     }
+  }
+
+  private drawGhost(x: number, y: number, r: number, color: string, t: number, phase: number): void {
+    const g = this.g;
+    const sway = Math.sin(t * 5 + phase);
+    g.save();
+    g.translate(x, y + sway * r * 0.15);
+    g.rotate(sway * 0.12);
+    g.globalAlpha *= 0.65;
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(-r, r * 0.75);
+    g.bezierCurveTo(-r, -r * 0.45, -r * 0.65, -r, 0, -r);
+    g.bezierCurveTo(r * 0.65, -r, r, -r * 0.45, r, r * 0.75);
+    g.quadraticCurveTo(r * 0.65, r * 1.25, r * 0.33, r * 0.75);
+    g.quadraticCurveTo(0, r * 0.25, -r * 0.33, r * 0.75);
+    g.quadraticCurveTo(-r * 0.65, r * 1.25, -r, r * 0.75);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#21243d';
+    g.beginPath();
+    g.ellipse(-r * 0.3, -r * 0.2, r * 0.12, r * 0.19, 0, 0, Math.PI * 2);
+    g.moveTo(r * 0.42, -r * 0.2);
+    g.ellipse(r * 0.3, -r * 0.2, r * 0.12, r * 0.19, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
   }
 
   private drawHero(state: GameState, x: number, y: number): void {

@@ -18,7 +18,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   slime: { name: 'Слизень', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
   bat: { name: 'Летучая мышь', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
   golem: { name: 'Голем', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
+  ghost: { name: 'Призрак', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff' },
 };
+
+export const GHOST_MOVEMENT = {
+  lateralSpeed: 50,
+  angularFrequency: 5,
+} as const;
 
 export const PLAYER_START = {
   hp: 100,
@@ -72,7 +78,9 @@ export function enemyPool(t: number): EnemyKind[] {
   const pool: EnemyKind[] = ['slime', 'slime', 'bat'];
   if (t > 40) pool.push('bat', 'bat');
   if (t > 60) pool.push('golem');
+  if (t > 90) pool.push('ghost');
   if (t > 120) pool.push('golem', 'golem');
+  if (t >= 180) pool.push('ghost', 'ghost');
   return pool;
 }
 

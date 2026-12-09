@@ -6,7 +6,7 @@ export interface Vec {
   y: number;
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'golem';
+export type EnemyKind = 'slime' | 'bat' | 'golem' | 'ghost';
 
 export interface Player extends Vec {
   hp: number;
