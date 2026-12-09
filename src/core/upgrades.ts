@@ -9,7 +9,8 @@ export type UpgradeId =
   | 'speed'
   | 'heart'
   | 'magnet'
-  | 'regen';
+  | 'regen'
+  | 'lightning';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -84,6 +85,13 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     description: 'Восстановление 1 здоровья в секунду',
     maxLevel: 5,
     apply: (s) => { s.stats.regen += 1; },
+  },
+  lightning: {
+    id: 'lightning',
+    name: 'Цепная молния',
+    description: 'Разряд перескакивает между врагами. Каждый уровень — больше целей и урона',
+    maxLevel: 5,
+    apply: (s) => { s.stats.lightningLevel += 1; },
   },
 };
 

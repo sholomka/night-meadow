@@ -9,6 +9,10 @@ import type { Joystick } from '../input/input';
 
 interface FloatText { x: number; y: number; text: string; life: number }
 interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
+/** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
+interface Bolt { points: { x: number; y: number }[]; life: number }
+
+const BOLT_LIFE = 0.15;
 
 const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 
@@ -22,6 +26,7 @@ export class Renderer {
   private shake = 0;
   private texts: FloatText[] = [];
   private particles: Particle[] = [];
+  private bolts: Bolt[] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
     const g = canvas.getContext('2d');
@@ -44,6 +49,7 @@ export class Renderer {
     this.camY = state.player.y;
     this.texts = [];
     this.particles = [];
+    this.bolts = [];
     this.shake = 0;
   }
 
@@ -58,6 +64,8 @@ export class Renderer {
         }
       } else if (ev.type === 'playerHit') {
         this.shake = 0.2;
+      } else if (ev.type === 'lightning') {
+        this.bolts.push({ points: jagged(ev.points), life: BOLT_LIFE });
       }
     }
   }
@@ -68,6 +76,8 @@ export class Renderer {
     for (const p of this.particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     this.particles = this.particles.filter((p) => p.life > 0);
+    for (const b of this.bolts) b.life -= dt;
+    this.bolts = this.bolts.filter((b) => b.life > 0);
     this.shake = Math.max(0, this.shake - dt);
   }
 
@@ -108,6 +118,8 @@ export class Renderer {
     for (const b of state.projectiles) { g.beginPath(); g.arc(b.x + ox, b.y + oy, 5, 0, Math.PI * 2); g.fill(); }
     g.shadowBlur = 0;
 
+    this.drawBolts(ox, oy);
+
     for (const pt of this.particles) {
       g.globalAlpha = Math.min(1, pt.life * 3); g.fillStyle = pt.color; g.fillRect(pt.x + ox - 2, pt.y + oy - 2, 4, 4);
     }
@@ -127,6 +139,21 @@ export class Renderer {
       g.fillStyle = '#ffffff44';
       g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
     }
+  }
+
+  private drawBolts(ox: number, oy: number): void {
+    const g = this.g;
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.shadowColor = '#7fd8ff';
+    for (const b of this.bolts) {
+      g.globalAlpha = Math.min(1, (b.life / BOLT_LIFE) * 1.5);
+      g.beginPath();
+      b.points.forEach((pt, i) => (i ? g.lineTo(pt.x + ox, pt.y + oy) : g.moveTo(pt.x + ox, pt.y + oy)));
+      g.shadowBlur = 18; g.strokeStyle = '#6fc8ff'; g.lineWidth = 6; g.stroke();
+      g.shadowBlur = 6; g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.stroke();
+    }
+    g.restore();
   }
 
   private drawGround(ox: number, oy: number): void {
@@ -195,4 +222,26 @@ export class Renderer {
     g.beginPath(); g.moveTo(x + f * 13, y + 13); g.lineTo(x + f * 13, y - 12); g.stroke();
     g.fillStyle = '#ffb547'; g.beginPath(); g.arc(x + f * 13, y - 14, 4, 0, Math.PI * 2); g.fill();
   }
+}
+
+/** Разбивает каждый отрезок цепочки на несколько зигзагов со случайным сдвигом поперёк. */
+function jagged(points: { x: number; y: number }[]): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  const last = points[points.length - 1];
+  if (!last) return out;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const segs = Math.max(2, Math.round(len / 22));
+    out.push(a);
+    for (let k = 1; k < segs; k++) {
+      const t = k / segs;
+      const off = (Math.random() - 0.5) * Math.min(18, len * 0.25);
+      out.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off });
+    }
+  }
+  out.push(last);
+  return out;
 }

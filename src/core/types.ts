@@ -33,6 +33,8 @@ export interface Stats {
   magnet: number;
   /** Восстановление здоровья в секунду. */
   regen: number;
+  /** Уровень цепной молнии; 0 — оружия нет. */
+  lightningLevel: number;
 }
 
 export interface Enemy extends Vec {
@@ -75,6 +77,8 @@ export interface GameState {
   kills: number;
   spawnTimer: number;
   fireTimer: number;
+  /** Сколько секунд до следующего удара цепной молнии. */
+  lightningTimer: number;
   nextId: number;
   rng: Rng;
   upgradeChoices: UpgradeId[];
@@ -95,4 +99,6 @@ export type GameEvent =
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }
-  | { type: 'gameOver' };
+  | { type: 'gameOver' }
+  /** Цепочка разряда: от героя до последней цели. */
+  | { type: 'lightning'; points: { x: number; y: number }[] };
