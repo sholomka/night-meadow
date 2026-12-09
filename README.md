@@ -11,3 +11,5 @@ npm run dev
 - Правила для агентов: [AGENTS.md](AGENTS.md)
 - Дизайн игры: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
 - План работ: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Передача дел и история проекта: [docs/HANDOFF.md](docs/HANDOFF.md)
+- Скрипты запуска агентов: [scripts/](scripts/README.md)

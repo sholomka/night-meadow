@@ -11,4 +11,6 @@
 |---|---|
 | [run-goal.md](run-goal.md) | Claude Code |
 | [ghost-enemy.md](ghost-enemy.md) | Codex CLI |
-| [review-architecture.md](review-architecture.md) | Gemini CLI (когда будет ключ) |
+| [review-architecture.md](review-architecture.md) | Codex CLI (Gemini упёрся в бесплатный лимит) |
+
+Скрипты запуска агентов на этих задачах — в [scripts/](../../scripts/README.md).
