@@ -13,6 +13,7 @@ export interface EnemyDef {
   xp: number;
   color: string;
   ignoresCrowd?: boolean;
+  persistsOffscreen?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -23,7 +24,32 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     name: 'Призрак', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff',
     ignoresCrowd: true,
   },
+  boss: {
+    name: 'Страж поляны', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
+    ignoresCrowd: true,
+    persistsOffscreen: true,
+  },
 };
+
+/**
+ * Страж поляны: появляется три раза за забег, стреляет медленным снарядом.
+ * Своё здоровье и выстрел не используют обычный спавн и автооружие героя.
+ */
+export const BOSS = {
+  /** Секунды забега, на которых появляется страж: 3-я, 6-я и 9-я минута. */
+  spawnTimes: [180, 360, 540] as const,
+  spawnOffset: 80,
+  /** Множитель к базовому `ENEMIES.boss.hp` для каждого появления по порядку. */
+  hpMultiplier: [1, 1.7, 2.4] as const,
+  /** Пауза между выстрелами, секунды. */
+  shotCooldown: 2.6,
+  /** Задержка перед первым выстрелом после появления. */
+  firstShotDelay: 1.2,
+  projectileSpeed: 150,
+  projectileLife: 4,
+  projectileRadius: 8,
+  projectileDamage: 16,
+} as const;
 
 export const GHOST_MOVEMENT = {
   lateralSpeed: 50,

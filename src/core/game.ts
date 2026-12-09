@@ -12,6 +12,7 @@ import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
 import { updateDawn } from './systems/dawn';
+import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -40,8 +41,10 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     stats: { ...STATS_START },
     enemies: [],
     projectiles: [],
+    bossProjectiles: [],
     gems: [],
     kills: 0,
+    bossSpawnIndex: 0,
     spawnTimer: BALANCE.firstSpawnDelay,
     fireTimer: 0,
     lightningTimer: 0,
@@ -61,9 +64,13 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   state.time += d;
   updatePlayer(state, input, d);
   updateSpawning(state, d);
+  updateBossSpawning(state, events);
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
   updateEnemies(state, d, events);
+  if (state.phase !== 'playing') return events;
+  updateBossShooting(state, d, events);
+  updateBossProjectiles(state, d, events);
   if (state.phase !== 'playing') return events;
   updateDawn(state, events);
   if (state.phase !== 'playing') return events;

@@ -95,6 +95,17 @@ export class SoundPlayer {
         [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(t + i * 0.11, f, f, 0.18, 'square', 0.12));
         [523.25, 659.25, 783.99, 1046.5].forEach((f) => this.tone(t + 0.48, f, f, 1.1, 'triangle', 0.16));
         break;
+      case 'bossSpawn':
+        // низкий рог стража: квинта вверх и глухой удар, короче фанфары и поражения
+        this.tone(t, 73.4, 146.8, 0.38, 'sawtooth', 0.26);
+        this.tone(t + 0.04, 110, 220, 0.32, 'triangle', 0.16);
+        this.burst(t, 0.14, 160, 0.32);
+        break;
+      case 'bossShot':
+        // свист медленного снаряда: падающий синус и узкий шум, не удар по герою
+        this.tone(t, 640, 210, 0.14, 'sine', 0.2);
+        this.burst(t, 0.09, 1100, 0.14);
+        break;
     }
   }
 

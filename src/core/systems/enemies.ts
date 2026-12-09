@@ -40,11 +40,13 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
 
   separate(state);
 
-  // Убираем мёртвых и тех, кто остался далеко позади.
+  // Убираем мёртвых и обычных врагов, которые остались далеко позади.
   const maxX = state.view.w * 1.5;
   const maxY = state.view.h * 1.5 + 200;
   state.enemies = state.enemies.filter(
-    (e) => !e.dead && Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY,
+    (e) => !e.dead && (
+      (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen
+    ),
   );
 }
 
