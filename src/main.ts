@@ -6,7 +6,7 @@ import { parseSoundPref, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
-import { UPGRADES } from './core/upgrades';
+import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
 
@@ -85,17 +85,23 @@ function renderUpgradeCards(s: GameState): void {
     const lvl = document.createElement('small');
     lvl.textContent = level ? `Уже взято: ${level}${u.maxLevel ? ` из ${u.maxLevel}` : ''}` : 'Новое';
     btn.append(title, desc, lvl);
-    btn.addEventListener('click', () => pick(i));
+    // Кнопка помнит само улучшение, а не номер: так она не применит чужое из нового набора.
+    btn.addEventListener('click', () => pickId(id));
     box.appendChild(btn);
   });
   (box.firstElementChild as HTMLElement | null)?.focus();
 }
 
 function pick(index: number): void {
+  const id = state?.upgradeChoices[index];
+  if (id) pickId(id);
+}
+
+function pickId(id: UpgradeId): void {
   if (!state || state.phase !== 'levelUp') return;
-  const id = state.upgradeChoices[index];
-  if (!id) return;
   dispatch(chooseUpgrade(state, id));
+  // Опыта могло хватить сразу на следующий уровень: показываем новый набор немедленно.
+  syncOverlay(state);
 }
 
 function finishRun(s: GameState): void {
@@ -120,6 +126,23 @@ function updateHud(s: GameState): void {
 }
 
 let lastPhase: GameState['phase'] | null = null;
+let shownChoices: GameState['upgradeChoices'] | null = null;
+
+/** Приводит оверлеи к текущей фазе. Карточки перерисовывает и при новом наборе в той же фазе. */
+function syncOverlay(s: GameState): void {
+  const newChoices = s.phase === 'levelUp' && s.upgradeChoices !== shownChoices;
+  if (s.phase === lastPhase && !newChoices) return;
+  lastPhase = s.phase;
+  if (s.phase === 'levelUp') {
+    shownChoices = s.upgradeChoices;
+    renderUpgradeCards(s);
+    showOverlay('levelUp');
+  } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
+  else if (s.phase === 'won') { finishRun(s); showOverlay('won'); }
+  else if (s.phase === 'paused') showOverlay('pause');
+  else showOverlay(null);
+}
+
 let last = performance.now();
 
 function frame(now: number): void {
@@ -128,14 +151,7 @@ function frame(now: number): void {
   if (state) {
     dispatch(step(state, input.read(), dt));
     renderer.updateEffects(dt);
-    if (state.phase !== lastPhase) {
-      lastPhase = state.phase;
-      if (state.phase === 'levelUp') { renderUpgradeCards(state); showOverlay('levelUp'); }
-      else if (state.phase === 'dead') { finishRun(state); showOverlay('dead'); }
-      else if (state.phase === 'won') { finishRun(state); showOverlay('won'); }
-      else if (state.phase === 'paused') showOverlay('pause');
-      else showOverlay(null);
-    }
+    syncOverlay(state);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
   }
