@@ -1,26 +1,19 @@
 import { BALANCE, BOSS, ENEMIES, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
+import { spawnEnemy } from './spawning';
 
 /** Создаёт стража поляны за краем экрана и отправляет событие появления. */
 function spawnBoss(state: GameState, index: number): Enemy {
   const angle = state.rng.range(0, Math.PI * 2);
-  const dist = Math.hypot(state.view.w, state.view.h) / 2 + 80;
-  const def = ENEMIES.boss;
-  const hp = def.hp * (BOSS.hpMultiplier[index] ?? BOSS.hpMultiplier[BOSS.hpMultiplier.length - 1]!);
-  const boss: Enemy = {
-    id: state.nextId++,
-    kind: 'boss',
+  const dist = Math.hypot(state.view.w, state.view.h) / 2 + BOSS.spawnOffset;
+  const boss = spawnEnemy(state, 'boss', {
     x: state.player.x + Math.cos(angle) * dist,
     y: state.player.y + Math.sin(angle) * dist,
-    hp,
-    maxHp: hp,
-    flash: 0,
-    bladeCooldown: 0,
-    phase: 0,
-    dead: false,
-    shotTimer: BOSS.firstShotDelay,
-  };
-  state.enemies.push(boss);
+  });
+  const hp = ENEMIES.boss.hp * BOSS.hpMultiplier[index]!;
+  boss.hp = hp;
+  boss.maxHp = hp;
+  boss.shotTimer = BOSS.firstShotDelay;
   return boss;
 }
 
@@ -61,6 +54,7 @@ export function updateBossShooting(state: GameState, dt: number, events: GameEve
 
 /** Движение вражеских снарядов и попадание по герою с учётом его неуязвимости. */
 export function updateBossProjectiles(state: GameState, dt: number, events: GameEvent[]): void {
+  if (state.bossProjectiles.length === 0) return;
   const p = state.player;
   const hitRadius = BOSS.projectileRadius + PLAYER_START.radius;
   for (const b of state.bossProjectiles) {
@@ -79,7 +73,7 @@ export function updateBossProjectiles(state: GameState, dt: number, events: Game
       p.hp = 0;
       state.phase = 'dead';
       events.push({ type: 'gameOver' });
-      return;
+      break;
     }
   }
   state.bossProjectiles = state.bossProjectiles.filter((b) => b.life > 0);

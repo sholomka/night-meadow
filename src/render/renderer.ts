@@ -2,11 +2,10 @@
  * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
  * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
  */
-import { ENEMIES } from '../core/config';
+import { BOSS, ENEMIES, RUN_LENGTH } from '../core/config';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import type { Joystick } from '../input/input';
-import { RUN_LENGTH } from '../core/config';
 
 interface FloatText { x: number; y: number; text: string; life: number }
 interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
@@ -14,6 +13,7 @@ interface Particle { x: number; y: number; vx: number; vy: number; color: string
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
 const BOLT_LIFE = 0.15;
+const BOSS_ANNOUNCEMENT_LIFE = 2.5;
 /** За сколько секунд до рассвета небо начинает светлеть (чисто визуально). */
 const DAWN_GLOW = 30;
 
@@ -27,6 +27,7 @@ export class Renderer {
   private camX = 0;
   private camY = 0;
   private shake = 0;
+  private bossAnnouncement = 0;
   private texts: FloatText[] = [];
   private particles: Particle[] = [];
   private bolts: Bolt[] = [];
@@ -54,6 +55,7 @@ export class Renderer {
     this.particles = [];
     this.bolts = [];
     this.shake = 0;
+    this.bossAnnouncement = 0;
   }
 
   handleEvents(events: GameEvent[]): void {
@@ -69,6 +71,8 @@ export class Renderer {
         this.shake = 0.2;
       } else if (ev.type === 'lightning') {
         this.bolts.push({ points: jagged(ev.points), life: BOLT_LIFE });
+      } else if (ev.type === 'bossSpawn') {
+        this.bossAnnouncement = BOSS_ANNOUNCEMENT_LIFE;
       }
     }
   }
@@ -82,6 +86,7 @@ export class Renderer {
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
     this.shake = Math.max(0, this.shake - dt);
+    this.bossAnnouncement = Math.max(0, this.bossAnnouncement - dt);
   }
 
   draw(state: GameState, joystick: Joystick | null, joyRadius: number): void {
@@ -135,6 +140,8 @@ export class Renderer {
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
     this.drawDawn(state.time);
+    this.drawBossProjectiles(state.bossProjectiles, ox, oy);
+    this.drawBossAnnouncement();
 
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
@@ -144,6 +151,42 @@ export class Renderer {
       g.fillStyle = '#ffffff44';
       g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
     }
+  }
+
+  private drawBossProjectiles(projectiles: GameState['bossProjectiles'], ox: number, oy: number): void {
+    if (projectiles.length === 0) return;
+    const g = this.g;
+    const r = BOSS.projectileRadius;
+    g.save();
+    g.fillStyle = '#aa286e';
+    g.strokeStyle = '#ffd2ec';
+    g.shadowColor = '#ff4ab8';
+    g.shadowBlur = 10;
+    g.lineWidth = 2;
+    for (const shot of projectiles) {
+      const x = shot.x + ox, y = shot.y + oy;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(x - r * 0.4, y); g.lineTo(x + r * 0.4, y);
+      g.moveTo(x, y - r * 0.4); g.lineTo(x, y + r * 0.4); g.stroke();
+    }
+    g.restore();
+  }
+
+  private drawBossAnnouncement(): void {
+    if (this.bossAnnouncement <= 0) return;
+    const g = this.g;
+    const x = this.w / 2, y = Math.max(24, this.h * 0.15);
+    const title = 'Страж поляны';
+    g.save();
+    g.globalAlpha = Math.min(1, this.bossAnnouncement / 0.5);
+    g.font = 'bold 24px "Pixelify Sans", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const halfWidth = g.measureText(title).width / 2 + 16;
+    g.fillStyle = '#1f1326'; g.fillRect(x - halfWidth, y - 18, halfWidth * 2, 36);
+    g.fillStyle = '#ec80bc'; g.fillRect(x - halfWidth, y + 16, halfWidth * 2, 2);
+    g.fillStyle = '#ffe4f2'; g.fillText(title, x, y);
+    g.restore();
   }
 
   /** Последние секунды перед рассветом небо понемногу светлеет; состояние не меняется. */
@@ -197,6 +240,10 @@ export class Renderer {
     const def = ENEMIES[e.kind];
     const r = def.radius;
     const c = e.flash > 0 ? '#fff' : def.color;
+    if (e.kind === 'boss') {
+      this.drawBoss(e, x, y, r, c);
+      return;
+    }
     if (e.kind === 'ghost') {
       this.drawGhost(x, y, r, c, t, e.phase);
       return;
@@ -224,6 +271,50 @@ export class Renderer {
       g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4);
       g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 8, (r * 2 * e.hp) / e.maxHp, 4);
     }
+  }
+
+  private drawBoss(e: Enemy, x: number, y: number, r: number, color: string): void {
+    const g = this.g;
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = '#0007';
+    g.beginPath(); g.ellipse(0, r * 0.85, r, r * 0.3, 0, 0, Math.PI * 2); g.fill();
+
+    g.strokeStyle = '#f1ccac';
+    g.lineWidth = r * 0.12;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath();
+    for (const side of [-1, 1]) {
+      g.moveTo(side * r * 0.45, -r * 0.45);
+      g.lineTo(side * r * 0.86, -r * 0.95);
+      g.lineTo(side * r * 0.95, -r * 1.27);
+      g.moveTo(side * r * 0.86, -r * 0.95);
+      g.lineTo(side * r * 0.55, -r * 1.16);
+    }
+    g.stroke();
+
+    g.fillStyle = color; g.strokeStyle = '#211829'; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.74, -r * 0.45); g.lineTo(0, -r * 0.86);
+    g.lineTo(r * 0.74, -r * 0.45); g.lineTo(r, r * 0.2);
+    g.lineTo(r * 0.54, r * 0.88); g.lineTo(-r * 0.54, r * 0.88);
+    g.closePath(); g.fill(); g.stroke();
+
+    g.fillStyle = '#211829';
+    g.beginPath();
+    g.moveTo(-r * 0.54, -r * 0.32); g.lineTo(r * 0.54, -r * 0.32);
+    g.lineTo(r * 0.32, r * 0.36); g.lineTo(0, r * 0.62); g.lineTo(-r * 0.32, r * 0.36);
+    g.fill();
+    g.fillStyle = '#ffd2ec';
+    g.fillRect(-r * 0.38, -r * 0.16, r * 0.23, r * 0.11);
+    g.fillRect(r * 0.15, -r * 0.16, r * 0.23, r * 0.11);
+
+    const health = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const barY = -r * 1.27 - 13;
+    g.fillStyle = '#160f1d'; g.fillRect(-r - 2, barY, r * 2 + 4, 9);
+    g.fillStyle = '#63364d'; g.fillRect(-r, barY + 2, r * 2, 5);
+    g.fillStyle = '#ff77ac'; g.fillRect(-r, barY + 2, r * 2 * health, 5);
+    g.restore();
   }
 
   private drawGhost(x: number, y: number, r: number, color: string, t: number, phase: number): void {

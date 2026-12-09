@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_LENGTH } from '../src/core/config';
+import { BOSS, RUN_LENGTH } from '../src/core/config';
 import { createGame, step, timeToDawn } from '../src/core/game';
 import { spawnEnemy } from '../src/core/systems/spawning';
 import type { GameState } from '../src/core/types';
 
 const idle = { moveX: 0, moveY: 0 };
 
-/** Игра без случайного появления врагов. */
+/** Игра без автоматического появления врагов. */
 function quietGame(seed = 1): GameState {
   const s = createGame({ seed });
   s.spawnTimer = Infinity;
+  s.bossSpawnIndex = BOSS.spawnTimes.length;
   return s;
 }
 
@@ -42,8 +43,7 @@ describe('цель забега: дожить до рассвета', () => {
 
   it('обычный забег шагами по 1/60 тоже приходит к победе', () => {
     const s = quietGame();
-    s.player.hp = Infinity;
-    let won = 0;
+      let won = 0;
     for (let i = 0; i < RUN_LENGTH * 60 + 10; i++) {
       won += step(s, idle, 1 / 60).filter((e) => e.type === 'victory').length;
       s.phase = s.phase === 'levelUp' ? 'playing' : s.phase;

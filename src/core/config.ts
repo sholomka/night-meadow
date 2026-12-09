@@ -13,6 +13,7 @@ export interface EnemyDef {
   xp: number;
   color: string;
   ignoresCrowd?: boolean;
+  persistsOffscreen?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -26,6 +27,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   boss: {
     name: 'Страж поляны', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
     ignoresCrowd: true,
+    persistsOffscreen: true,
   },
 };
 
@@ -36,6 +38,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
 export const BOSS = {
   /** Секунды забега, на которых появляется страж: 3-я, 6-я и 9-я минута. */
   spawnTimes: [180, 360, 540] as const,
+  spawnOffset: 80,
   /** Множитель к базовому `ENEMIES.boss.hp` для каждого появления по порядку. */
   hpMultiplier: [1, 1.7, 2.4] as const,
   /** Пауза между выстрелами, секунды. */
