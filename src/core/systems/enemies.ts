@@ -1,5 +1,6 @@
-import { BALANCE, ENEMIES, GHOST_MOVEMENT, PLAYER_START } from '../config';
+import { BALANCE, ENEMIES, PLAYER_START } from '../config';
 import type { GameEvent, GameState } from '../types';
+import { updateGhostMovement } from './ghost';
 
 /** Враги идут к герою, бьют при касании и расталкивают друг друга. */
 export function updateEnemies(state: GameState, dt: number, events: GameEvent[]): void {
@@ -13,15 +14,12 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
-    e.x += (dx / d) * def.speed * dt;
-    e.y += (dy / d) * def.speed * dt;
+    const directionX = dx / d;
+    const directionY = dy / d;
+    e.x += directionX * def.speed * dt;
+    e.y += directionY * def.speed * dt;
 
-    if (e.kind === 'ghost') {
-      const lateral = GHOST_MOVEMENT.lateralSpeed * dt
-        * Math.sin(state.time * GHOST_MOVEMENT.angularFrequency + e.phase);
-      e.x -= (dy / d) * lateral;
-      e.y += (dx / d) * lateral;
-    }
+    updateGhostMovement(e, state.time, dt, directionX, directionY);
 
     if (d < def.radius + PLAYER_START.radius && p.invuln <= 0) {
       p.hp -= def.damage;
@@ -51,11 +49,13 @@ function separate(state: GameState): void {
   const list = state.enemies;
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
-    if (a.kind === 'ghost') continue;
+    const aDef = ENEMIES[a.kind];
+    if (aDef.ignoresCrowd) continue;
     for (let j = i + 1; j < Math.min(list.length, i + 12); j++) {
       const b = list[j]!;
-      if (b.kind === 'ghost') continue;
-      const r = ENEMIES[a.kind].radius + ENEMIES[b.kind].radius;
+      const bDef = ENEMIES[b.kind];
+      if (bDef.ignoresCrowd) continue;
+      const r = aDef.radius + bDef.radius;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d2 = dx * dx + dy * dy;
