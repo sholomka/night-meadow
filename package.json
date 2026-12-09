@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "bench:crowd": "vite-node scripts/bench-crowd.ts"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
