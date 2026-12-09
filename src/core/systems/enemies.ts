@@ -1,5 +1,6 @@
 import { BALANCE, ENEMIES, GHOST_MOVEMENT, PLAYER_START } from '../config';
 import type { GameEvent, GameState } from '../types';
+
 import { updateEnemyKnockback } from './knockback';
 
 /** Враги идут к герою, бьют при касании и расталкивают друг друга. */
