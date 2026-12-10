@@ -146,10 +146,10 @@ const SWARM_SIDE: Record<string, string> = { left: 'слева', right: 'спр�
 /** Баннеры для событий поляны. Появление Стража объявляет сам рендерер. */
 function announce(events: GameEvent[]): void {
   for (const e of events) {
-    if (e.type === 'swarmWarning') showBanner(`Рой летучих мышей ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
-    else if (e.type === 'eliteSpawn') showBanner('Появился элитный враг — с него падает сундук');
+    if (e.type === 'swarmWarning') showBanner(`Рой летучих мышей рвётся ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
+    else if (e.type === 'eliteSpawn') showBanner('Из тьмы вышло нечто — оно хранит сундук');
     else if (e.type === 'chestOpened' && e.reward === 'upgrade') chestChoice = true;
-    else if (e.type === 'chestOpened') showBanner('Сундук: здоровье восстановлено');
+    else if (e.type === 'chestOpened') showBanner('Сундук: силы вернулись');
   }
 }
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -290,8 +290,8 @@ function finishRun(s: GameState): void {
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
-  $('sum').textContent = `Продержались ${fmt(s.time)}.`;
-  $('wonSum').textContent = `Время ${fmt(s.time)}.`;
+  $('sum').textContent = `Вы продержались ${fmt(s.time)}. Тьма запомнила это.`;
+  $('wonSum').textContent = `Вы выстояли ${fmt(s.time)}.`;
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
 }
 
@@ -315,6 +315,7 @@ function updateHud(s: GameState): void {
   $('hpT').textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
   $('gd').textContent = String(goldForRun(s));
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
+  document.querySelector('.hud')?.classList.toggle('low', p.hp > 0 && p.hp / p.maxHp <= 0.3);
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
@@ -333,7 +334,7 @@ function syncOverlay(s: GameState): void {
   lastPhase = s.phase;
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
-    $('lvlT').textContent = chestChoice ? 'Сундук!' : 'Новый уровень!';
+    $('lvlT').textContent = chestChoice ? 'Сундук приоткрылся' : 'Вы стали сильнее';
     chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');
