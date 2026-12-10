@@ -2,7 +2,8 @@
 <meta charset="utf-8">
 <canvas id="smoke"></canvas>
 <pre id="result">running</pre>
-<script type="module">
+<script type='module'>
+import { reportBrowserResult } from './report-result.ts';
 import { createGame, step } from '/src/core/game.ts';
 import { Renderer } from '/src/render/renderer.ts';
 import { SoundPlayer } from '/src/audio/sound.ts';
@@ -76,9 +77,11 @@ try {
   const dataWithoutShot = data();
   check(withShot.some((channel, index) => channel !== dataWithoutShot[index]), 'Снаряд босса не видно на Canvas');
   result.id = 'browser-test-passed';
+  await reportBrowserResult();
   result.textContent = '';
 } catch (error) {
   result.id = 'browser-test-failed';
+  await reportBrowserResult(error);
   result.textContent = error.stack || String(error);
 }
 </script>

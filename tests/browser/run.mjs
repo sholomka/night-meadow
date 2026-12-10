@@ -18,6 +18,8 @@ const browser = process.env.BROWSER_BIN || [
 
 if (!browser) throw new Error('Укажите путь к Chrome, Edge или Chromium в BROWSER_BIN.');
 
+let reportResult;
+
 const server = await createServer({
   root,
   resolve: {
@@ -25,7 +27,18 @@ const server = await createServer({
   },
   server: { host: '127.0.0.1', port: 0 },
   plugins: [{
-    name: 'browser-upgrade-cards',
+    name: 'browser-regression',
+    configureServer(vite) {
+      vite.middlewares.use((request, response, next) => {
+        const url = new URL(request.url, 'http://127.0.0.1');
+        if (url.pathname !== '/__browser-test-result' || !reportResult) {
+          next();
+          return;
+        }
+        response.writeHead(204).end();
+        reportResult(url.searchParams.get('failure'));
+      });
+    },
     transformIndexHtml(_html, { path }) {
       if (path === '/tests/browser/boss.html') return;
       return [{ tag: 'script', attrs: { type: 'module', src: '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
@@ -50,19 +63,27 @@ try {
   for (const { path, name, flags } of scenarios) {
     const profile = await mkdtemp(join(tempRoot, profilePrefix));
     try {
-      const { stdout } = await promisify(execFile)(browser, [
+      const controller = new AbortController();
+      const reported = new Promise((resolveResult) => { reportResult = resolveResult; });
+      const browserExited = promisify(execFile)(browser, [
         '--headless',
         '--disable-background-networking',
         ...flags,
         `--user-data-dir=${profile}`,
-        '--virtual-time-budget=3000',
-        '--dump-dom',
         `http://127.0.0.1:${port}${path}`,
-      ], { timeout: 15_000, windowsHide: true });
+      ], { timeout: 30_000, signal: controller.signal, windowsHide: true }).then(() => {
+        throw new Error('Браузер закрылся до окончания проверки.');
+      });
 
-      if (!stdout.includes('<pre id="browser-test-passed">')) {
-        const failure = stdout.match(/<pre id="browser-test-failed">([\s\S]*?)<\/pre>/)?.[1];
-        throw new Error(`${name}. ${failure ?? 'Браузер завершился до окончания проверки.'}`);
+      try {
+        const failure = await Promise.race([reported, browserExited]);
+        if (failure !== null) throw new Error(failure);
+      } catch (error) {
+        throw new Error(`${name}. ${error.message}`, { cause: error });
+      } finally {
+        reportResult = undefined;
+        controller.abort();
+        await browserExited.catch(() => {});
       }
       console.log(`${name}. Проверка пройдена.`);
     } finally {
