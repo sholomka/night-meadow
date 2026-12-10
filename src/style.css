@@ -23,7 +23,7 @@ body {
 }
 .wrap { max-width: 1100px; margin: 0 auto; padding: clamp(16px, 3vw, 36px) max(4vw, 12px); }
 h1 {
-  font: 700 clamp(30px, 5vw, 46px)/1.05 "Pixelify Sans", monospace;
+  font: 700 clamp(30px, 5vw, 46px)/1.05 Philosopher, Inter, serif;
   margin: 0 0 16px;
   color: var(--amber);
   text-shadow: 0 0 18px #ffc76666;
@@ -40,7 +40,7 @@ h1 {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px 16px;
   align-items: center;
-  font: 500 15px "Pixelify Sans", monospace;
+  font: 600 15px Inter, system-ui, sans-serif;
   margin-bottom: 10px;
   padding: 8px 10px;
   background: var(--panel-glass);
@@ -82,11 +82,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   justify-items: center;
   text-align: center;
   gap: 12px;
-  background: #050a1ccc;
+  background: #050a1cf2;
   padding: 16px;
 }
 .over.on { display: grid; }
-.over h2 { font: 700 clamp(24px, 4vw, 34px)/1.1 "Pixelify Sans", monospace; margin: 0; color: var(--amber); }
+.over h2 { font: 700 clamp(24px, 4vw, 34px)/1.1 Philosopher, Inter, serif; margin: 0; color: var(--amber); }
 .over p { margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
 .card {
@@ -118,7 +118,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   box-shadow: 0 0 12px #ffc76633;
 }
 .card .ico svg { width: 28px; height: 28px; }
-.card b { font: 700 17px "Pixelify Sans", monospace; color: var(--amber); }
+.card b { font: 700 17px Inter, system-ui, sans-serif; color: var(--amber); }
 .card .lv {
   justify-self: start;
   margin-top: auto;
@@ -144,7 +144,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 }
 .go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .snd {
-  font: 500 14px "Pixelify Sans", monospace;
+  font: 600 14px Inter, system-ui, sans-serif;
   min-height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -166,16 +166,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .card small { display: none; }
   .view { aspect-ratio: 3 / 4; }
 }
-@media (min-width: 601px) {
-  .view { width: min(100%, calc((100vh - 150px) * 1.6)); margin: 0 auto; }
-}
 @media (max-height: 640px) and (min-width: 601px) {
   h1 { display: none; }
   .wrap { padding-top: 8px; padding-bottom: 8px; }
   .keys { display: none; }
+  /* Низкое окно (itch.io 960×600): поле на всю ширину панели, высота — по окну. */
+  .view { aspect-ratio: auto; height: calc(100vh - 140px); min-height: 300px; }
 }
 .dawn { color: var(--dim); font-size: 0.85em; white-space: nowrap; }
-.over.won { background: linear-gradient(#ffb5474d, #000b 70%); }
+.over.won { background: linear-gradient(#5a3d12f2, #050a1cf2 70%); }
 .over.won h2 { color: #ffe2a3; }
 
 .settings {
@@ -204,7 +203,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   border: 1px solid var(--amber);
   border-radius: 999px;
   color: var(--amber);
-  font: 700 17px "Pixelify Sans", monospace;
+  font: 700 17px Inter, system-ui, sans-serif;
   box-shadow: 0 0 18px #ffc76655, var(--shadow);
   opacity: 0;
   pointer-events: none;
@@ -222,7 +221,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .summary { display: grid; gap: 8px; width: min(440px, 100%); text-align: left; font-size: 14px; }
 .summary .row { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
-.summary .big { font: 700 15px "Pixelify Sans", monospace; color: var(--ink); background: var(--panel-glass); border: 1px solid var(--edge); border-radius: 8px; padding: 2px 10px; }
+.summary .big { font: 700 15px Inter, system-ui, sans-serif; color: var(--ink); background: var(--panel-glass); border: 1px solid var(--edge); border-radius: 8px; padding: 2px 10px; }
 .summary .big em { color: var(--amber); font-style: normal; }
 .summary .sec { color: var(--dim); font-size: 13px; text-align: center; }
 .summary .tag { display: inline-flex; align-items: center; gap: 5px; background: #0a123388; border-radius: 999px; padding: 1px 10px 1px 4px; }
@@ -233,3 +232,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .banner.on { opacity: 1; transform: translate(-50%, 0); }
   .bar i { transition: none; }
 }
+/* Итоговые экраны плотные: канвасные баннеры под ними не просвечивают. */
+#deadO { background: #050a1c; }
+.over.won { background: linear-gradient(#4a330f, #050a1c 70%); }
