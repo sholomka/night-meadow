@@ -84,7 +84,7 @@ describe('появление врагов', () => {
 describe('бой', () => {
   it('снаряд убивает слабого врага, тот роняет кристалл', () => {
     const s = quietGame();
-    spawnEnemy(s, 'bat', { x: 100, y: 0 });
+    spawnEnemy(s, 'bat', { x: BALANCE.firstLevelMagnetRadius + 100, y: 0 });
     const events = run(s, 30);
     expect(s.kills).toBe(1);
     expect(s.gems).toHaveLength(1);
@@ -134,6 +134,24 @@ describe('опыт и улучшения', () => {
     expect(s.phase).toBe('levelUp');
     expect(s.player.level).toBe(2);
     expect(new Set(s.upgradeChoices).size).toBe(3);
+  });
+  it('увеличенный радиус притягивает кристалл только до первого повышения уровня', () => {
+    const s = quietGame();
+    const distance = (s.stats.magnet + BALANCE.firstLevelMagnetRadius) / 2;
+    const gem = { x: distance, y: 0, value: s.player.xpToNext, collected: false };
+    s.gems.push(gem);
+
+    expect(run(s, 30)).toContainEqual({ type: 'levelUp' });
+    expect(s.gems).toHaveLength(0);
+
+    chooseUpgrade(s, s.upgradeChoices.find((id) => id !== 'magnet')!);
+    const nextGem = { ...gem, x: distance, collected: false };
+    s.gems.push(nextGem);
+    run(s, 30);
+
+    expect(s.phase).toBe('playing');
+    expect(nextGem.x).toBe(distance);
+    expect(s.player.xp).toBe(0);
   });
   it('магнит притягивает кристаллы', () => {
     const s = quietGame();
