@@ -6,6 +6,7 @@ import { ENEMIES, META_BALANCE } from './core/config';
 import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
+import { nearbyDanger } from './audio/tension';
 import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
@@ -351,11 +352,14 @@ function frame(now: number): void {
   last = now;
   if (state) {
     dispatch(step(state, input.read(), dt));
+    if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
     renderer.updateEffects(dt);
     syncOverlay(state);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
   }
+  sound.setTension(state?.phase === 'playing' && !document.hidden
+    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null);
   requestAnimationFrame(frame);
 }
 
@@ -365,6 +369,7 @@ for (const type of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
 }
 // После сворачивания вкладки iOS приостанавливает звук: возвращаем при следующем жесте.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) sound.setTension(null); });
 
 addEventListener('keydown', (e) => {
   if (settings.open || shop.open) return;
