@@ -1,12 +1,13 @@
 <!doctype html>
 <meta charset="utf-8">
-<style>html, body { margin: 0; background: #000; } canvas { display: block; width: 960px; height: 600px; } pre { color: #fff; }</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html, body { margin: 0; background: #000; } canvas { display: block; } pre { color: #fff; }</style>
 <canvas id="scene"></canvas>
 <pre id="result">running</pre>
 <!--
   Сцена графики поляны: большая толпа всех видов врагов, снаряды, клинки, молния и смерти.
   Проверяет, что кадр рисуется, свет мага теплее и ярче краёв, а 600 врагов не тормозят кадр.
-  Для скриншотов: ?shot=crowd|boss|quiet — сцена рисуется без отчёта раннеру.
+  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета) — сцена рисуется без отчёта раннеру.
 -->
 <script type='module'>
 import { reportBrowserResult } from './report-result.ts';
@@ -17,7 +18,7 @@ import { Renderer } from '/src/render/renderer.ts';
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const result = document.querySelector('#result');
-const W = 960, H = 600;
+const W = Number(params.get('w')) || 960, H = Number(params.get('h')) || 600;
 const FRAME_BUDGET_MS = 12;
 
 function check(condition, message) {
@@ -35,10 +36,10 @@ function buildState(kind) {
   state.stats.cooldown = 0.2;
   state.player.hp = state.player.maxHp = 1e6;
   state.player.xpToNext = Infinity;
-  const count = kind === 'quiet' ? 14 : kind === 'boss' ? 60 : 600;
+  const count = kind === 'quiet' ? 14 : kind === 'boss' ? 60 : kind === 'bats' ? 120 : 600;
   // Враги из обычного пула — по кольцу; затем подтягиваем их ближе, чтобы толпа была в кадре.
   for (let i = 0; i < count; i++) spawnEnemy(state);
-  const kinds = ['slime', 'bat', 'golem', 'ghost'];
+  const kinds = kind === 'bats' ? ['bat'] : ['slime', 'bat', 'golem', 'ghost'];
   state.enemies.forEach((enemy, i) => {
     enemy.kind = kinds[i % kinds.length];
     const a = (i * 2.399) % (Math.PI * 2);
@@ -49,6 +50,9 @@ function buildState(kind) {
   for (let i = 0; i < 40; i++) {
     state.gems.push({ x: state.player.x + Math.cos(i) * (60 + i * 6), y: state.player.y + Math.sin(i * 1.7) * (50 + i * 4), value: i % 5 ? 1 : 5, collected: false });
   }
+  if (kind === 'lowhp') state.player.hp = state.player.maxHp * 0.08;
+  // Пара элит в кадре: красное кольцо должно оставаться заметным.
+  if (kind !== 'quiet') for (const e of state.enemies.slice(0, 3)) { e.elite = true; e.maxHp = e.hp = e.hp * 8; }
   return state;
 }
 
@@ -56,6 +60,7 @@ async function run() {
   const canvas = document.querySelector('#scene');
   const context = canvas.getContext('2d');
   const renderer = new Renderer(canvas);
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
   renderer.resize(W, H);
   const state = buildState(shot ?? 'crowd');
   renderer.reset(state);
@@ -80,6 +85,11 @@ async function run() {
     const start = performance.now();
     renderer.draw(state, null, 0);
     frameTimes.push(performance.now() - start);
+  }
+  if (shot === 'boss') {
+    // Для кадра: Страж на виду, в стороне от толпы у мага.
+    const boss = state.enemies.find((e) => e.kind === 'boss');
+    if (boss) { boss.x = state.player.x + 230; boss.y = state.player.y - 60; boss.flash = 0; renderer.draw(state, null, 0); }
   }
   frameTimes.sort((a, b) => a - b);
   const median = frameTimes[frameTimes.length >> 1];

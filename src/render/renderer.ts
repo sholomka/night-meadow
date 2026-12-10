@@ -2,11 +2,11 @@
  * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
  * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
  *
- * Жуткая ночь: свет посоха — маленький тёплый круг, дальше почти чёрная тьма,
- * из которой светятся глаза врагов и тех, кто только наблюдает.
+ * Жуткая ночь: вокруг мага тёплый круг света, дальше густая (но не чёрная) тьма.
+ * Враги читаются цветом тела и холодной лунной обводкой, глаза светятся поверх ночи.
  *
  * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) → мгла поверх тьмы →
- * аддитивный свет (огонёк посоха, грибы, огоньки, глаза, снаряды, клинки, кристаллы, молния) →
+ * аддитивный свет (огонёк посоха, грибы, огоньки, обводка и глаза врагов, снаряды, клинки, кристаллы, молния) →
  * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
  * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
@@ -21,8 +21,8 @@ import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
 import { drawHero } from './hero';
 import { Meadow } from './meadow';
-import { HORROR, clamp01, heartbeat, lowHealthIntensity, twitchOffset } from './horror';
-import { GlowCache, makeLayer, type Layer } from './sprites';
+import { CREATURE_TONES, HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
+import { GlowCache, makeLayer, shade, type Layer } from './sprites';
 
 import { drawFireRing } from './fire-ring';
 
@@ -37,10 +37,12 @@ const DAWN_GLOW = 30;
 /** Запас за краем экрана, в котором враги ещё рисуются (тени и крылья выступают за радиус). */
 const CULL_MARGIN = 70;
 /**
- * Темнота ночи: цвет, радиус светового круга (доля меньшей стороны экрана, с пределами)
- * и плотность тьмы за ним.
+ * Темнота ночи: цвет и радиус светового круга (доля меньшей стороны экрана, с пределами).
+ * Плотность тьмы по расстоянию — nightAlpha() в horror.ts.
  */
-const NIGHT = { color: '5, 6, 10', inner: 42, share: 0.62, min: 280, max: 560, midAlpha: 0.74, outerAlpha: 0.94 } as const;
+const NIGHT = { color: '5, 6, 10', share: 0.75, min: 320, max: 620 } as const;
+/** Сколько точек градиента тьмы берём из nightAlpha(). */
+const NIGHT_STOPS = 10;
 const WARM_LIGHT = HORROR.ember;
 /** Цифры урона цвета кости. */
 const TEXT_COLOR = HORROR.bone;
@@ -173,7 +175,7 @@ export class Renderer {
     this.drawEnemies(state, ox, oy);
     const orb = this.drawHero(state, hx, hy);
 
-    // Ночь: всё дальше от мага тонет в почти чёрной тьме.
+    // Ночь: дальше от мага мир тонет в тьме, но силуэты различимы.
     this.drawNight(hx, hy, lightRadius, dawn);
     // Бледная мгла стелется и по тьме: силуэты угадываются, но не видны.
     this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t, 0.32);
@@ -212,9 +214,9 @@ export class Renderer {
     const danger = lowHealthIntensity(p.hp, p.maxHp) * (1 - dawn * 0.6);
     this.drawDistortion(danger, t);
 
-    // Сильная виньетка: углы кадра тонут в черноте.
-    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7);
-    vg.addColorStop(0, 'rgba(2, 2, 5, 0)'); vg.addColorStop(1, `rgba(2, 2, 5, ${0.9 - dawn * 0.4})`);
+    // Виньетка: углы кадра тонут в черноте, середина экрана открыта.
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(2, 2, 5, 0)'); vg.addColorStop(1, `rgba(2, 2, 5, ${0.8 - dawn * 0.4})`);
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
     this.drawDangerFrame(danger, t);
@@ -233,20 +235,19 @@ export class Renderer {
     }
   }
 
-  /** Радиус, за которым ночь почти непроглядна. */
+  /** Радиус, за которым тьма самая густая. */
   private lightRadius(): number {
     return Math.max(NIGHT.min, Math.min(NIGHT.max, Math.min(this.w, this.h) * NIGHT.share));
   }
 
-  /** Темнота с маленьким прозрачным «окном» вокруг мага; к рассвету она рассеивается. */
+  /** Темнота с прозрачным «окном» вокруг мага по профилю nightAlpha(); к рассвету рассеивается. */
   private drawNight(hx: number, hy: number, radius: number, dawn: number): void {
     const g = this.g;
-    const k = 1 - dawn * 0.85;
     const night = g.createRadialGradient(hx, hy, 0, hx, hy, radius);
-    night.addColorStop(0, `rgba(${NIGHT.color}, 0)`);
-    night.addColorStop(NIGHT.inner / radius, `rgba(${NIGHT.color}, ${0.06 * k})`);
-    night.addColorStop(0.45, `rgba(${NIGHT.color}, ${NIGHT.midAlpha * k})`);
-    night.addColorStop(1, `rgba(${NIGHT.color}, ${NIGHT.outerAlpha * k})`);
+    for (let i = 0; i <= NIGHT_STOPS; i++) {
+      const f = i / NIGHT_STOPS;
+      night.addColorStop(f, `rgba(${NIGHT.color}, ${nightAlpha(f * radius, radius, dawn).toFixed(3)})`);
+    }
     g.fillStyle = night;
     g.fillRect(0, 0, this.w, this.h);
   }
@@ -348,7 +349,7 @@ export class Renderer {
     }
   }
 
-  /** Глаза врагов поверх темноты (режим 'lighter'): в ночи видно только их. */
+  /** Лунная обводка и глаза врагов поверх темноты (режим 'lighter'): силуэт отделяется от ночи. */
   private drawEnemyEyes(state: GameState, ox: number, oy: number): void {
     const g = this.g;
     const t = state.time;
@@ -364,7 +365,7 @@ export class Renderer {
         x += tw.x; y += tw.y;
       }
       const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
-      g.drawImage(set.eyes[frame]!, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
+      g.drawImage(set.overlay[frame]!, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
     }
   }
 
@@ -390,6 +391,16 @@ export class Renderer {
     for (const e of state.enemies) {
       if (e.kind !== 'boss') continue;
       const r = ENEMIES.boss.radius;
+      // Лунный контур тела и рогов: огромный силуэт виден и в глубокой тьме.
+      const tw = this.reducedMotion ? { x: 0, y: 0 } : twitchOffset(t, e.phase, 2);
+      g.save();
+      g.translate(e.x + ox + tw.x, e.y + oy + tw.y);
+      bossPose(g, t);
+      g.globalAlpha = 0.55;
+      g.strokeStyle = CREATURE_TONES.boss.rim; g.lineWidth = 1.5; g.lineJoin = 'round';
+      bossBodyPath(g, r);
+      g.stroke();
+      g.restore();
       // Тяжёлое кровавое зарево вокруг Стража и горящие глаза; медленный пульс.
       const pulse = 0.8 + Math.sin(t * 2.4) * 0.2;
       g.globalAlpha = 0.55 * pulse;
@@ -593,13 +604,10 @@ export class Renderer {
     g.translate(x, y);
     g.fillStyle = 'rgba(2, 3, 6, 0.6)';
     g.beginPath(); g.ellipse(0, r * 0.85, r * 1.1, r * 0.34, 0, 0, Math.PI * 2); g.fill();
-    // Тяжёлое дыхание и шаг: корпус приподнимается и оседает.
-    const breath = 1 + Math.sin(t * 1.8) * 0.04;
-    g.translate(0, -Math.abs(Math.sin(t * 2.2)) * 3);
-    g.scale(1 / breath, breath);
+    bossPose(g, t);
 
     // Ветвистые костяные рога.
-    g.strokeStyle = flash ? '#fff' : '#8f877a';
+    g.strokeStyle = flash ? '#fff' : '#a59d90';
     g.lineWidth = r * 0.1;
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath();
@@ -615,14 +623,11 @@ export class Renderer {
     g.stroke();
 
     const body = g.createLinearGradient(0, -r * 0.86, 0, r * 0.88);
-    body.addColorStop(0, flash ? '#fff' : '#2a2226');
-    body.addColorStop(1, flash ? '#fff' : '#0b0a0d');
+    body.addColorStop(0, flash ? '#fff' : shade(CREATURE_TONES.boss.body, 0.12));
+    body.addColorStop(1, flash ? '#fff' : shade(CREATURE_TONES.boss.body, -0.5));
     g.fillStyle = body; g.strokeStyle = HORROR.void; g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.78, -r * 0.42); g.lineTo(-r * 0.3, -r * 0.6); g.lineTo(0, -r * 0.88);
-    g.lineTo(r * 0.3, -r * 0.6); g.lineTo(r * 0.78, -r * 0.42); g.lineTo(r, r * 0.2);
-    g.lineTo(r * 0.62, r * 0.9); g.lineTo(r * 0.2, r * 0.72); g.lineTo(-r * 0.2, r * 0.9); g.lineTo(-r * 0.62, r * 0.72);
-    g.closePath(); g.fill(); g.stroke();
+    bossBodyPath(g, r);
+    g.fill(); g.stroke();
 
     // Кровавые трещины.
     if (!flash) {
@@ -667,6 +672,22 @@ export class Renderer {
     g.fillStyle = HORROR.bloodBright; g.fillRect(-r, barY + 2, r * 2 * health, 5);
     g.restore();
   }
+}
+
+/** Тяжёлое дыхание и шаг Стража: корпус приподнимается и оседает. */
+function bossPose(g: CanvasRenderingContext2D, t: number): void {
+  const breath = 1 + Math.sin(t * 1.8) * 0.04;
+  g.translate(0, -Math.abs(Math.sin(t * 2.2)) * 3);
+  g.scale(1 / breath, breath);
+}
+
+/** Контур тела Стража (без рогов). */
+function bossBodyPath(g: CanvasRenderingContext2D, r: number): void {
+  g.beginPath();
+  g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.78, -r * 0.42); g.lineTo(-r * 0.3, -r * 0.6); g.lineTo(0, -r * 0.88);
+  g.lineTo(r * 0.3, -r * 0.6); g.lineTo(r * 0.78, -r * 0.42); g.lineTo(r, r * 0.2);
+  g.lineTo(r * 0.62, r * 0.9); g.lineTo(r * 0.2, r * 0.72); g.lineTo(-r * 0.2, r * 0.9); g.lineTo(-r * 0.62, r * 0.72);
+  g.closePath();
 }
 
 /** Диск кровавой луны с тёмными пятнами и полосой облака. */
