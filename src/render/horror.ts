@@ -100,3 +100,62 @@ export function watcherAlpha(t: number, seed: number, dist: number, lightRadius:
   const far = smoothstep(lightRadius * 1.2, lightRadius * 1.9, dist);
   return clamp01(open * blink * far * (1 - dawn));
 }
+
+/**
+ * Тьма вокруг мага: плотность (0…1) на расстоянии dist от него при радиусе света radius.
+ * Внутри ~трети радиуса мир виден почти как днём, дальше ночь сгущается, но не до черноты:
+ * силуэты врагов различимы и у края света. К рассвету тьма рассеивается.
+ */
+export const NIGHT_PROFILE = {
+  /** До этой доли радиуса тьмы нет совсем. */
+  clear: 0.3,
+  /** Плотность на 70% радиуса. */
+  mid: 0.42,
+  /** Самая густая тьма — у края радиуса и дальше. */
+  max: 0.8,
+} as const;
+
+export function nightAlpha(dist: number, radius: number, dawn = 0): number {
+  const d = radius > 0 ? dist / radius : 1;
+  const { clear, mid, max } = NIGHT_PROFILE;
+  const a = d < 0.7
+    ? mid * smoothstep(clear, 0.7, d)
+    : mid + (max - mid) * smoothstep(0.7, 1, d);
+  return a * (1 - dawn * 0.85);
+}
+
+/**
+ * Облик врагов в ночи: цвет тела, цвет лунной обводки по контуру и непрозрачность тела.
+ * У каждого вида свой цвет, чтобы толпу читали силуэтом и цветом, а не только глазами.
+ */
+export const CREATURE_TONES = {
+  /** Болотная жижа. */
+  slime: { body: '#46703a', rim: '#a6d68e', opacity: 1 },
+  /** Фиолетово-серые перепонки. */
+  bat: { body: '#54476c', rim: '#c2b0ea', opacity: 1 },
+  /** Серый могильный камень. */
+  golem: { body: '#5d646c', rim: '#b4bec8', opacity: 1 },
+  /** Бледно-голубой полупрозрачный саван. */
+  ghost: { body: '#a3c0dc', rim: '#d6e8fa', opacity: 0.6 },
+  /** Страж: тёмный, но не чёрный, с кровавыми трещинами. */
+  boss: { body: '#5a4a4e', rim: '#c9c2d6', opacity: 1 },
+} as const;
+
+/** Цвет земли поляны: основа чанка и пятна травы. */
+export const GROUND = '#131c1a';
+
+/** Яркость цвета (0…255) по тем же весам, что и обесцвечивание. */
+export function luma(hex: string): number {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11;
+}
+
+/**
+ * Видимая яркость предмета цвета hex на расстоянии dist от мага: тело (с непрозрачностью
+ * opacity поверх земли) под слоем тьмы цвета ночи.
+ */
+export function seenLuma(hex: string, dist: number, radius: number, opacity = 1, ground = GROUND): number {
+  const lit = luma(hex) * opacity + luma(ground) * (1 - opacity);
+  const a = nightAlpha(dist, radius);
+  return lit * (1 - a) + luma(HORROR.void) * a;
+}

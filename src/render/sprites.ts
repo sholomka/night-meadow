@@ -75,15 +75,23 @@ export class GlowCache {
 export interface FrameSet {
   frames: Layer[];
   flash: Layer[];
-  /** Светящиеся глаза того же кадра: рисуются поверх темноты, чтобы враги выходили из ночи. */
-  eyes: Layer[];
+  /**
+   * Слой поверх темноты: тонкая холодная обводка по контуру тела и светящиеся глаза
+   * того же кадра. Рисуется аддитивно, чтобы силуэт врага отделялся от ночи.
+   */
+  overlay: Layer[];
   /** Половина стороны кадра в CSS-пикселях: кадр рисуется от (x - half, y - half). */
   half: number;
 }
 
+/** Обводка по контуру: толщина в CSS-пикселях и яркость. */
+export const RIM = { width: 1.1, alpha: 0.32 } as const;
+const RIM_DIRS = 8;
+
 /**
  * Рисует кадры функцией draw(g, k), где k ∈ [0, 1) — доля цикла анимации.
- * Центр существа — в (0, 0) контекста. eyes(g, k) рисует только глаза в той же позе.
+ * Центр существа — в (0, 0) контекста. eyes(g, k) рисует только глаза в той же позе,
+ * rim — цвет лунной обводки силуэта (без него обводки нет).
  */
 export function bakeFrames(
   count: number,
@@ -92,6 +100,7 @@ export function bakeFrames(
   shadow: (g: CanvasRenderingContext2D, k: number) => void,
   body: (g: CanvasRenderingContext2D, k: number) => void,
   eyes: (g: CanvasRenderingContext2D, k: number) => void = () => {},
+  rim?: string,
 ): FrameSet {
   const frames: Layer[] = [];
   const flash: Layer[] = [];
@@ -109,10 +118,11 @@ export function bakeFrames(
     normal.g.drawImage(bodyLayer.canvas, -half, -half, size, size);
     frames.push(normal.canvas);
 
-    const eyeLayer = makeLayer(size, size, dpr);
-    eyeLayer.g.translate(half, half);
-    eyes(eyeLayer.g, k);
-    eyeFrames.push(eyeLayer.canvas);
+    const top = makeLayer(size, size, dpr);
+    if (rim) drawRim(top.g, bodyLayer.canvas, size, rim);
+    top.g.translate(half, half);
+    eyes(top.g, k);
+    eyeFrames.push(top.canvas);
 
     // Вспышка: тот же силуэт, залитый цветом кости; тень остаётся тенью.
     bodyLayer.g.globalCompositeOperation = 'source-atop';
@@ -124,5 +134,26 @@ export function bakeFrames(
     lit.g.drawImage(bodyLayer.canvas, -half, -half, size, size);
     flash.push(lit.canvas);
   }
-  return { frames, flash, eyes: eyeFrames, half };
+  return { frames, flash, overlay: eyeFrames, half };
+}
+
+/**
+ * Контур силуэта: тело, сдвинутое во все стороны на RIM.width, залитое цветом обводки,
+ * минус само тело. Получается тонкое светлое кольцо снаружи силуэта.
+ */
+function drawRim(g: CanvasRenderingContext2D, body: Layer, size: number, color: string): void {
+  const ring = makeLayer(size, size, 1);
+  ring.canvas.width = body.width; ring.canvas.height = body.height;
+  const rg = ring.g;
+  const px = (RIM.width * body.width) / size;
+  for (let i = 0; i < RIM_DIRS; i++) {
+    const a = (i / RIM_DIRS) * Math.PI * 2;
+    rg.drawImage(body, Math.cos(a) * px, Math.sin(a) * px);
+  }
+  rg.globalCompositeOperation = 'source-in';
+  rg.fillStyle = rgba(color, RIM.alpha);
+  rg.fillRect(0, 0, body.width, body.height);
+  rg.globalCompositeOperation = 'destination-out';
+  rg.drawImage(body, 0, 0);
+  g.drawImage(ring.canvas, 0, 0, size, size);
 }

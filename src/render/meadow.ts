@@ -4,7 +4,7 @@
  * что лежит в тайле, решает хеш его координат, поэтому трава и цветы не «плывут».
  * Земля рисуется кусками (чанками) в offscreen-холсты и переиспользуется между кадрами.
  */
-import { HORROR, watcherAlpha } from './horror';
+import { GROUND, HORROR, watcherAlpha } from './horror';
 import { GlowCache, makeLayer, type Layer } from './sprites';
 
 const TAU = Math.PI * 2;
@@ -29,7 +29,7 @@ interface GlowPoint { x: number; y: number; r: number; color: string; seed: numb
 interface Chunk { canvas: Layer; glows: GlowPoint[] }
 
 /** Увядшие цветы: пепельные, лунные и цвета запёкшейся крови. */
-const FLOWERS = ['#5d5a52', '#4b525c', '#5a2a2e', '#6d675b'];
+const FLOWERS = ['#6a665d', '#58606b', '#683238', '#7a7466'];
 
 export class Meadow {
   private chunks = new Map<string, Chunk>();
@@ -170,7 +170,7 @@ export class Meadow {
   private bake(cx: number, cy: number): Chunk {
     const { canvas, g } = makeLayer(CHUNK, CHUNK, this.dpr);
     const glows: GlowPoint[] = [];
-    g.fillStyle = '#0b1211';
+    g.fillStyle = GROUND;
     g.fillRect(0, 0, CHUNK, CHUNK);
 
     // Пятна мягкой травы и земли: тайлы рядом с краем рисуем тоже, чтобы пятна не обрывались на стыке.
@@ -180,7 +180,7 @@ export class Meadow {
         const h = hash(wx, wy);
         const px = tx * TILE + (h % TILE), py = ty * TILE + ((h >>> 6) % TILE);
         if (h % 3 !== 2) {
-          g.fillStyle = h % 2 ? 'rgba(34, 48, 46, 0.2)' : 'rgba(3, 4, 8, 0.32)';
+          g.fillStyle = h % 2 ? 'rgba(40, 56, 52, 0.16)' : 'rgba(3, 4, 8, 0.25)';
           g.beginPath(); g.ellipse(px, py, 30 + (h >>> 12) % 30, 16 + (h >>> 16) % 14, ((h >>> 3) % 6) * 0.5, 0, TAU); g.fill();
         }
       }
@@ -208,7 +208,7 @@ export class Meadow {
   }
 
   private grass(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
-    g.strokeStyle = h % 2 ? '#1d2a26' : '#18211f';
+    g.strokeStyle = h % 2 ? '#26352f' : '#202c28';
     g.lineWidth = 1.6; g.lineCap = 'round';
     g.beginPath();
     for (let i = -1; i <= 1; i++) {
@@ -220,7 +220,7 @@ export class Meadow {
   }
 
   private flower(g: CanvasRenderingContext2D, x: number, y: number, color: string, h: number): void {
-    g.strokeStyle = '#1f2a25'; g.lineWidth = 1.2;
+    g.strokeStyle = '#27342e'; g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(x, y + 7); g.quadraticCurveTo(x - 2, y + 3, x, y); g.stroke();
     g.fillStyle = color;
     const rot = (h % 10) * 0.3;
@@ -244,9 +244,9 @@ export class Meadow {
   private stone(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
     g.fillStyle = 'rgba(2, 3, 6, 0.5)';
     g.beginPath(); g.ellipse(x + 1, y + r * 0.5, r * 1.3, r * 0.5, 0, 0, TAU); g.fill();
-    g.fillStyle = '#262b31';
+    g.fillStyle = '#2f353c';
     g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.85, 0, 0, TAU); g.fill();
-    g.fillStyle = '#3a4148';
+    g.fillStyle = '#454d55';
     g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.3, r * 0.6, r * 0.35, -0.3, 0, TAU); g.fill();
   }
 
@@ -268,7 +268,7 @@ export class Meadow {
 
   /** Сухие ветки: кривые сучья на земле. */
   private twigs(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
-    g.strokeStyle = '#2a2420'; g.lineWidth = 1.4; g.lineCap = 'round';
+    g.strokeStyle = '#342d27'; g.lineWidth = 1.4; g.lineCap = 'round';
     const a = ((h >>> 4) % 12) * 0.26;
     const len = 9 + (h % 6);
     const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len * 0.5;
@@ -289,11 +289,11 @@ export class Meadow {
     g.save();
     g.translate(x, y);
     g.rotate(lean);
-    g.fillStyle = '#23272c';
+    g.fillStyle = '#30363d';
     g.beginPath();
     g.moveTo(-5, 0); g.lineTo(-5, -10); g.arc(0, -10, 5, Math.PI, 0); g.lineTo(5, 0);
     g.closePath(); g.fill();
-    g.fillStyle = '#323940';
+    g.fillStyle = '#414952';
     g.fillRect(-4, -12, 2, 11);
     g.strokeStyle = '#121518'; g.lineWidth = 0.8;
     g.beginPath(); g.moveTo(-2, -9); g.lineTo(2, -9); g.moveTo(0, -11); g.lineTo(0, -5); g.stroke();

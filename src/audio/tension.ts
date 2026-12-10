@@ -19,8 +19,8 @@ export function tensionParameters({ hpFraction, danger }: Tension) {
   const hp = Number.isFinite(hpFraction) ? Math.min(1, Math.max(0, hpFraction)) : 1;
   const threat = Number.isFinite(danger) ? Math.min(1, Math.max(0, danger)) : 0;
   return {
-    rootHz: 73 - 24 * threat,
-    dissonanceGain: 0.013 + 0.055 * threat,
+    cutoffHz: 860 - 460 * threat,
+    lowGain: 0.025 * threat,
     beatInterval: hp < 0.4 ? 0.46 + hp * 1.4 : 0,
   };
 }
