@@ -102,7 +102,7 @@ const STICK_KEY = 'night-meadow-joystick';
 const stickSelect = $<HTMLSelectElement>('stick');
 let stickPref: string | null = null;
 try { stickPref = localStorage.getItem(STICK_KEY); } catch { /* хранилище недоступно */ }
-input.mode = stickPref === 'fixed' ? 'fixed' : 'floating';
+input.mode = stickPref === 'floating' ? 'floating' : 'fixed';
 stickSelect.value = input.mode;
 stickSelect.addEventListener('change', () => {
   input.mode = stickSelect.value === 'fixed' ? 'fixed' : 'floating';
@@ -377,13 +377,38 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('blur', () => { if (state?.phase === 'playing') togglePause(state); });
 view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
-$('startB').addEventListener('click', startRun);
+$('startB').addEventListener('click', () => {
+  // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
+  if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
+  startRun();
+});
 $('againB').addEventListener('click', startRun);
 $('againWonB').addEventListener('click', startRun);
 $('menuB').addEventListener('click', returnToMenu);
 $('menuWonB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 soundTouch.addEventListener('click', () => { toggleSound(); soundTouch.blur(); });
+// Полный экран: Android и планшеты — через Fullscreen API; iPhone его не даёт, там работает установка на экран «Домой».
+const fsButton = $<HTMLButtonElement>('fsB');
+const isCoarse = matchMedia('(pointer: coarse)').matches;
+const canFullscreen = document.fullscreenEnabled === true;
+fsButton.hidden = !canFullscreen;
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+fsButton.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', () => {
+  fsButton.textContent = document.fullscreenElement ? '\u2715' : '\u26F6';
+});
+const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
+  || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+$('iosHint').hidden = !(isCoarse && /iPhone|iPad|iPod/.test(navigator.userAgent) && !canFullscreen && !standalone);
+// Браузер не должен дёргаться: блокируем прокрутку и щипок пальцами над полем.
+document.addEventListener('touchmove', (e) => {
+  if ((e.target as Element | null)?.closest?.('.view, .touchbar')) e.preventDefault();
+}, { passive: false });
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
 $('pauseB').addEventListener('click', () => { if (state) togglePause(state); });
 $('bt').textContent = fmt(best);
 updateSoundButton();
