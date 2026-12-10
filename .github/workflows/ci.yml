@@ -76,3 +76,51 @@ jobs:
 
           git -C "$publish_dir" -c user.name='Night Meadow CI' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish build ${GITHUB_SHA:0:7}"
           git -C "$publish_dir" push origin HEAD:main
+
+  itch:
+    name: Publish to itch.io
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    concurrency:
+      group: night-meadow-itch
+    permissions:
+      contents: read
+    env:
+      BUTLER_API_KEY: ${{ secrets.ITCH_API_KEY }}
+      # Адрес игры в виде «пользователь/игра», например sholomka/night-meadow.
+      ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+    steps:
+      - name: Check itch.io settings
+        id: settings
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then
+            echo "ITCH_API_KEY secret or ITCH_TARGET variable is not set; skipping itch.io upload."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.settings.outputs.ready == 'true'
+        uses: actions/checkout@v7
+      - if: steps.settings.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.settings.outputs.ready == 'true'
+        run: npm ci
+      - if: steps.settings.outputs.ready == 'true'
+        run: npm run build
+      - name: Push dist with butler
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          latest_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$latest_main" != "$GITHUB_SHA" ]; then
+            echo "A newer revision of main is available."
+            exit 0
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" push dist "$ITCH_TARGET:html5" --userversion "${GITHUB_SHA:0:7}"
