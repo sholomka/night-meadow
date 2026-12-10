@@ -2,7 +2,7 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { META_BALANCE } from './core/config';
+import { ENEMIES, META_BALANCE } from './core/config';
 import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
@@ -12,6 +12,12 @@ import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './c
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
+import { showBanner, hideBanner } from './ui/banner';
+import { iconSvg } from './ui/icons';
+import { RunStats } from './ui/stats';
+
+// Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
+export { showBanner };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -108,10 +114,12 @@ function toggleSound(): void {
 
 /** События шага получают и рендерер, и звук. */
 function dispatch(events: GameEvent[]): void {
+  runStats.record(events);
   renderer.handleEvents(events);
   sound.handleEvents(events);
 }
 
+const runStats = new RunStats();
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let state: GameState | null = null;
@@ -130,6 +138,9 @@ function showOverlay(which: keyof typeof overlays | null): void {
 function startRun(): void {
   state = createGame({ view: size, meta });
   renderer.reset(state);
+  runStats.reset();
+  hideBanner();
+  lastLevel = 1;
   showOverlay(null);
 }
 
@@ -137,6 +148,22 @@ function returnToMenu(): void {
   state = null;
   lastPhase = null;
   showOverlay('start');
+}
+
+/**
+ * Подписи эволюций на карточках: id улучшения → текст (или null, когда эволюция уже есть).
+ * Новая эволюция добавляется одной строкой, например для fireRing/fireRate:
+ *   fireRing: solarHint, fireRate: solarHint,
+ */
+const evolutionHints: Partial<Record<string, (s: GameState) => string | null>> = {
+  orbit: lunarHint,
+  magnet: lunarHint,
+};
+
+function lunarHint(s: GameState): string | null {
+  return hasLunarEvolution(s)
+    ? null
+    : `${LUNAR_EVOLUTION_NAME}: клинки и Магнит ${s.upgradeLevels.magnet ?? 0}/${LUNAR_MAGNET_LEVEL}`;
 }
 
 function renderUpgradeCards(s: GameState): void {
@@ -147,16 +174,21 @@ function renderUpgradeCards(s: GameState): void {
     const level = s.upgradeLevels[id] ?? 0;
     const btn = document.createElement('button');
     btn.className = 'card';
+    btn.style.setProperty('--i', String(i));
+    const ico = document.createElement('span');
+    ico.className = 'ico';
+    ico.innerHTML = iconSvg(id); // статичный SVG из наших констант
     const title = document.createElement('b');
     title.textContent = `${i + 1}. ${u.name}`;
     const desc = document.createElement('span');
     desc.textContent = u.description;
-    if ((id === 'orbit' || id === 'magnet') && !hasLunarEvolution(s)) {
-      desc.textContent += ` · ${LUNAR_EVOLUTION_NAME}: клинки и Магнит ${s.upgradeLevels.magnet ?? 0}/${LUNAR_MAGNET_LEVEL}`;
-    }
-    const lvl = document.createElement('small');
-    lvl.textContent = level ? `Уже взято: ${level}${u.maxLevel ? ` из ${u.maxLevel}` : ''}` : 'Новое';
-    btn.append(title, desc, lvl);
+    const hint = evolutionHints[id]?.(s);
+    if (hint) desc.textContent += ` · ${hint}`;
+    const lvl = document.createElement('span');
+    lvl.className = level ? 'lv' : 'lv new';
+    lvl.textContent = (level ? `Уровень ${level} → ${level + 1}` : 'Новое · уровень 1')
+      + (u.maxLevel ? ` (макс. ${u.maxLevel})` : '');
+    btn.append(ico, title, desc, lvl);
     // Кнопка помнит само улучшение, а не номер: так она не применит чужое из нового набора.
     btn.addEventListener('click', () => pickId(id));
     box.appendChild(btn);
@@ -176,6 +208,41 @@ function pickId(id: UpgradeId): void {
   syncOverlay(state);
 }
 
+function el(tag: string, cls: string, html = ''): HTMLElement {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.innerHTML = html;
+  return e;
+}
+
+/** Итоговый экран: время, уровень, убийства по видам, урон, улучшения, золото. */
+function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
+  const top = el('div', 'row');
+  for (const [label, value] of [
+    ['Время', fmt(s.time)], ['Уровень', String(s.player.level)],
+    ['Убито', String(s.kills)], ['Урон', String(Math.round(runStats.damage))],
+    ['Золото', `+${gold} (всего ${meta.gold})`],
+  ]) top.append(el('span', 'big', `${label}: <em>${value}</em>`));
+
+  const kills = el('div', 'row');
+  const kinds = Object.entries(runStats.kills).sort((a, b) => b[1]! - a[1]!);
+  for (const [kind, n] of kinds) {
+    const name = (ENEMIES as Record<string, { name: string } | undefined>)[kind]?.name ?? kind;
+    kills.append(el('span', 'big', `${name}: <em>${n}</em>`));
+  }
+  const taken = Object.entries(s.upgradeLevels).filter(([, lv]) => lv);
+  const ups = el('div', 'row');
+  for (const [id, lv] of taken) {
+    const name = UPGRADES[id as UpgradeId]?.name ?? id;
+    const tag = el('span', 'tag', iconSvg(id));
+    tag.append(`${name} ${lv}`);
+    ups.append(tag);
+  }
+  box.replaceChildren(top);
+  if (kinds.length) box.append(el('div', 'sec', 'Побеждённые'), kills);
+  if (taken.length) box.append(el('div', 'sec', 'Улучшения'), ups);
+}
+
 function finishRun(s: GameState): void {
   if (s.time > best) {
     best = s.time;
@@ -185,12 +252,14 @@ function finishRun(s: GameState): void {
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
-  const stats = `уровень ${s.player.level}, убито монстров: ${s.kills}. Золото: +${gold}.`;
-  $('sum').textContent = `Продержались ${fmt(s.time)}, ${stats}`;
-  $('wonSum').textContent = `Время ${fmt(s.time)}, ${stats}`;
+  $('sum').textContent = `Продержались ${fmt(s.time)}.`;
+  $('wonSum').textContent = `Время ${fmt(s.time)}.`;
+  renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
 }
 
 const evolutionStatus = $('ev');
+const xpBar = document.querySelector<HTMLElement>('.bar.xp')!;
+let lastLevel = 1;
 
 function updateHud(s: GameState): void {
   const evolved = hasLunarEvolution(s);
@@ -199,6 +268,14 @@ function updateHud(s: GameState): void {
     evolutionStatus.textContent = evolved ? LUNAR_EVOLUTION_NAME : '';
   }
   const p = s.player;
+  if (p.level > lastLevel) {
+    xpBar.classList.remove('flash');
+    void xpBar.offsetWidth;
+    xpBar.classList.add('flash');
+  }
+  lastLevel = p.level;
+  $('hpT').textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
+  $('gd').textContent = String(goldForRun(s));
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
   $('lv').textContent = String(p.level);
