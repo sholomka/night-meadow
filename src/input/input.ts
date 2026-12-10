@@ -15,12 +15,26 @@ export interface Joystick {
   pointerId: number;
 }
 
+/**
+ * «Плавающий» джойстик: когда палец уходит дальше радиуса, основание едет за ним.
+ * Так не нужно возвращать палец к точке касания, чтобы сменить направление.
+ */
+export function followJoystick(j: Joystick, radius: number): void {
+  const len = Math.hypot(j.dx, j.dy);
+  if (len <= radius) return;
+  const over = (len - radius) / len;
+  j.x0 += j.dx * over;
+  j.y0 += j.dy * over;
+  j.dx -= j.dx * over;
+  j.dy -= j.dy * over;
+}
+
 /** Клавиатура и «виртуальный джойстик» (палец или мышь по полю) превращаются в Input. */
 export class InputController {
   private held = new Set<'up' | 'down' | 'left' | 'right'>();
   joystick: Joystick | null = null;
   /** Радиус джойстика в CSS-пикселях. */
-  readonly joyRadius = 40;
+  readonly joyRadius = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 56 : 40;
 
   constructor(surface: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -47,6 +61,7 @@ export class InputController {
       const r = surface.getBoundingClientRect();
       j.dx = e.clientX - r.left - j.x0;
       j.dy = e.clientY - r.top - j.y0;
+      followJoystick(j, this.joyRadius);
     });
     const end = (e: PointerEvent) => {
       if (this.joystick && e.pointerId === this.joystick.pointerId) this.joystick = null;

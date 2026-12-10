@@ -235,3 +235,32 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Итоговые экраны плотные: канвасные баннеры под ними не просвечивают. */
 #deadO { background: #050a1c; }
 .over.won { background: linear-gradient(#4a330f, #050a1c 70%); }
+
+/* Сенсорные устройства: кнопки паузы и звука в углу поля, без клавиатурных подсказок. */
+.touchbar { position: absolute; top: 8px; right: 8px; z-index: 3; display: none; gap: 8px; }
+.tbtn {
+  width: 46px; height: 46px; border-radius: 12px;
+  border: 1px solid var(--edge); background: #0b1230cc; color: var(--ink);
+  font: 700 16px/1 Inter, system-ui, sans-serif; display: grid; place-items: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.tbtn:active { border-color: var(--amber); }
+.tbtn[aria-pressed="false"] { color: var(--dim); }
+.tc { display: none; }
+@media (pointer: coarse) {
+  .touchbar { display: flex; }
+  .kb { display: none; }
+  .tc { display: inline; }
+  body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  h1 { display: none; }
+  .wrap { padding-top: 8px; padding-bottom: 8px; }
+  .snd, .go { min-height: 44px; }
+  .chips #sndB { display: none; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  /* Телефон: поле занимает всё свободное место экрана, а не фиксированную долю. */
+  .wrap { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  .box { flex: 1; display: flex; flex-direction: column; }
+  .view { flex: 1; aspect-ratio: auto; min-height: 300px; }
+}
+.view:has(#startO.on) #pauseB { display: none; }
