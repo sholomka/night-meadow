@@ -12,16 +12,26 @@
     <h1>Ночь на поляне</h1>
     <div class="box">
       <div class="hud">
-        <div class="wide">Здоровье<div class="bar"><i id="hpB"></i></div></div>
-        <div class="wide">Уровень <span id="lv">1</span><div class="bar xp"><i id="xpB"></i></div></div>
-        <div>Время: <span id="tm">0:00</span> <small class="dawn">до рассвета <span id="dn">10:00</span></small></div>
-        <div>Убито: <span id="kl">0</span></div>
-        <div>Рекорд: <span id="bt">0:00</span></div>
-        <span id="ev" class="dawn" hidden></span>
-        <button class="snd" id="sndB" type="button" aria-pressed="true" aria-keyshortcuts="M">Звук: вкл</button>
+        <div class="stat hp">
+          <span class="lbl">Здоровье <span class="num" id="hpT">100/100</span></span>
+          <div class="bar"><i id="hpB"></i></div>
+        </div>
+        <div class="stat">
+          <span class="lbl">Уровень <b id="lv">1</b></span>
+          <div class="bar xp"><i id="xpB"></i></div>
+        </div>
+        <div class="chips">
+          <span class="chip" title="Время">&#9201; <span id="tm">0:00</span> <small class="dawn">до рассвета <span id="dn">10:00</span></small></span>
+          <span class="chip" title="Убито">&#9876; <span id="kl">0</span></span>
+          <span class="chip gold" title="Золото за забег">&#9733; <span id="gd">0</span></span>
+          <span class="chip dim" title="Рекорд">Рекорд <span id="bt">0:00</span></span>
+          <span id="ev" class="chip dawn" hidden></span>
+          <button class="snd" id="sndB" type="button" aria-pressed="true" aria-keyshortcuts="M">Звук: вкл</button>
+        </div>
       </div>
       <div class="view" id="view">
         <canvas id="c"></canvas>
+        <div class="banner" id="banner" role="status" aria-live="polite"></div>
         <div class="over on" id="startO">
           <h2>Главное меню</h2>
           <p>WASD / стрелки — бег. На телефоне ведите пальцем по полю.<br>Маг стреляет сам. Собирайте кристаллы и выбирайте улучшения.<br>Продержитесь до рассвета — 10 минут.</p>
@@ -43,6 +53,7 @@
         <div class="over" id="deadO">
           <h2>Ночь победила</h2>
           <p id="sum"></p>
+          <div class="summary" id="sumD"></div>
           <div class="menu-actions">
             <button class="go" id="againB">Ещё раз</button>
             <button class="snd" id="menuB" type="button">В меню</button>
@@ -52,6 +63,7 @@
           <h2>Рассвет!</h2>
           <p>Ночь отступила — маг дожил до утра.</p>
           <p id="wonSum"></p>
+          <div class="summary" id="sumW"></div>
           <div class="menu-actions">
             <button class="go" id="againWonB">Ещё раз</button>
             <button class="snd" id="menuWonB" type="button">В меню</button>
