@@ -2,9 +2,13 @@
  * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
  * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
  *
- * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) →
- * аддитивный свет (огонёк посоха, грибы, светлячки, снаряды, клинки, кристаллы, молния) →
- * цифры урона → виньетка → рассвет → снаряды стража, надписи, джойстик.
+ * Жуткая ночь: свет посоха — маленький тёплый круг, дальше почти чёрная тьма,
+ * из которой светятся глаза врагов и тех, кто только наблюдает.
+ *
+ * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) → мгла поверх тьмы →
+ * аддитивный свет (огонёк посоха, грибы, огоньки, глаза, снаряды, клинки, кристаллы, молния) →
+ * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
+ * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
 import { BOSS, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
 import { enemyRadius } from '../core/systems/elites';
@@ -17,6 +21,7 @@ import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
 import { drawHero } from './hero';
 import { Meadow } from './meadow';
+import { HORROR, clamp01, heartbeat, lowHealthIntensity, twitchOffset } from './horror';
 import { GlowCache, makeLayer, type Layer } from './sprites';
 
 import { drawFireRing } from './fire-ring';
@@ -31,9 +36,14 @@ const BOSS_ANNOUNCEMENT_LIFE = 2.5;
 const DAWN_GLOW = 30;
 /** Запас за краем экрана, в котором враги ещё рисуются (тени и крылья выступают за радиус). */
 const CULL_MARGIN = 70;
-/** Темнота ночи: цвет и насколько она плотная у края светового круга мага. */
-const NIGHT = { color: '6, 9, 30', inner: 70, outerAlpha: 0.66 } as const;
-const WARM_LIGHT = '#ffa040';
+/**
+ * Темнота ночи: цвет, радиус светового круга (доля меньшей стороны экрана, с пределами)
+ * и плотность тьмы за ним.
+ */
+const NIGHT = { color: '5, 6, 10', inner: 42, share: 0.62, min: 280, max: 560, midAlpha: 0.74, outerAlpha: 0.94 } as const;
+const WARM_LIGHT = HORROR.ember;
+/** Цифры урона цвета кости. */
+const TEXT_COLOR = HORROR.bone;
 /** Шрифт надписей на canvas: Pixelify Sans плохо читает кириллицу мелким кеглем. */
 const CANVAS_FONT = '"Philosopher", "Inter", sans-serif';
 
@@ -55,12 +65,23 @@ export class Renderer {
   private gemSprites = new Map<string, Layer>();
   /** Анимация бега мага: считаем по смещению между кадрами, логика об этом не знает. */
   private hero = { x: 0, y: 0, time: 0, walk: 0, run: 0 };
+  /** Враги в кадре: второй проход рисует их глаза поверх темноты. */
+  private visible: Enemy[] = [];
+  private moon: { layer: Layer; size: number } | null = null;
+  /** Игрок просит меньше движения: без тряски, подёргиваний и искажения, пульс рамки замирает. */
+  private reducedMotion = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     const g = canvas.getContext('2d');
     if (!g) throw new Error('Canvas 2D недоступен');
     this.g = g;
     this.buildCaches();
+    const media = typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (media) {
+      this.reducedMotion = media.matches;
+      media.addEventListener?.('change', (e) => { this.reducedMotion = e.matches; });
+    }
   }
 
   /** Спрайты зависят от devicePixelRatio: пересобираем их, когда он меняется. */
@@ -69,6 +90,7 @@ export class Renderer {
     this.creatures = new CreatureSprites(this.dpr);
     this.meadow = new Meadow(this.dpr, this.glow);
     this.gemSprites.clear();
+    this.moon = null;
   }
 
   /** Подгоняет canvas под размер контейнера; возвращает размер в CSS-пикселях. */
@@ -135,12 +157,14 @@ export class Renderer {
     g.globalAlpha = 1;
     this.camX += (p.x - this.camX) * 0.15;
     this.camY += (p.y - this.camY) * 0.15;
-    const sx = this.shake ? (Math.random() - 0.5) * 8 : 0;
-    const sy = this.shake ? (Math.random() - 0.5) * 8 : 0;
+    const shaking = this.shake > 0 && !this.reducedMotion;
+    const sx = shaking ? (Math.random() - 0.5) * 8 : 0;
+    const sy = shaking ? (Math.random() - 0.5) * 8 : 0;
     const ox = W / 2 - this.camX + sx;
     const oy = H / 2 - this.camY + sy;
     const hx = p.x + ox, hy = p.y + oy;
     const dawn = dawnProgress(t);
+    const lightRadius = this.lightRadius();
 
     // Мир: земля, туман, осколки, враги, маг.
     this.meadow.drawGround(g, this.camX, this.camY, ox, oy, W, H);
@@ -149,20 +173,24 @@ export class Renderer {
     this.drawEnemies(state, ox, oy);
     const orb = this.drawHero(state, hx, hy);
 
-    // Ночь: всё дальше от мага тонет в холодной синеве.
-    this.drawNight(hx, hy, dawn);
+    // Ночь: всё дальше от мага тонет в почти чёрной тьме.
+    this.drawNight(hx, hy, lightRadius, dawn);
+    // Бледная мгла стелется и по тьме: силуэты угадываются, но не видны.
+    this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t, 0.32);
     // Аура элит и стрелка роя поверх ночи, чтобы не тонули в темноте.
     drawEliteEffects(g, state, ox, oy, W, H);
 
     // Свет: аддитивное смешивание, перекрытия складываются в яркое сияние.
     g.globalCompositeOperation = 'lighter';
     const flicker = 1 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.02;
-    g.globalAlpha = 0.5;
-    this.glow.draw(g, WARM_LIGHT, hx, hy - 4, 190 * flicker);
+    g.globalAlpha = 0.55;
+    this.glow.draw(g, WARM_LIGHT, hx, hy - 4, (125 + dawn * 60) * flicker);
     g.globalAlpha = 0.9;
-    this.glow.draw(g, '#ffcf7a', orb.x, orb.y, 16 * flicker);
+    this.glow.draw(g, '#ffc070', orb.x, orb.y, 15 * flicker);
     g.globalAlpha = 1;
     this.meadow.drawGlows(g, this.camX, this.camY, ox, oy, W, H, t);
+    this.meadow.drawWatchers(g, this.camX, this.camY, ox, oy, W, H, t, hx, hy, lightRadius * 0.5, dawn);
+    this.drawEnemyEyes(state, ox, oy);
     this.drawBossAura(state, ox, oy, t);
     this.drawGemGlows(state, ox, oy, t);
     this.drawBladeGlows(state, ox, oy);
@@ -177,14 +205,20 @@ export class Renderer {
     this.drawGems(state, ox, oy);
     this.drawBlades(state, ox, oy);
 
-    g.font = `bold 14px ${CANVAS_FONT}`; g.textAlign = 'center'; g.fillStyle = '#fff';
+    g.font = `bold 14px ${CANVAS_FONT}`; g.textAlign = 'center'; g.fillStyle = TEXT_COLOR;
     for (const tx of this.texts) { g.globalAlpha = Math.min(1, tx.life * 3); g.fillText(tx.text, tx.x + ox, tx.y + oy); }
     g.globalAlpha = 1;
 
-    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
-    vg.addColorStop(0, 'rgba(2, 3, 14, 0)'); vg.addColorStop(1, 'rgba(2, 3, 14, 0.72)');
+    const danger = lowHealthIntensity(p.hp, p.maxHp) * (1 - dawn * 0.6);
+    this.drawDistortion(danger, t);
+
+    // Сильная виньетка: углы кадра тонут в черноте.
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vg.addColorStop(0, 'rgba(2, 2, 5, 0)'); vg.addColorStop(1, `rgba(2, 2, 5, ${0.9 - dawn * 0.4})`);
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
+    this.drawDangerFrame(danger, t);
+    this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy);
     this.drawBossAnnouncement();
@@ -192,24 +226,87 @@ export class Renderer {
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
       const k = Math.min(joyRadius, len) / len;
-      g.strokeStyle = '#ffffff55'; g.lineWidth = 2;
+      g.strokeStyle = 'rgba(217, 211, 195, 0.35)'; g.lineWidth = 2;
       g.beginPath(); g.arc(joystick.x0, joystick.y0, joyRadius, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#ffffff44';
+      g.fillStyle = 'rgba(217, 211, 195, 0.28)';
       g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
     }
   }
 
-  /** Темнота с прозрачным «окном» вокруг мага; к рассвету она рассеивается. */
-  private drawNight(hx: number, hy: number, dawn: number): void {
+  /** Радиус, за которым ночь почти непроглядна. */
+  private lightRadius(): number {
+    return Math.max(NIGHT.min, Math.min(NIGHT.max, Math.min(this.w, this.h) * NIGHT.share));
+  }
+
+  /** Темнота с маленьким прозрачным «окном» вокруг мага; к рассвету она рассеивается. */
+  private drawNight(hx: number, hy: number, radius: number, dawn: number): void {
     const g = this.g;
-    const outer = Math.hypot(this.w, this.h) * 0.6;
-    const k = 1 - dawn * 0.75;
-    const night = g.createRadialGradient(hx, hy, NIGHT.inner, hx, hy, outer);
+    const k = 1 - dawn * 0.85;
+    const night = g.createRadialGradient(hx, hy, 0, hx, hy, radius);
     night.addColorStop(0, `rgba(${NIGHT.color}, 0)`);
-    night.addColorStop(0.3, `rgba(${NIGHT.color}, ${0.3 * k})`);
+    night.addColorStop(NIGHT.inner / radius, `rgba(${NIGHT.color}, ${0.06 * k})`);
+    night.addColorStop(0.45, `rgba(${NIGHT.color}, ${NIGHT.midAlpha * k})`);
     night.addColorStop(1, `rgba(${NIGHT.color}, ${NIGHT.outerAlpha * k})`);
     g.fillStyle = night;
     g.fillRect(0, 0, this.w, this.h);
+  }
+
+  /**
+   * Низкое здоровье: мир едва заметно двоится и плывёт. Медленно (около 1 Гц),
+   * при prefers-reduced-motion выключено.
+   */
+  private drawDistortion(k: number, t: number): void {
+    if (k <= 0.05 || this.reducedMotion) return;
+    const g = this.g;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 0.2 * k;
+    const dx = Math.sin(t * 1.3) * 3.5 * k * this.dpr;
+    const dy = Math.cos(t * 0.9) * 2 * k * this.dpr;
+    g.drawImage(this.canvas, dx, dy);
+    g.restore();
+  }
+
+  /** Красная рамка, бьющаяся в такт сердцу: тем сильнее, чем меньше здоровья. */
+  private drawDangerFrame(k: number, t: number): void {
+    if (k <= 0) return;
+    const g = this.g;
+    const { w: W, h: H } = this;
+    const beat = this.reducedMotion ? 0.5 : heartbeat(t);
+    const edge = clamp01((0.38 + 0.3 * beat) * k);
+    const frame = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+    frame.addColorStop(0, 'rgba(143, 29, 36, 0)');
+    frame.addColorStop(0.6, `rgba(143, 29, 36, ${edge * 0.35})`);
+    frame.addColorStop(1, `rgba(120, 14, 22, ${edge})`);
+    g.fillStyle = frame;
+    g.fillRect(0, 0, W, H);
+  }
+
+  /** Кровавая луна в углу неба и красное зарево у верхнего края; к рассвету луна заходит. */
+  private drawBloodMoon(dawn: number): void {
+    const a = 1 - dawn;
+    if (a <= 0) return;
+    const g = this.g;
+    const { w: W, h: H } = this;
+    const r = Math.max(16, Math.min(40, Math.min(W, H) * 0.06));
+    const x = W - Math.max(r * 2.4, W * 0.16), y = Math.min(H * 0.13, r * 2.6) + dawn * r * 2;
+
+    const glowSky = g.createLinearGradient(0, 0, 0, H * 0.3);
+    glowSky.addColorStop(0, `rgba(143, 29, 36, ${0.12 * a})`);
+    glowSky.addColorStop(1, 'rgba(143, 29, 36, 0)');
+    g.fillStyle = glowSky; g.fillRect(0, 0, W, H * 0.3);
+
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.4 * a;
+    this.glow.draw(g, HORROR.blood, x, y, r * 7);
+    g.globalAlpha = 0.5 * a;
+    this.glow.draw(g, '#b02a30', x, y, r * 2.6);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = a;
+    const size = Math.ceil(r * 2 + 4);
+    if (!this.moon || this.moon.size !== size) this.moon = { layer: bakeMoon(size, this.dpr), size };
+    g.drawImage(this.moon.layer, x - size / 2, y - size / 2, size, size);
+    g.globalAlpha = 1;
   }
 
   private drawEnemies(state: GameState, ox: number, oy: number): void {
@@ -218,9 +315,18 @@ export class Renderer {
     const minX = -CULL_MARGIN, maxX = this.w + CULL_MARGIN;
     const minY = -CULL_MARGIN, maxY = this.h + CULL_MARGIN;
     const bars: Enemy[] = [];
+    const visible = this.visible;
+    visible.length = 0;
+    const still = this.reducedMotion;
     for (const e of state.enemies) {
-      const x = e.x + ox, y = e.y + oy;
+      let x = e.x + ox, y = e.y + oy;
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      visible.push(e);
+      if (!still) {
+        // Редкие судорожные рывки: только картинка, позиция в логике не меняется.
+        const tw = twitchOffset(t, e.phase, e.elite ? 3 : 2);
+        x += tw.x; y += tw.y;
+      }
       if (e.kind === 'boss') {
         this.drawBoss(e, x, y, ENEMIES.boss.radius, e.flash > 0 ? '#fff' : ENEMIES.boss.color, t);
         continue;
@@ -237,8 +343,28 @@ export class Renderer {
     for (const e of bars) {
       const r = enemyRadius(e);
       const x = e.x + ox, y = e.y + oy;
-      g.fillStyle = '#0b0f1c'; g.fillRect(x - r, y - r - 10, r * 2, 4);
-      g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 10, (r * 2 * Math.max(0, e.hp)) / e.maxHp, 4);
+      g.fillStyle = '#07080c'; g.fillRect(x - r, y - r - 10, r * 2, 4);
+      g.fillStyle = HORROR.bloodBright; g.fillRect(x - r, y - r - 10, (r * 2 * Math.max(0, e.hp)) / e.maxHp, 4);
+    }
+  }
+
+  /** Глаза врагов поверх темноты (режим 'lighter'): в ночи видно только их. */
+  private drawEnemyEyes(state: GameState, ox: number, oy: number): void {
+    const g = this.g;
+    const t = state.time;
+    const still = this.reducedMotion;
+    g.globalAlpha = 1;
+    for (const e of this.visible) {
+      if (e.kind === 'boss') continue;
+      const set = this.creatures.get(e.kind);
+      const frame = CreatureSprites.frameIndex(e.kind, t, e.phase);
+      let x = e.x + ox, y = e.y + oy;
+      if (!still) {
+        const tw = twitchOffset(t, e.phase, e.elite ? 3 : 2);
+        x += tw.x; y += tw.y;
+      }
+      const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
+      g.drawImage(set.eyes[frame]!, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
     }
   }
 
@@ -264,14 +390,16 @@ export class Renderer {
     for (const e of state.enemies) {
       if (e.kind !== 'boss') continue;
       const r = ENEMIES.boss.radius;
+      // Тяжёлое кровавое зарево вокруг Стража и горящие глаза; медленный пульс.
       const pulse = 0.8 + Math.sin(t * 2.4) * 0.2;
-      g.globalAlpha = 0.45 * pulse;
-      this.glow.draw(g, '#ff5cb8', e.x + ox, e.y + oy, r * 2.8);
-      g.globalAlpha = 0.35 * pulse;
-      this.glow.draw(g, '#ffc85a', e.x + ox, e.y + oy - r * 0.3, r * 1.6);
-      g.globalAlpha = 0.9;
-      this.glow.draw(g, '#ff9ad8', e.x + ox - r * 0.27, e.y + oy - r * 0.1, r * 0.3);
-      this.glow.draw(g, '#ff9ad8', e.x + ox + r * 0.27, e.y + oy - r * 0.1, r * 0.3);
+      g.globalAlpha = 0.55 * pulse;
+      this.glow.draw(g, HORROR.blood, e.x + ox, e.y + oy, r * 3.2);
+      g.globalAlpha = 0.95;
+      const ey = e.y + oy - r * 0.18;
+      this.glow.draw(g, HORROR.bloodBright, e.x + ox - r * 0.27, ey, r * 0.42);
+      this.glow.draw(g, HORROR.bloodBright, e.x + ox + r * 0.27, ey, r * 0.42);
+      this.glow.draw(g, '#ffb0a0', e.x + ox - r * 0.27, ey, r * 0.12);
+      this.glow.draw(g, '#ffb0a0', e.x + ox + r * 0.27, ey, r * 0.12);
     }
     g.globalAlpha = 1;
   }
@@ -300,7 +428,7 @@ export class Renderer {
       const x = gem.x + ox, y = gem.y + oy;
       if (x < -20 || x > this.w + 20 || y < -20 || y > this.h + 20) continue;
       g.globalAlpha = 0.5 + Math.sin(t * 4 + gem.x * 0.05) * 0.15;
-      this.glow.draw(g, gem.value > 3 ? '#ff6ad0' : '#3fb8ff', x, y + bobGem(t, gem.x), gem.value > 3 ? 16 : 12);
+      this.glow.draw(g, gem.value > 3 ? HORROR.bloodBright : '#4f9fb8', x, y + bobGem(t, gem.x), gem.value > 3 ? 16 : 12);
     }
     g.globalAlpha = 1;
   }
@@ -308,8 +436,8 @@ export class Renderer {
   private drawGems(state: GameState, ox: number, oy: number): void {
     const g = this.g;
     const t = state.time;
-    const small = this.gemSprite('#5fd4ff');
-    const big = this.gemSprite('#ff8ad8');
+    const small = this.gemSprite('#8fcbdc');
+    const big = this.gemSprite('#c8404c');
     for (const gem of state.gems) {
       const x = gem.x + ox, y = gem.y + oy;
       if (x < -20 || x > this.w + 20 || y < -20 || y > this.h + 20) continue;
@@ -322,8 +450,8 @@ export class Renderer {
     return {
       lunar,
       scale: lunar ? LUNAR_EVOLUTION.bladeRadiusMultiplier : 1,
-      glow: lunar ? '#ffb547' : '#5fd4ff',
-      fill: lunar ? '#ffe4a8' : '#bfefff',
+      glow: lunar ? '#ffb547' : HORROR.moon,
+      fill: lunar ? '#ffe4a8' : '#dbe5ee',
     };
   }
 
@@ -385,11 +513,11 @@ export class Renderer {
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.7;
-    for (const shot of projectiles) this.glow.draw(g, '#ff4ab8', shot.x + ox, shot.y + oy, r * 2.6);
+    for (const shot of projectiles) this.glow.draw(g, HORROR.bloodBright, shot.x + ox, shot.y + oy, r * 2.6);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    g.fillStyle = '#aa286e';
-    g.strokeStyle = '#ffd2ec';
+    g.fillStyle = '#3a0a10';
+    g.strokeStyle = '#ff8a80';
     g.lineWidth = 2;
     for (const shot of projectiles) {
       const x = shot.x + ox, y = shot.y + oy;
@@ -411,20 +539,27 @@ export class Renderer {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const halfWidth = g.measureText(title).width / 2 + 16;
-    g.fillStyle = '#1f1326'; g.fillRect(x - halfWidth, y - 18, halfWidth * 2, 36);
-    g.fillStyle = '#ec80bc'; g.fillRect(x - halfWidth, y + 16, halfWidth * 2, 2);
-    g.fillStyle = '#ffe4f2'; g.fillText(title, x, y);
+    g.fillStyle = 'rgba(5, 6, 10, 0.88)'; g.fillRect(x - halfWidth, y - 18, halfWidth * 2, 36);
+    g.fillStyle = HORROR.blood; g.fillRect(x - halfWidth, y + 16, halfWidth * 2, 2);
+    g.fillStyle = HORROR.bone; g.fillText(title, x, y);
     g.restore();
   }
 
-  /** Последние секунды перед рассветом небо понемногу светлеет; состояние не меняется. */
+  /**
+   * Последние секунды перед рассветом: тьма отступает, луна заходит, глаза гаснут,
+   * небо наливается тёплым золотом — избавление. Состояние не меняется.
+   */
   private drawDawn(k: number): void {
     if (k <= 0) return;
     const g = this.g;
     const sky = g.createLinearGradient(0, 0, 0, this.h);
-    sky.addColorStop(0, `rgba(255, 196, 120, ${0.35 * k})`);
-    sky.addColorStop(1, `rgba(140, 170, 220, ${0.12 * k})`);
+    sky.addColorStop(0, `rgba(255, 206, 140, ${0.5 * k})`);
+    sky.addColorStop(0.55, `rgba(240, 190, 150, ${0.22 * k})`);
+    sky.addColorStop(1, `rgba(170, 196, 220, ${0.16 * k})`);
+    // 'screen' только осветляет: утро смывает тьму, а не красит её в бурый.
+    g.globalCompositeOperation = 'screen';
     g.fillStyle = sky; g.fillRect(0, 0, this.w, this.h);
+    g.globalCompositeOperation = 'source-over';
   }
 
   /** Молния в режиме 'lighter': широкое голубое сияние, белая сердцевина, вспышки в изломах. */
@@ -447,58 +582,116 @@ export class Renderer {
     g.restore();
   }
 
+  /**
+   * Страж поляны: огромный тёмный силуэт с костяными рогами-ветвями, кровавыми
+   * трещинами и пастью. Глаза светятся в проходе света (drawBossAura).
+   */
   private drawBoss(e: Enemy, x: number, y: number, r: number, color: string, t: number): void {
     const g = this.g;
+    const flash = color === '#fff';
     g.save();
     g.translate(x, y);
-    g.fillStyle = 'rgba(4, 6, 18, 0.5)';
-    g.beginPath(); g.ellipse(0, r * 0.85, r * 1.05, r * 0.32, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(2, 3, 6, 0.6)';
+    g.beginPath(); g.ellipse(0, r * 0.85, r * 1.1, r * 0.34, 0, 0, Math.PI * 2); g.fill();
     // Тяжёлое дыхание и шаг: корпус приподнимается и оседает.
-    const breath = 1 + Math.sin(t * 2.4) * 0.035;
-    g.translate(0, -Math.abs(Math.sin(t * 3)) * 3);
+    const breath = 1 + Math.sin(t * 1.8) * 0.04;
+    g.translate(0, -Math.abs(Math.sin(t * 2.2)) * 3);
     g.scale(1 / breath, breath);
 
-    g.strokeStyle = '#f1ccac';
-    g.lineWidth = r * 0.12;
+    // Ветвистые костяные рога.
+    g.strokeStyle = flash ? '#fff' : '#8f877a';
+    g.lineWidth = r * 0.1;
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath();
     for (const side of [-1, 1]) {
-      g.moveTo(side * r * 0.45, -r * 0.45);
-      g.lineTo(side * r * 0.86, -r * 0.95);
-      g.lineTo(side * r * 0.95, -r * 1.27);
-      g.moveTo(side * r * 0.86, -r * 0.95);
-      g.lineTo(side * r * 0.55, -r * 1.16);
+      g.moveTo(side * r * 0.4, -r * 0.5);
+      g.lineTo(side * r * 0.8, -r * 0.98);
+      g.lineTo(side * r * 0.92, -r * 1.38);
+      g.moveTo(side * r * 0.8, -r * 0.98);
+      g.lineTo(side * r * 0.48, -r * 1.22);
+      g.moveTo(side * r * 0.88, -r * 1.2);
+      g.lineTo(side * r * 1.15, -r * 1.3);
     }
     g.stroke();
 
     const body = g.createLinearGradient(0, -r * 0.86, 0, r * 0.88);
-    body.addColorStop(0, color === '#fff' ? '#fff' : '#e8c766');
-    body.addColorStop(1, color === '#fff' ? '#fff' : '#8a6a22');
-    g.fillStyle = body; g.strokeStyle = '#211829'; g.lineWidth = 2;
+    body.addColorStop(0, flash ? '#fff' : '#2a2226');
+    body.addColorStop(1, flash ? '#fff' : '#0b0a0d');
+    g.fillStyle = body; g.strokeStyle = HORROR.void; g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.74, -r * 0.45); g.lineTo(0, -r * 0.86);
-    g.lineTo(r * 0.74, -r * 0.45); g.lineTo(r, r * 0.2);
-    g.lineTo(r * 0.54, r * 0.88); g.lineTo(-r * 0.54, r * 0.88);
+    g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.78, -r * 0.42); g.lineTo(-r * 0.3, -r * 0.6); g.lineTo(0, -r * 0.88);
+    g.lineTo(r * 0.3, -r * 0.6); g.lineTo(r * 0.78, -r * 0.42); g.lineTo(r, r * 0.2);
+    g.lineTo(r * 0.62, r * 0.9); g.lineTo(r * 0.2, r * 0.72); g.lineTo(-r * 0.2, r * 0.9); g.lineTo(-r * 0.62, r * 0.72);
     g.closePath(); g.fill(); g.stroke();
 
-    g.fillStyle = '#211829';
+    // Кровавые трещины.
+    if (!flash) {
+      g.strokeStyle = 'rgba(143, 29, 36, 0.8)'; g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(-r * 0.6, -r * 0.3); g.lineTo(-r * 0.4, r * 0.1); g.lineTo(-r * 0.55, r * 0.5);
+      g.moveTo(r * 0.55, -r * 0.25); g.lineTo(r * 0.35, r * 0.2); g.lineTo(r * 0.5, r * 0.6);
+      g.stroke();
+      g.strokeStyle = '#c23a3a'; g.lineWidth = 0.8; g.stroke();
+    }
+
+    // Глазницы и пасть с костяными клыками.
+    g.fillStyle = HORROR.void;
     g.beginPath();
-    g.moveTo(-r * 0.54, -r * 0.32); g.lineTo(r * 0.54, -r * 0.32);
-    g.lineTo(r * 0.32, r * 0.36); g.lineTo(0, r * 0.62); g.lineTo(-r * 0.32, r * 0.36);
+    g.ellipse(-r * 0.27, -r * 0.18, r * 0.17, r * 0.1, 0.3, 0, Math.PI * 2);
+    g.moveTo(r * 0.44, -r * 0.18);
+    g.ellipse(r * 0.27, -r * 0.18, r * 0.17, r * 0.1, -0.3, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = '#ffd2ec';
-    g.fillRect(-r * 0.38, -r * 0.16, r * 0.23, r * 0.11);
-    g.fillRect(r * 0.15, -r * 0.16, r * 0.23, r * 0.11);
+    g.beginPath();
+    g.moveTo(-r * 0.36, r * 0.18); g.quadraticCurveTo(0, r * 0.62, r * 0.36, r * 0.18);
+    g.quadraticCurveTo(0, r * 0.3, -r * 0.36, r * 0.18);
+    g.fill();
+    g.fillStyle = flash ? '#fff' : HORROR.bone;
+    g.beginPath();
+    for (const fx of [-0.22, -0.08, 0.08, 0.22]) {
+      g.moveTo(r * (fx - 0.04), r * 0.24); g.lineTo(r * fx, r * 0.38); g.lineTo(r * (fx + 0.04), r * 0.24);
+    }
+    g.fill();
+    // Зрачки: ярко-красные угли (свечение — в drawBossAura).
+    g.fillStyle = flash ? '#fff' : HORROR.bloodBright;
+    g.beginPath();
+    g.arc(-r * 0.27, -r * 0.18, r * 0.05, 0, Math.PI * 2);
+    g.arc(r * 0.27, -r * 0.18, r * 0.05, 0, Math.PI * 2);
+    g.fill();
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.translate(x, y);
 
     const health = Math.max(0, Math.min(1, e.hp / e.maxHp));
-    const barY = -r * 1.27 - 16;
-    g.fillStyle = '#160f1d'; g.fillRect(-r - 2, barY, r * 2 + 4, 9);
-    g.fillStyle = '#63364d'; g.fillRect(-r, barY + 2, r * 2, 5);
-    g.fillStyle = '#ff77ac'; g.fillRect(-r, barY + 2, r * 2 * health, 5);
+    const barY = -r * 1.38 - 14;
+    g.fillStyle = '#07080c'; g.fillRect(-r - 2, barY, r * 2 + 4, 9);
+    g.fillStyle = '#3a1216'; g.fillRect(-r, barY + 2, r * 2, 5);
+    g.fillStyle = HORROR.bloodBright; g.fillRect(-r, barY + 2, r * 2 * health, 5);
     g.restore();
   }
+}
+
+/** Диск кровавой луны с тёмными пятнами и полосой облака. */
+function bakeMoon(size: number, dpr: number): Layer {
+  const { canvas, g } = makeLayer(size, size, dpr);
+  const c = size / 2, r = c - 2;
+  const disc = g.createRadialGradient(c - r * 0.3, c - r * 0.3, r * 0.1, c, c, r);
+  disc.addColorStop(0, '#c4464a');
+  disc.addColorStop(0.7, '#8f1d24');
+  disc.addColorStop(1, '#4a0c12');
+  g.fillStyle = disc;
+  g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fill();
+  g.save();
+  g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(40, 6, 10, 0.45)';
+  for (const [dx, dy, s] of [[-0.3, -0.1, 0.22], [0.25, 0.3, 0.16], [0.1, -0.4, 0.12], [-0.1, 0.45, 0.1]] as const) {
+    g.beginPath(); g.arc(c + dx * r, c + dy * r, s * r, 0, Math.PI * 2); g.fill();
+  }
+  // Рваные облака поперёк луны: несколько полупрозрачных мазков.
+  g.fillStyle = 'rgba(5, 6, 10, 0.32)';
+  for (const [dx, dy, w, h] of [[-0.2, 0.25, 1.3, 0.14], [0.35, 0.18, 0.8, 0.09], [-0.45, 0.4, 0.7, 0.08], [0.1, 0.3, 1.0, 0.06]] as const) {
+    g.beginPath(); g.ellipse(c + dx * r, c + dy * r, w * r, h * r, -0.12, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  return canvas;
 }
 
 /** Доля рассвета 0…1 за последние DAWN_GLOW секунд забега. */
