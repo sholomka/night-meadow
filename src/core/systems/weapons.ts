@@ -2,6 +2,11 @@ import { BALANCE, ENEMIES, LUNAR_EVOLUTION } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { damageEnemy } from './combat';
 import { hasLunarEvolution } from './evolution';
+import { createEnemyGrid } from './enemy-grid';
+
+const MAX_ENEMY_RADIUS = Math.max(...Object.values(ENEMIES).map((enemy) => enemy.radius));
+const GRID_MIN_ENEMIES = 500;
+const GRID_MIN_QUERIES = 6;
 
 export function nearestEnemy(state: GameState): Enemy | undefined {
   const p = state.player;
@@ -51,11 +56,18 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
     }
   }
 
+  // При небольшой толпе дешевле пройти по всему списку.
+  const grid = state.enemies.length >= GRID_MIN_ENEMIES
+    && state.projectiles.length + st.orbitBlades >= GRID_MIN_QUERIES
+    ? createEnemyGrid(state.enemies)
+    : undefined;
+
   for (const b of state.projectiles) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    for (const e of state.enemies) {
+    const nearby = grid?.nearby(b.x, b.y, BALANCE.projectileRadius + MAX_ENEMY_RADIUS) ?? state.enemies;
+    for (const e of nearby) {
       if (e.dead || b.hit.has(e.id)) continue;
       const r = ENEMIES[e.kind].radius + BALANCE.projectileRadius;
       if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 >= r * r) continue;
@@ -75,7 +87,8 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
   const bladeDamage = st.damage * BALANCE.orbitDamageMul * (evolved ? LUNAR_EVOLUTION.damageMultiplier : 1);
   for (let i = 0; i < st.orbitBlades; i++) {
     const o = orbitBladePosition(state, i);
-    for (const e of state.enemies) {
+    const nearby = grid?.nearby(o.x, o.y, bladeRadius + MAX_ENEMY_RADIUS) ?? state.enemies;
+    for (const e of nearby) {
       if (e.dead || e.bladeCooldown > 0) continue;
       const r = ENEMIES[e.kind].radius + bladeRadius;
       if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 >= r * r) continue;
