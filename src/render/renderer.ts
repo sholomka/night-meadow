@@ -2,9 +2,10 @@
  * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
  * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
  */
-import { BOSS, ENEMIES, RUN_LENGTH } from '../core/config';
+import { BOSS, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
+import { hasLunarEvolution } from '../core/systems/evolution';
 import type { Joystick } from '../input/input';
 
 interface FloatText { x: number; y: number; text: string; life: number }
@@ -114,10 +115,14 @@ export class Renderer {
     for (const e of state.enemies) this.drawEnemy(e, e.x + ox, e.y + oy, t);
     this.drawHero(state, p.x + ox, p.y + oy);
 
+    const lunarEvolution = hasLunarEvolution(state);
     for (let i = 0; i < state.stats.orbitBlades; i++) {
       const o = orbitBladePosition(state, i);
       g.save(); g.translate(o.x + ox, o.y + oy); g.rotate(o.angle + Math.PI / 2);
-      g.fillStyle = '#bfefff'; g.shadowColor = '#5fd4ff'; g.shadowBlur = 12;
+      if (lunarEvolution) g.scale(LUNAR_EVOLUTION.bladeRadiusMultiplier, LUNAR_EVOLUTION.bladeRadiusMultiplier);
+      g.fillStyle = lunarEvolution ? '#ffe4a8' : '#bfefff';
+      g.shadowColor = lunarEvolution ? '#ffb547' : '#5fd4ff';
+      g.shadowBlur = 12;
       g.beginPath(); g.moveTo(0, -12); g.lineTo(5, 0); g.lineTo(0, 12); g.lineTo(-5, 0); g.fill();
       g.restore();
     }

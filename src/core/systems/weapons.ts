@@ -1,6 +1,7 @@
-import { BALANCE, ENEMIES } from '../config';
+import { BALANCE, ENEMIES, LUNAR_EVOLUTION } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { damageEnemy } from './combat';
+import { hasLunarEvolution } from './evolution';
 
 export function nearestEnemy(state: GameState): Enemy | undefined {
   const p = state.player;
@@ -69,13 +70,16 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
   }
   state.projectiles = state.projectiles.filter((b) => b.life > 0);
 
+  const evolved = hasLunarEvolution(state);
+  const bladeRadius = BALANCE.orbitBladeRadius * (evolved ? LUNAR_EVOLUTION.bladeRadiusMultiplier : 1);
+  const bladeDamage = st.damage * BALANCE.orbitDamageMul * (evolved ? LUNAR_EVOLUTION.damageMultiplier : 1);
   for (let i = 0; i < st.orbitBlades; i++) {
     const o = orbitBladePosition(state, i);
     for (const e of state.enemies) {
       if (e.dead || e.bladeCooldown > 0) continue;
-      const r = ENEMIES[e.kind].radius + BALANCE.orbitBladeRadius;
+      const r = ENEMIES[e.kind].radius + bladeRadius;
       if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 >= r * r) continue;
-      damageEnemy(state, e, st.damage * BALANCE.orbitDamageMul, events);
+      damageEnemy(state, e, bladeDamage, events);
       e.bladeCooldown = BALANCE.orbitHitCooldown;
     }
   }

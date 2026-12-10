@@ -97,6 +97,12 @@ export const BALANCE = {
   enemyDespawnExtraY: 200,
 } as const;
 
+/** Усиление Лунных клинков после эволюции. */
+export const LUNAR_EVOLUTION = {
+  bladeRadiusMultiplier: 1.5,
+  damageMultiplier: 1.5,
+} as const;
+
 /** Пауза между появлениями врагов: со временем короче. */
 export const spawnInterval = (t: number): number => Math.max(0.12, 0.65 - t / 150);
 
