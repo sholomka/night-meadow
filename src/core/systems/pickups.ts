@@ -9,7 +9,8 @@ export function updatePickups(state: GameState, dt: number, events: GameEvent[])
     const dx = p.x - g.x;
     const dy = p.y - g.y;
     const d = Math.hypot(dx, dy);
-    if (d > 0 && d < state.stats.magnet) {
+    const magnetRadius = p.level === 1 ? BALANCE.firstLevelMagnetRadius : state.stats.magnet;
+    if (d > 0 && d < magnetRadius) {
       const step = Math.min(d, BALANCE.gemMagnetSpeed * dt);
       g.x += (dx / d) * step;
       g.y += (dy / d) * step;
