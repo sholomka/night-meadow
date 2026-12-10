@@ -15,6 +15,8 @@ import { updateLightning } from './systems/lightning';
 import { updateDawn } from './systems/dawn';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
 
+import { updateFireRing } from './systems/fire-ring';
+
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
 
@@ -54,6 +56,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     rng: new Rng(options.seed ?? Date.now()),
     upgradeChoices: [],
     upgradeLevels: {},
+    fireRingTimer: 0,
     view: options.view ?? { w: 800, h: 500 },
   };
   if (options.meta) applyMetaUpgrades(state, options.meta);
@@ -71,6 +74,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateBossSpawning(state, events);
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
+  updateFireRing(state, d, events);
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
   updateBossShooting(state, d, events);

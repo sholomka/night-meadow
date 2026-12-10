@@ -8,6 +8,8 @@ import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
 import type { Joystick } from '../input/input';
 
+import { drawFireRing } from './fire-ring';
+
 interface FloatText { x: number; y: number; text: string; life: number }
 interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
 /** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
@@ -104,6 +106,7 @@ export class Renderer {
     const oy = H / 2 - this.camY + sy;
 
     this.drawGround(ox, oy);
+    drawFireRing(g, state.fireRing, ox, oy);
 
     for (const gem of state.gems) {
       const x = gem.x + ox, y = gem.y + oy;

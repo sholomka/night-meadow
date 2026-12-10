@@ -35,6 +35,7 @@ export interface Stats {
   regen: number;
   /** Уровень цепной молнии; 0 — оружия нет. */
   lightningLevel: number;
+  fireRingLevel: number;
 }
 
 export interface Enemy extends Vec {
@@ -99,6 +100,8 @@ export interface GameState {
   upgradeLevels: Partial<Record<UpgradeId, number>>;
   /** Размер видимой области: нужен, чтобы враги появлялись за краем экрана. */
   view: { w: number; h: number };
+  fireRingTimer: number;
+  fireRing?: FireRingWave;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */
@@ -121,4 +124,14 @@ export type GameEvent =
   /** Страж поляны появился на поляне. */
   | { type: 'bossSpawn'; x: number; y: number }
   /** Страж поляны выстрелил медленным снарядом. */
-  | { type: 'bossShot'; x: number; y: number };
+  | { type: 'bossShot'; x: number; y: number }
+  | { type: 'fireRing'; x: number; y: number; maxRadius: number; evolved: boolean };
+
+export interface FireRingWave extends Vec {
+  radius: number;
+  maxRadius: number;
+  damage: number;
+  hit: Set<number>;
+  burnRemaining: number;
+  burnTimer: number;
+}
