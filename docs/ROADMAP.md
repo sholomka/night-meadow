@@ -22,7 +22,7 @@
 
 - [x] Запуск [браузерного теста карточек в CI](tasks/browser-ci.md) (PR #14)
 - [x] [Браузерная проверка Стража в CI](tasks/boss-browser.md) (PR #19)
-- [ ] Агент-ревьюер на каждый PR в GitHub Actions
+- [x] Агент-ревьюер Gemini Flash Lite для PR в `main` через GitHub Actions (PR #27)
 - [x] Автодеплой сборки в отдельный репозиторий GitHub Pages (PR #20). [Играть](https://sholomka.github.io/night-meadow-play/)
 
 ## Этап 1 — первый параллельный заход (задачи не пересекаются)
