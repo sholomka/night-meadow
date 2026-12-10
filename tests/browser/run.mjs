@@ -40,7 +40,7 @@ const server = await createServer({
       });
     },
     transformIndexHtml(_html, { path }) {
-      if (path === '/tests/browser/boss.html') return;
+      if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html') return;
       return [{ tag: 'script', attrs: { type: 'module', src: '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
   }],
@@ -53,6 +53,7 @@ const scenarios = [
     name: 'Появление и выстрел Стража на Canvas и в Web Audio',
     flags: ['--autoplay-policy=no-user-gesture-required'],
   },
+  { path: '/tests/browser/meadow.html', name: 'Ночная поляна: свет мага и толпа из 600 врагов', flags: [] },
 ];
 const tempRoot = resolve(tmpdir());
 const profilePrefix = 'night-meadow-browser-';

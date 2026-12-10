@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html, body { margin: 0; background: #000; } canvas { display: block; width: 960px; height: 600px; } pre { color: #fff; }</style>
+<canvas id="scene"></canvas>
+<pre id="result">running</pre>
+<!--
+  Сцена графики поляны: большая толпа всех видов врагов, снаряды, клинки, молния и смерти.
+  Проверяет, что кадр рисуется, свет мага теплее и ярче краёв, а 600 врагов не тормозят кадр.
+  Для скриншотов: ?shot=crowd|boss|quiet — сцена рисуется без отчёта раннеру.
+-->
+<script type='module'>
+import { reportBrowserResult } from './report-result.ts';
+import { createGame, step } from '/src/core/game.ts';
+import { spawnEnemy } from '/src/core/systems/spawning.ts';
+import { Renderer } from '/src/render/renderer.ts';
+
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
+const result = document.querySelector('#result');
+const W = 960, H = 600;
+const FRAME_BUDGET_MS = 12;
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function buildState(kind) {
+  const state = createGame({ seed: 7, view: { w: W, h: H } });
+  state.time = kind === 'boss' ? 185 : 150;
+  state.player.invuln = 0;
+  state.spawnTimer = Infinity;
+  state.stats.projectiles = 3;
+  state.stats.orbitBlades = 3;
+  state.stats.lightningLevel = 2;
+  state.stats.cooldown = 0.2;
+  state.player.hp = state.player.maxHp = 1e6;
+  state.player.xpToNext = Infinity;
+  const count = kind === 'quiet' ? 14 : kind === 'boss' ? 60 : 600;
+  // Враги из обычного пула — по кольцу; затем подтягиваем их ближе, чтобы толпа была в кадре.
+  for (let i = 0; i < count; i++) spawnEnemy(state);
+  const kinds = ['slime', 'bat', 'golem', 'ghost'];
+  state.enemies.forEach((enemy, i) => {
+    enemy.kind = kinds[i % kinds.length];
+    const a = (i * 2.399) % (Math.PI * 2);
+    const d = 90 + ((i * 37) % 420);
+    enemy.x = state.player.x + Math.cos(a) * d * 1.3;
+    enemy.y = state.player.y + Math.sin(a) * d * 0.8;
+  });
+  for (let i = 0; i < 40; i++) {
+    state.gems.push({ x: state.player.x + Math.cos(i) * (60 + i * 6), y: state.player.y + Math.sin(i * 1.7) * (50 + i * 4), value: i % 5 ? 1 : 5, collected: false });
+  }
+  return state;
+}
+
+async function run() {
+  const canvas = document.querySelector('#scene');
+  const context = canvas.getContext('2d');
+  const renderer = new Renderer(canvas);
+  renderer.resize(W, H);
+  const state = buildState(shot ?? 'crowd');
+  renderer.reset(state);
+  if (shot === 'boss') {
+    state.time = 179.99;
+    const events = step(state, { moveX: 0, moveY: 0 }, 1 / 60);
+    renderer.handleEvents(events);
+    const boss = state.enemies.find((e) => e.kind === 'boss');
+    if (boss) { boss.x = state.player.x + 190; boss.y = state.player.y - 40; }
+  }
+
+  // Прогоняем симуляцию: появляются снаряды, молнии, попадания и смерти.
+  const frameTimes = [];
+  for (let frame = 0; frame < 150; frame++) {
+    const events = step(state, { moveX: frame < 75 ? 1 : 0.6, moveY: frame < 75 ? 0 : -0.8 }, 1 / 60);
+    renderer.handleEvents(events);
+    renderer.updateEffects(1 / 60);
+    if (!shot) {
+      while (state.enemies.length < 600) spawnEnemy(state);
+    }
+    // Время отправки кадра на главном потоке; getImageData здесь нельзя — он переводит холст в CPU-режим.
+    const start = performance.now();
+    renderer.draw(state, null, 0);
+    frameTimes.push(performance.now() - start);
+  }
+  frameTimes.sort((a, b) => a - b);
+  const median = frameTimes[frameTimes.length >> 1];
+  result.textContent = `enemies=${state.enemies.length} median draw ${median.toFixed(2)} ms`;
+  if (shot) { result.hidden = true; return; }
+
+  const pixel = (x, y) => {
+    const d = context.getImageData(Math.round(x * canvas.width / W), Math.round(y * canvas.height / H), 1, 1).data;
+    return [d[0], d[1], d[2]];
+  };
+  // Только поляна без врагов: свет мага теплее и ярче краёв.
+  const empty = { ...state, enemies: [], projectiles: [], gems: [], bossProjectiles: [] };
+  empty.stats = { ...state.stats, orbitBlades: 0 };
+  renderer.reset(empty);
+  renderer.draw(empty, null, 0);
+  const lum = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11;
+  const near = pixel(W / 2 + 40, H / 2 + 30);
+  const corner = pixel(12, 12);
+  check(lum(near) > lum(corner) + 8, `Вокруг мага должно быть светлее, чем в углу: ${near} против ${corner}`);
+  check(near[0] >= near[2], `Свет мага должен быть тёплым: ${near}`);
+  check(median < FRAME_BUDGET_MS, `Кадр с 600 врагами рисуется слишком долго: ${median.toFixed(2)} мс`);
+}
+
+try {
+  await run();
+  if (!shot) {
+    result.id = 'browser-test-passed';
+    await reportBrowserResult();
+  }
+} catch (error) {
+  result.id = 'browser-test-failed';
+  result.textContent = error.stack || String(error);
+  if (!shot) await reportBrowserResult(error);
+}
+</script>

@@ -114,6 +114,9 @@ export class SoundPlayer {
         this.tone(t + 0.04, 110, 220, 0.32, 'triangle', 0.16);
         this.burst(t, 0.14, 160, 0.32);
         break;
+      case 'fireRing':
+        this.burst(t, 0.24, 720, 0.24);
+        break;
       case 'bossShot':
         // свист медленного снаряда: падающий синус и узкий шум, не удар по герою
         this.tone(t, 640, 210, 0.14, 'sine', 0.2);

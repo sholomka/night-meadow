@@ -1,15 +1,27 @@
 /**
  * Отрисовка на canvas. Читает GameState, но никогда его не меняет.
  * Визуальные эффекты (цифры урона, частицы, тряска) живут только здесь.
+ *
+ * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) →
+ * аддитивный свет (огонёк посоха, грибы, светлячки, снаряды, клинки, кристаллы, молния) →
+ * цифры урона → виньетка → рассвет → снаряды стража, надписи, джойстик.
  */
-import { BOSS, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
+import { BOSS, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
+import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
+import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
+import { CreatureSprites } from './creatures';
+import { Effects } from './effects';
+import { drawHero } from './hero';
+import { Meadow } from './meadow';
+import { GlowCache, makeLayer, type Layer } from './sprites';
+
+import { drawFireRing } from './fire-ring';
 
 interface FloatText { x: number; y: number; text: string; life: number }
-interface Particle { x: number; y: number; vx: number; vy: number; color: string; life: number }
 /** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
@@ -17,8 +29,13 @@ const BOLT_LIFE = 0.15;
 const BOSS_ANNOUNCEMENT_LIFE = 2.5;
 /** За сколько секунд до рассвета небо начинает светлеть (чисто визуально). */
 const DAWN_GLOW = 30;
-
-const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+/** Запас за краем экрана, в котором враги ещё рисуются (тени и крылья выступают за радиус). */
+const CULL_MARGIN = 70;
+/** Темнота ночи: цвет и насколько она плотная у края светового круга мага. */
+const NIGHT = { color: '6, 9, 30', inner: 70, outerAlpha: 0.66 } as const;
+const WARM_LIGHT = '#ffa040';
+/** Шрифт надписей на canvas: Pixelify Sans плохо читает кириллицу мелким кеглем. */
+const CANVAS_FONT = '"Philosopher", "Inter", sans-serif';
 
 export class Renderer {
   private g: CanvasRenderingContext2D;
@@ -30,18 +47,37 @@ export class Renderer {
   private shake = 0;
   private bossAnnouncement = 0;
   private texts: FloatText[] = [];
-  private particles: Particle[] = [];
   private bolts: Bolt[] = [];
+  private effects = new Effects();
+  private glow!: GlowCache;
+  private creatures!: CreatureSprites;
+  private meadow!: Meadow;
+  private gemSprites = new Map<string, Layer>();
+  /** Анимация бега мага: считаем по смещению между кадрами, логика об этом не знает. */
+  private hero = { x: 0, y: 0, time: 0, walk: 0, run: 0 };
 
   constructor(private canvas: HTMLCanvasElement) {
     const g = canvas.getContext('2d');
     if (!g) throw new Error('Canvas 2D недоступен');
     this.g = g;
+    this.buildCaches();
+  }
+
+  /** Спрайты зависят от devicePixelRatio: пересобираем их, когда он меняется. */
+  private buildCaches(): void {
+    this.glow = new GlowCache(this.dpr);
+    this.creatures = new CreatureSprites(this.dpr);
+    this.meadow = new Meadow(this.dpr, this.glow);
+    this.gemSprites.clear();
   }
 
   /** Подгоняет canvas под размер контейнера; возвращает размер в CSS-пикселях. */
   resize(width: number, height: number): { w: number; h: number } {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (dpr !== this.dpr) {
+      this.dpr = dpr;
+      this.buildCaches();
+    }
     this.w = width;
     this.h = height;
     this.canvas.width = Math.round(width * this.dpr);
@@ -53,21 +89,21 @@ export class Renderer {
     this.camX = state.player.x;
     this.camY = state.player.y;
     this.texts = [];
-    this.particles = [];
+    this.effects.clear();
     this.bolts = [];
     this.shake = 0;
     this.bossAnnouncement = 0;
+    this.hero = { x: state.player.x, y: state.player.y, time: state.time, walk: 0, run: 0 };
   }
 
   handleEvents(events: GameEvent[]): void {
     for (const ev of events) {
       if (ev.type === 'enemyHit') {
         this.texts.push({ x: ev.x, y: ev.y - 10, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
+        this.effects.hit(ev.x, ev.y);
       } else if (ev.type === 'enemyKilled') {
-        const color = ENEMIES[ev.kind].color;
-        for (let i = 0; i < 6; i++) {
-          this.particles.push({ x: ev.x, y: ev.y, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160, color, life: 0.4 });
-        }
+        const def = ENEMIES[ev.kind];
+        this.effects.death(ev.x, ev.y, def.color, def.radius);
       } else if (ev.type === 'playerHit') {
         this.shake = 0.2;
       } else if (ev.type === 'lightning') {
@@ -81,9 +117,8 @@ export class Renderer {
   /** Анимация эффектов идёт и на паузе выбора улучшения, поэтому отдельно от логики. */
   updateEffects(dt: number): void {
     for (const t of this.texts) { t.life -= dt; t.y -= 30 * dt; }
-    for (const p of this.particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
-    this.particles = this.particles.filter((p) => p.life > 0);
+    this.effects.update(dt);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
     this.shake = Math.max(0, this.shake - dt);
@@ -96,55 +131,61 @@ export class Renderer {
     const p = state.player;
     const t = state.time;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
     this.camX += (p.x - this.camX) * 0.15;
     this.camY += (p.y - this.camY) * 0.15;
     const sx = this.shake ? (Math.random() - 0.5) * 8 : 0;
     const sy = this.shake ? (Math.random() - 0.5) * 8 : 0;
     const ox = W / 2 - this.camX + sx;
     const oy = H / 2 - this.camY + sy;
+    const hx = p.x + ox, hy = p.y + oy;
+    const dawn = dawnProgress(t);
 
-    this.drawGround(ox, oy);
+    // Мир: земля, туман, осколки, враги, маг.
+    this.meadow.drawGround(g, this.camX, this.camY, ox, oy, W, H);
+    this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t);
+    this.effects.drawSolid(g, ox, oy);
+    this.drawEnemies(state, ox, oy);
+    const orb = this.drawHero(state, hx, hy);
 
-    for (const gem of state.gems) {
-      const x = gem.x + ox, y = gem.y + oy;
-      g.fillStyle = gem.value > 3 ? '#ff8ad8' : '#5fd4ff';
-      g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.fill();
-      g.fillStyle = '#ffffff99'; g.fillRect(x - 1, y - 4, 2, 3);
-    }
+    // Ночь: всё дальше от мага тонет в холодной синеве.
+    this.drawNight(hx, hy, dawn);
+    // Аура элит и стрелка роя поверх ночи, чтобы не тонули в темноте.
+    drawEliteEffects(g, state, ox, oy, W, H);
 
-    for (const e of state.enemies) this.drawEnemy(e, e.x + ox, e.y + oy, t);
-    this.drawHero(state, p.x + ox, p.y + oy);
-
-    const lunarEvolution = hasLunarEvolution(state);
-    for (let i = 0; i < state.stats.orbitBlades; i++) {
-      const o = orbitBladePosition(state, i);
-      g.save(); g.translate(o.x + ox, o.y + oy); g.rotate(o.angle + Math.PI / 2);
-      if (lunarEvolution) g.scale(LUNAR_EVOLUTION.bladeRadiusMultiplier, LUNAR_EVOLUTION.bladeRadiusMultiplier);
-      g.fillStyle = lunarEvolution ? '#ffe4a8' : '#bfefff';
-      g.shadowColor = lunarEvolution ? '#ffb547' : '#5fd4ff';
-      g.shadowBlur = 12;
-      g.beginPath(); g.moveTo(0, -12); g.lineTo(5, 0); g.lineTo(0, 12); g.lineTo(-5, 0); g.fill();
-      g.restore();
-    }
-
-    g.shadowColor = '#ffb547'; g.shadowBlur = 14; g.fillStyle = '#ffe2a3';
-    for (const b of state.projectiles) { g.beginPath(); g.arc(b.x + ox, b.y + oy, 5, 0, Math.PI * 2); g.fill(); }
-    g.shadowBlur = 0;
-
+    // Свет: аддитивное смешивание, перекрытия складываются в яркое сияние.
+    g.globalCompositeOperation = 'lighter';
+    const flicker = 1 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.02;
+    g.globalAlpha = 0.5;
+    this.glow.draw(g, WARM_LIGHT, hx, hy - 4, 190 * flicker);
+    g.globalAlpha = 0.9;
+    this.glow.draw(g, '#ffcf7a', orb.x, orb.y, 16 * flicker);
+    g.globalAlpha = 1;
+    this.meadow.drawGlows(g, this.camX, this.camY, ox, oy, W, H, t);
+    this.drawBossAura(state, ox, oy, t);
+    this.drawGemGlows(state, ox, oy, t);
+    this.drawBladeGlows(state, ox, oy);
+    drawFireRing(g, state.fireRing, ox, oy);
+    this.drawProjectiles(state, ox, oy);
     this.drawBolts(ox, oy);
+    this.effects.drawGlow(g, this.glow, ox, oy);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
 
-    for (const pt of this.particles) {
-      g.globalAlpha = Math.min(1, pt.life * 3); g.fillStyle = pt.color; g.fillRect(pt.x + ox - 2, pt.y + oy - 2, 4, 4);
-    }
-    g.font = 'bold 14px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.fillStyle = '#fff';
+    // Яркие предметы поверх темноты: кристаллы и клинки не теряются в ночи.
+    this.drawGems(state, ox, oy);
+    this.drawBlades(state, ox, oy);
+
+    g.font = `bold 14px ${CANVAS_FONT}`; g.textAlign = 'center'; g.fillStyle = '#fff';
     for (const tx of this.texts) { g.globalAlpha = Math.min(1, tx.life * 3); g.fillText(tx.text, tx.x + ox, tx.y + oy); }
     g.globalAlpha = 1;
 
-    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
-    vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#000a');
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(2, 3, 14, 0)'); vg.addColorStop(1, 'rgba(2, 3, 14, 0.72)');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
-    this.drawDawn(state.time);
+    this.drawDawn(dawn);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy);
     this.drawBossAnnouncement();
 
@@ -158,15 +199,197 @@ export class Renderer {
     }
   }
 
+  /** Темнота с прозрачным «окном» вокруг мага; к рассвету она рассеивается. */
+  private drawNight(hx: number, hy: number, dawn: number): void {
+    const g = this.g;
+    const outer = Math.hypot(this.w, this.h) * 0.6;
+    const k = 1 - dawn * 0.75;
+    const night = g.createRadialGradient(hx, hy, NIGHT.inner, hx, hy, outer);
+    night.addColorStop(0, `rgba(${NIGHT.color}, 0)`);
+    night.addColorStop(0.3, `rgba(${NIGHT.color}, ${0.3 * k})`);
+    night.addColorStop(1, `rgba(${NIGHT.color}, ${NIGHT.outerAlpha * k})`);
+    g.fillStyle = night;
+    g.fillRect(0, 0, this.w, this.h);
+  }
+
+  private drawEnemies(state: GameState, ox: number, oy: number): void {
+    const g = this.g;
+    const t = state.time;
+    const minX = -CULL_MARGIN, maxX = this.w + CULL_MARGIN;
+    const minY = -CULL_MARGIN, maxY = this.h + CULL_MARGIN;
+    const bars: Enemy[] = [];
+    for (const e of state.enemies) {
+      const x = e.x + ox, y = e.y + oy;
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      if (e.kind === 'boss') {
+        this.drawBoss(e, x, y, ENEMIES.boss.radius, e.flash > 0 ? '#fff' : ENEMIES.boss.color, t);
+        continue;
+      }
+      const set = this.creatures.get(e.kind);
+      const frame = CreatureSprites.frameIndex(e.kind, t, e.phase);
+      const sprite = (e.flash > 0 ? set.flash : set.frames)[frame]!;
+      // Целые координаты: без субпиксельной фильтрации толпа рисуется быстрее.
+      // Элита крупнее обычного врага: тот же спрайт, растянутый под её радиус.
+      const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
+      g.drawImage(sprite, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
+      if ((e.kind === 'golem' || e.elite) && e.hp < e.maxHp) bars.push(e);
+    }
+    for (const e of bars) {
+      const r = enemyRadius(e);
+      const x = e.x + ox, y = e.y + oy;
+      g.fillStyle = '#0b0f1c'; g.fillRect(x - r, y - r - 10, r * 2, 4);
+      g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 10, (r * 2 * Math.max(0, e.hp)) / e.maxHp, 4);
+    }
+  }
+
+  private drawHero(state: GameState, x: number, y: number): { x: number; y: number } {
+    const p = state.player;
+    const h = this.hero;
+    const dt = state.time - h.time;
+    if (dt > 0 && dt < 0.25) {
+      const dist = Math.hypot(p.x - h.x, p.y - h.y);
+      const target = Math.min(1, dist / dt / Math.max(1, p.speed));
+      h.run += (target - h.run) * Math.min(1, dt * 10);
+      h.walk += dist * 0.11;
+    }
+    h.x = p.x; h.y = p.y; h.time = state.time;
+    const pose = { walk: h.walk, run: h.run, time: state.time, facing: p.facing };
+    // Мигание после удара: мага не видно через кадр, но огонёк посоха остаётся.
+    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return { x: x + p.facing * 12, y: y - 17 };
+    return drawHero(this.g, x, y, pose);
+  }
+
+  private drawBossAura(state: GameState, ox: number, oy: number, t: number): void {
+    const g = this.g;
+    for (const e of state.enemies) {
+      if (e.kind !== 'boss') continue;
+      const r = ENEMIES.boss.radius;
+      const pulse = 0.8 + Math.sin(t * 2.4) * 0.2;
+      g.globalAlpha = 0.45 * pulse;
+      this.glow.draw(g, '#ff5cb8', e.x + ox, e.y + oy, r * 2.8);
+      g.globalAlpha = 0.35 * pulse;
+      this.glow.draw(g, '#ffc85a', e.x + ox, e.y + oy - r * 0.3, r * 1.6);
+      g.globalAlpha = 0.9;
+      this.glow.draw(g, '#ff9ad8', e.x + ox - r * 0.27, e.y + oy - r * 0.1, r * 0.3);
+      this.glow.draw(g, '#ff9ad8', e.x + ox + r * 0.27, e.y + oy - r * 0.1, r * 0.3);
+    }
+    g.globalAlpha = 1;
+  }
+
+  private gemSprite(color: string): Layer {
+    let sprite = this.gemSprites.get(color);
+    if (!sprite) {
+      const { canvas, g } = makeLayer(16, 20, this.dpr);
+      g.translate(8, 10);
+      g.fillStyle = color;
+      g.beginPath(); g.moveTo(0, -8); g.lineTo(6, -1); g.lineTo(0, 8); g.lineTo(-6, -1); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      g.beginPath(); g.moveTo(0, -8); g.lineTo(-6, -1); g.lineTo(0, -1); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(0, 20, 60, 0.25)';
+      g.beginPath(); g.moveTo(0, -1); g.lineTo(6, -1); g.lineTo(0, 8); g.closePath(); g.fill();
+      g.fillStyle = '#fff'; g.fillRect(-2, -5, 1.5, 2.5);
+      sprite = canvas;
+      this.gemSprites.set(color, sprite);
+    }
+    return sprite;
+  }
+
+  private drawGemGlows(state: GameState, ox: number, oy: number, t: number): void {
+    const g = this.g;
+    for (const gem of state.gems) {
+      const x = gem.x + ox, y = gem.y + oy;
+      if (x < -20 || x > this.w + 20 || y < -20 || y > this.h + 20) continue;
+      g.globalAlpha = 0.5 + Math.sin(t * 4 + gem.x * 0.05) * 0.15;
+      this.glow.draw(g, gem.value > 3 ? '#ff6ad0' : '#3fb8ff', x, y + bobGem(t, gem.x), gem.value > 3 ? 16 : 12);
+    }
+    g.globalAlpha = 1;
+  }
+
+  private drawGems(state: GameState, ox: number, oy: number): void {
+    const g = this.g;
+    const t = state.time;
+    const small = this.gemSprite('#5fd4ff');
+    const big = this.gemSprite('#ff8ad8');
+    for (const gem of state.gems) {
+      const x = gem.x + ox, y = gem.y + oy;
+      if (x < -20 || x > this.w + 20 || y < -20 || y > this.h + 20) continue;
+      g.drawImage(gem.value > 3 ? big : small, x - 8, y - 10 + bobGem(t, gem.x), 16, 20);
+    }
+  }
+
+  private bladeStyle(state: GameState): { lunar: boolean; scale: number; glow: string; fill: string } {
+    const lunar = hasLunarEvolution(state);
+    return {
+      lunar,
+      scale: lunar ? LUNAR_EVOLUTION.bladeRadiusMultiplier : 1,
+      glow: lunar ? '#ffb547' : '#5fd4ff',
+      fill: lunar ? '#ffe4a8' : '#bfefff',
+    };
+  }
+
+  /** Сияние клинков и короткий шлейф за ними (позиции в прошлом — та же формула орбиты). */
+  private drawBladeGlows(state: GameState, ox: number, oy: number): void {
+    const n = state.stats.orbitBlades;
+    if (n <= 0) return;
+    const g = this.g;
+    const style = this.bladeStyle(state);
+    for (let i = 0; i < n; i++) {
+      for (let k = 3; k >= 0; k--) {
+        const o = orbitBladePosition(k ? { ...state, time: state.time - k * 0.025 } : state, i);
+        g.globalAlpha = k ? 0.28 - k * 0.06 : 0.75;
+        this.glow.draw(g, style.glow, o.x + ox, o.y + oy, (k ? 11 : 20) * style.scale);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  private drawBlades(state: GameState, ox: number, oy: number): void {
+    const g = this.g;
+    const style = this.bladeStyle(state);
+    for (let i = 0; i < state.stats.orbitBlades; i++) {
+      const o = orbitBladePosition(state, i);
+      g.save(); g.translate(o.x + ox, o.y + oy); g.rotate(o.angle + Math.PI / 2);
+      if (style.lunar) g.scale(style.scale, style.scale);
+      g.fillStyle = style.fill;
+      g.beginPath(); g.moveTo(0, -12); g.lineTo(5, 0); g.lineTo(0, 12); g.lineTo(-5, 0); g.fill();
+      g.fillStyle = '#ffffffcc';
+      g.beginPath(); g.moveTo(0, -10); g.lineTo(1.5, 0); g.lineTo(0, 10); g.lineTo(-1.5, 0); g.fill();
+      g.restore();
+    }
+  }
+
+  /** Огненные шарики мага: тёплое ядро и хвост по направлению полёта. Рисуется в режиме 'lighter'. */
+  private drawProjectiles(state: GameState, ox: number, oy: number): void {
+    const g = this.g;
+    for (const b of state.projectiles) {
+      const x = b.x + ox, y = b.y + oy;
+      if (x < -30 || x > this.w + 30 || y < -30 || y > this.h + 30) continue;
+      const v = Math.hypot(b.vx, b.vy) || 1;
+      const dx = -b.vx / v, dy = -b.vy / v;
+      for (let k = 3; k >= 1; k--) {
+        g.globalAlpha = 0.5 - k * 0.12;
+        this.glow.draw(g, '#ff9a3c', x + dx * k * 6, y + dy * k * 6, 10 - k * 1.5);
+      }
+      g.globalAlpha = 0.85;
+      this.glow.draw(g, '#ffb547', x, y, 16);
+      g.globalAlpha = 1;
+      this.glow.draw(g, '#fff4d6', x, y, 6);
+    }
+    g.globalAlpha = 1;
+  }
+
   private drawBossProjectiles(projectiles: GameState['bossProjectiles'], ox: number, oy: number): void {
     if (projectiles.length === 0) return;
     const g = this.g;
     const r = BOSS.projectileRadius;
     g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.7;
+    for (const shot of projectiles) this.glow.draw(g, '#ff4ab8', shot.x + ox, shot.y + oy, r * 2.6);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
     g.fillStyle = '#aa286e';
     g.strokeStyle = '#ffd2ec';
-    g.shadowColor = '#ff4ab8';
-    g.shadowBlur = 10;
     g.lineWidth = 2;
     for (const shot of projectiles) {
       const x = shot.x + ox, y = shot.y + oy;
@@ -184,7 +407,7 @@ export class Renderer {
     const title = 'Страж поляны';
     g.save();
     g.globalAlpha = Math.min(1, this.bossAnnouncement / 0.5);
-    g.font = 'bold 24px "Pixelify Sans", monospace';
+    g.font = `bold 24px ${CANVAS_FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const halfWidth = g.measureText(title).width / 2 + 16;
@@ -195,8 +418,7 @@ export class Renderer {
   }
 
   /** Последние секунды перед рассветом небо понемногу светлеет; состояние не меняется. */
-  private drawDawn(time: number): void {
-    const k = Math.min(1, Math.max(0, (time - (RUN_LENGTH - DAWN_GLOW)) / DAWN_GLOW));
+  private drawDawn(k: number): void {
     if (k <= 0) return;
     const g = this.g;
     const sky = g.createLinearGradient(0, 0, 0, this.h);
@@ -205,85 +427,36 @@ export class Renderer {
     g.fillStyle = sky; g.fillRect(0, 0, this.w, this.h);
   }
 
+  /** Молния в режиме 'lighter': широкое голубое сияние, белая сердцевина, вспышки в изломах. */
   private drawBolts(ox: number, oy: number): void {
+    if (this.bolts.length === 0) return;
     const g = this.g;
     g.save();
     g.lineJoin = 'round'; g.lineCap = 'round';
-    g.shadowColor = '#7fd8ff';
     for (const b of this.bolts) {
-      g.globalAlpha = Math.min(1, (b.life / BOLT_LIFE) * 1.5);
+      const a = Math.min(1, (b.life / BOLT_LIFE) * 1.5);
       g.beginPath();
       b.points.forEach((pt, i) => (i ? g.lineTo(pt.x + ox, pt.y + oy) : g.moveTo(pt.x + ox, pt.y + oy)));
-      g.shadowBlur = 18; g.strokeStyle = '#6fc8ff'; g.lineWidth = 6; g.stroke();
-      g.shadowBlur = 6; g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.stroke();
+      g.globalAlpha = a * 0.35; g.strokeStyle = '#4fa8ff'; g.lineWidth = 12; g.stroke();
+      g.globalAlpha = a * 0.8; g.strokeStyle = '#7fd8ff'; g.lineWidth = 5; g.stroke();
+      g.globalAlpha = a; g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.stroke();
+      g.globalAlpha = a * 0.6;
+      const last = b.points[b.points.length - 1];
+      if (last) this.glow.draw(g, '#9fe2ff', last.x + ox, last.y + oy, 26);
     }
     g.restore();
   }
 
-  private drawGround(ox: number, oy: number): void {
-    const g = this.g;
-    g.fillStyle = '#16302a'; g.fillRect(0, 0, this.w, this.h);
-    const S = 48;
-    const x0 = Math.floor((this.camX - this.w / 2) / S) - 1;
-    const y0 = Math.floor((this.camY - this.h / 2) / S) - 1;
-    for (let y = y0; y < y0 + this.h / S + 3; y++) {
-      for (let x = x0; x < x0 + this.w / S + 3; x++) {
-        const h = hash(x, y), px = x * S + ox, py = y * S + oy;
-        if (h % 3 === 0) { g.fillStyle = '#1d3a2c'; g.fillRect(px + (h % 30), py + ((h >> 5) % 30), 14, 8); }
-        if (h % 5 === 0) {
-          const bx = px + ((h >> 3) % 40), by = py + ((h >> 7) % 40);
-          g.strokeStyle = '#2f5a3e'; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - 3, by - 8); g.moveTo(bx + 4, by); g.lineTo(bx + 5, by - 9); g.stroke();
-        }
-        if (h % 23 === 0) { g.fillStyle = h % 2 ? '#e8d7ff' : '#fff1b8'; g.beginPath(); g.arc(px + 20, py + 20, 2.5, 0, Math.PI * 2); g.fill(); }
-      }
-    }
-  }
-
-  private drawEnemy(e: Enemy, x: number, y: number, t: number): void {
-    const g = this.g;
-    const def = ENEMIES[e.kind];
-    const r = def.radius;
-    const c = e.flash > 0 ? '#fff' : def.color;
-    if (e.kind === 'boss') {
-      this.drawBoss(e, x, y, r, c);
-      return;
-    }
-    if (e.kind === 'ghost') {
-      this.drawGhost(x, y, r, c, t, e.phase);
-      return;
-    }
-    g.fillStyle = '#0005'; g.beginPath(); g.ellipse(x, y + r * 0.9, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = c;
-    if (e.kind === 'bat') {
-      const wing = Math.sin(t * 18 + e.phase) * 6;
-      g.beginPath();
-      g.moveTo(x, y); g.lineTo(x - r * 1.8, y - 6 + wing); g.lineTo(x - r * 0.6, y + 4);
-      g.moveTo(x, y); g.lineTo(x + r * 1.8, y - 6 + wing); g.lineTo(x + r * 0.6, y + 4);
-      g.fill();
-      g.beginPath(); g.arc(x, y, r * 0.7, 0, Math.PI * 2); g.fill();
-    } else if (e.kind === 'golem') {
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-      g.fillStyle = '#ffffff22'; g.fillRect(x - r, y - r, r * 2, 5);
-      g.fillStyle = '#5a666e'; g.fillRect(x - r + 4, y + 2, 8, 6); g.fillRect(x + 3, y - r + 6, 10, 7);
-    } else {
-      const sq = 1 + Math.sin(t * 6 + e.phase) * 0.08;
-      g.beginPath(); g.ellipse(x, y + 2, r * sq, (r / sq) * 0.85, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ffffff35'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.3, r * 0.3, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = '#ff4040'; g.fillRect(x - r * 0.4, y - 3, 3, 3); g.fillRect(x + r * 0.4 - 3, y - 3, 3, 3);
-    if (e.kind === 'golem' && e.hp < e.maxHp) {
-      g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4);
-      g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 8, (r * 2 * e.hp) / e.maxHp, 4);
-    }
-  }
-
-  private drawBoss(e: Enemy, x: number, y: number, r: number, color: string): void {
+  private drawBoss(e: Enemy, x: number, y: number, r: number, color: string, t: number): void {
     const g = this.g;
     g.save();
     g.translate(x, y);
-    g.fillStyle = '#0007';
-    g.beginPath(); g.ellipse(0, r * 0.85, r, r * 0.3, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(4, 6, 18, 0.5)';
+    g.beginPath(); g.ellipse(0, r * 0.85, r * 1.05, r * 0.32, 0, 0, Math.PI * 2); g.fill();
+    // Тяжёлое дыхание и шаг: корпус приподнимается и оседает.
+    const breath = 1 + Math.sin(t * 2.4) * 0.035;
+    g.translate(0, -Math.abs(Math.sin(t * 3)) * 3);
+    g.scale(1 / breath, breath);
 
     g.strokeStyle = '#f1ccac';
     g.lineWidth = r * 0.12;
@@ -298,7 +471,10 @@ export class Renderer {
     }
     g.stroke();
 
-    g.fillStyle = color; g.strokeStyle = '#211829'; g.lineWidth = 2;
+    const body = g.createLinearGradient(0, -r * 0.86, 0, r * 0.88);
+    body.addColorStop(0, color === '#fff' ? '#fff' : '#e8c766');
+    body.addColorStop(1, color === '#fff' ? '#fff' : '#8a6a22');
+    g.fillStyle = body; g.strokeStyle = '#211829'; g.lineWidth = 2;
     g.beginPath();
     g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.74, -r * 0.45); g.lineTo(0, -r * 0.86);
     g.lineTo(r * 0.74, -r * 0.45); g.lineTo(r, r * 0.2);
@@ -313,57 +489,26 @@ export class Renderer {
     g.fillStyle = '#ffd2ec';
     g.fillRect(-r * 0.38, -r * 0.16, r * 0.23, r * 0.11);
     g.fillRect(r * 0.15, -r * 0.16, r * 0.23, r * 0.11);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.translate(x, y);
 
     const health = Math.max(0, Math.min(1, e.hp / e.maxHp));
-    const barY = -r * 1.27 - 13;
+    const barY = -r * 1.27 - 16;
     g.fillStyle = '#160f1d'; g.fillRect(-r - 2, barY, r * 2 + 4, 9);
     g.fillStyle = '#63364d'; g.fillRect(-r, barY + 2, r * 2, 5);
     g.fillStyle = '#ff77ac'; g.fillRect(-r, barY + 2, r * 2 * health, 5);
     g.restore();
   }
+}
 
-  private drawGhost(x: number, y: number, r: number, color: string, t: number, phase: number): void {
-    const g = this.g;
-    const sway = Math.sin(t * 5 + phase);
-    g.save();
-    g.translate(x, y + sway * r * 0.15);
-    g.rotate(sway * 0.12);
-    g.globalAlpha *= 0.65;
-    g.fillStyle = color;
-    g.beginPath();
-    g.moveTo(-r, r * 0.75);
-    g.bezierCurveTo(-r, -r * 0.45, -r * 0.65, -r, 0, -r);
-    g.bezierCurveTo(r * 0.65, -r, r, -r * 0.45, r, r * 0.75);
-    g.quadraticCurveTo(r * 0.65, r * 1.25, r * 0.33, r * 0.75);
-    g.quadraticCurveTo(0, r * 0.25, -r * 0.33, r * 0.75);
-    g.quadraticCurveTo(-r * 0.65, r * 1.25, -r, r * 0.75);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#21243d';
-    g.beginPath();
-    g.ellipse(-r * 0.3, -r * 0.2, r * 0.12, r * 0.19, 0, 0, Math.PI * 2);
-    g.moveTo(r * 0.42, -r * 0.2);
-    g.ellipse(r * 0.3, -r * 0.2, r * 0.12, r * 0.19, 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
+/** Доля рассвета 0…1 за последние DAWN_GLOW секунд забега. */
+function dawnProgress(time: number): number {
+  return Math.min(1, Math.max(0, (time - (RUN_LENGTH - DAWN_GLOW)) / DAWN_GLOW));
+}
 
-  private drawHero(state: GameState, x: number, y: number): void {
-    const g = this.g;
-    const p = state.player;
-    const f = p.facing;
-    g.fillStyle = '#ffb54722'; g.beginPath(); g.arc(x, y, 38, 0, Math.PI * 2); g.fill();
-    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return; // мигание после удара
-    g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y + 14, 11, 4, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#3a4fa8';
-    g.beginPath(); g.moveTo(x - 11, y + 13); g.lineTo(x + 11, y + 13); g.lineTo(x + 6, y - 4); g.lineTo(x - 6, y - 4); g.fill();
-    g.fillStyle = '#f0c9a0'; g.beginPath(); g.arc(x, y - 8, 6, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#2c3a80';
-    g.beginPath(); g.moveTo(x - 10, y - 8); g.lineTo(x + 10, y - 8); g.lineTo(x + f * 4, y - 26); g.fill();
-    g.strokeStyle = '#8b5a2b'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(x + f * 13, y + 13); g.lineTo(x + f * 13, y - 12); g.stroke();
-    g.fillStyle = '#ffb547'; g.beginPath(); g.arc(x + f * 13, y - 14, 4, 0, Math.PI * 2); g.fill();
-  }
+/** Кристаллы чуть покачиваются над травой, каждый в своей фазе. */
+function bobGem(t: number, seed: number): number {
+  return Math.sin(t * 3 + seed * 0.13) * 1.5;
 }
 
 /** Разбивает каждый отрезок цепочки на несколько зигзагов со случайным сдвигом поперёк. */

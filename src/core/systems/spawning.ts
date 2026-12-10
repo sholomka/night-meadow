@@ -1,5 +1,6 @@
 import { BALANCE, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval } from '../config';
-import type { Enemy, EnemyKind, GameState, Vec } from '../types';
+import { rollElite } from './elites';
+import type { Enemy, EnemyKind, GameEvent, GameState, Vec } from '../types';
 
 /** Создаёт врага. Без координат — на окружности чуть за краем экрана. */
 export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy {
@@ -23,15 +24,22 @@ export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy 
     phase: state.rng.range(0, Math.PI * 2),
     dead: false,
   };
+  // Элитой может стать только враг из обычного пула, не заказанный явно.
+  if (!kind) rollElite(state, enemy);
   state.enemies.push(enemy);
   return enemy;
 }
 
-export function updateSpawning(state: GameState, dt: number): void {
+export function updateSpawning(state: GameState, dt: number, events?: GameEvent[]): void {
   state.spawnTimer -= dt;
   while (state.spawnTimer <= 0) {
     state.spawnTimer += spawnInterval(state.time);
-    spawnEnemy(state);
-    if (state.rng.next() < extraSpawnChance(state.time)) spawnEnemy(state);
+    announceElite(spawnEnemy(state), events);
+    if (state.rng.next() < extraSpawnChance(state.time)) announceElite(spawnEnemy(state), events);
   }
+}
+
+/** Сообщает отрисовке и звуку, что появился элитный враг. */
+function announceElite(enemy: Enemy, events?: GameEvent[]): void {
+  if (enemy.elite) events?.push({ type: 'eliteSpawn', x: enemy.x, y: enemy.y });
 }

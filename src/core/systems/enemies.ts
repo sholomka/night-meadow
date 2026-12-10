@@ -1,5 +1,6 @@
-import { BALANCE, ENEMIES, PLAYER_START } from '../config';
+import { BALANCE, ELITE, ENEMIES, PLAYER_START } from '../config';
 import type { GameEvent, GameState } from '../types';
+import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
 
 import { updateEnemyKnockback } from './knockback';
@@ -18,12 +19,19 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     const d = Math.hypot(dx, dy) || 1;
     const directionX = dx / d;
     const directionY = dy / d;
-    e.x += directionX * def.speed * dt;
-    e.y += directionY * def.speed * dt;
+    if (e.swarm) {
+      // Мышь роя летит по прямой и не преследует героя.
+      e.x += e.swarm.vx * dt;
+      e.y += e.swarm.vy * dt;
+    } else {
+      const speed = e.elite ? def.speed * ELITE.speedMultiplier : def.speed;
+      e.x += directionX * speed * dt;
+      e.y += directionY * speed * dt;
+    }
 
     updateGhostMovement(e, state.time, dt, directionX, directionY);
 
-    if (d < def.radius + PLAYER_START.radius && p.invuln <= 0) {
+    if (d < enemyRadius(e) + PLAYER_START.radius && p.invuln <= 0) {
       p.hp -= def.damage;
       p.invuln = BALANCE.contactInvuln;
       events.push({ type: 'playerHit', amount: def.damage });
@@ -45,7 +53,7 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
   const maxY = state.view.h * BALANCE.enemyDespawnViewScale + BALANCE.enemyDespawnExtraY;
   state.enemies = state.enemies.filter(
     (e) => !e.dead && (
-      (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen
+      (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen || e.elite
     ),
   );
 }
@@ -56,12 +64,12 @@ function separate(state: GameState): void {
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
     const aDef = ENEMIES[a.kind];
-    if (aDef.ignoresCrowd) continue;
+    if (aDef.ignoresCrowd || a.swarm || a.elite) continue;
     for (let j = i + 1; j < Math.min(list.length, i + 12); j++) {
       const b = list[j]!;
       const bDef = ENEMIES[b.kind];
-      if (bDef.ignoresCrowd) continue;
-      const r = aDef.radius + bDef.radius;
+      if (bDef.ignoresCrowd || b.swarm || b.elite) continue;
+      const r = enemyRadius(a) + enemyRadius(b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d2 = dx * dx + dy * dy;

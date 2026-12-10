@@ -1,5 +1,5 @@
-import { ENEMIES } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
+import { dropChest, enemyXp } from './elites';
 import { applyKnockback } from './knockback';
 
 /**
@@ -17,6 +17,7 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, even
   }
   enemy.dead = true;
   state.kills += 1;
-  state.gems.push({ x: enemy.x, y: enemy.y, value: ENEMIES[enemy.kind].xp, collected: false });
+  state.gems.push({ x: enemy.x, y: enemy.y, value: enemyXp(enemy), collected: false });
   events.push({ type: 'enemyKilled', x: enemy.x, y: enemy.y, kind: enemy.kind });
+  if (enemy.elite) dropChest(state, enemy, events);
 }
