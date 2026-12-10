@@ -1,0 +1,16 @@
+{
+    "hooks":  {
+                  "PostToolUse":  [
+                                      {
+                                          "hooks":  [
+                                                        {
+                                                            "command":  "node scripts/agent-check.mjs",
+                                                            "timeout":  60,
+                                                            "type":  "command"
+                                                        }
+                                                    ],
+                                          "matcher":  "Edit|Write|MultiEdit"
+                                      }
+                                  ]
+              }
+}
