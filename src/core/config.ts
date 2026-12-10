@@ -17,11 +17,11 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  slime: { name: 'Слизень', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
-  bat: { name: 'Летучая мышь', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
-  golem: { name: 'Голем', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
+  slime: { name: 'Склизкий', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
+  bat: { name: 'Ночной крылан', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
+  golem: { name: 'Могильный голем', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
   ghost: {
-    name: 'Призрак', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff',
+    name: 'Безликий', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff',
     ignoresCrowd: true,
   },
   boss: {

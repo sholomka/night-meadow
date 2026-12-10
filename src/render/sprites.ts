@@ -75,13 +75,15 @@ export class GlowCache {
 export interface FrameSet {
   frames: Layer[];
   flash: Layer[];
+  /** Светящиеся глаза того же кадра: рисуются поверх темноты, чтобы враги выходили из ночи. */
+  eyes: Layer[];
   /** Половина стороны кадра в CSS-пикселях: кадр рисуется от (x - half, y - half). */
   half: number;
 }
 
 /**
  * Рисует кадры функцией draw(g, k), где k ∈ [0, 1) — доля цикла анимации.
- * Центр существа — в (0, 0) контекста.
+ * Центр существа — в (0, 0) контекста. eyes(g, k) рисует только глаза в той же позе.
  */
 export function bakeFrames(
   count: number,
@@ -89,9 +91,11 @@ export function bakeFrames(
   dpr: number,
   shadow: (g: CanvasRenderingContext2D, k: number) => void,
   body: (g: CanvasRenderingContext2D, k: number) => void,
+  eyes: (g: CanvasRenderingContext2D, k: number) => void = () => {},
 ): FrameSet {
   const frames: Layer[] = [];
   const flash: Layer[] = [];
+  const eyeFrames: Layer[] = [];
   const size = half * 2;
   for (let i = 0; i < count; i++) {
     const k = i / count;
@@ -105,9 +109,14 @@ export function bakeFrames(
     normal.g.drawImage(bodyLayer.canvas, -half, -half, size, size);
     frames.push(normal.canvas);
 
-    // Вспышка: тот же силуэт, залитый почти белым; тень остаётся тенью.
+    const eyeLayer = makeLayer(size, size, dpr);
+    eyeLayer.g.translate(half, half);
+    eyes(eyeLayer.g, k);
+    eyeFrames.push(eyeLayer.canvas);
+
+    // Вспышка: тот же силуэт, залитый цветом кости; тень остаётся тенью.
     bodyLayer.g.globalCompositeOperation = 'source-atop';
-    bodyLayer.g.fillStyle = 'rgba(255, 250, 240, 0.82)';
+    bodyLayer.g.fillStyle = 'rgba(232, 224, 206, 0.8)';
     bodyLayer.g.fillRect(-half, -half, size, size);
     const lit = makeLayer(size, size, dpr);
     lit.g.translate(half, half);
@@ -115,5 +124,5 @@ export function bakeFrames(
     lit.g.drawImage(bodyLayer.canvas, -half, -half, size, size);
     flash.push(lit.canvas);
   }
-  return { frames, flash, half };
+  return { frames, flash, eyes: eyeFrames, half };
 }

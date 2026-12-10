@@ -1,21 +1,24 @@
 :root {
   color-scheme: dark;
-  --bg: #080e22;
-  --panel: #111a38;
-  --panel-glass: #14204acc;
-  --edge: #34457f;
-  --ink: #e9eefc;
-  --dim: #98a7d1;
-  --amber: #ffc766;
-  --gold-deep: #8a5a10;
-  --cyan: #7fdcff;
-  --red: #ef5a6a;
+  --bg: #05060a;
+  --panel: #0b0d14;
+  --panel-glass: #10131dcc;
+  --edge: #2a3140;
+  --ink: #d9d3c3;
+  --dim: #8a8f98;
+  --amber: #d9d3c3;
+  --gold-deep: #5a1015;
+  --cyan: #9fb3c8;
+  --red: #8f1d24;
+  --blood: #d3262f;
+  --moon: #9fb3c8;
+  --flame: #e0a35a;
   --shadow: 0 6px 22px #0007;
 }
 * { box-sizing: border-box; min-width: 0; }
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 50% -10%, #25346b, var(--bg) 65%);
+  background: radial-gradient(ellipse at 50% -10%, #141a24, var(--bg) 60%);
   color: var(--ink);
   font: 16px/1.5 Inter, system-ui, sans-serif;
   min-height: 100vh;
@@ -23,17 +26,17 @@ body {
 }
 .wrap { max-width: 1100px; margin: 0 auto; padding: clamp(16px, 3vw, 36px) max(4vw, 12px); }
 h1 {
-  font: 700 clamp(30px, 5vw, 46px)/1.05 Philosopher, Inter, serif;
+  font: italic 700 clamp(30px, 5vw, 48px)/1.05 "Cormorant Garamond", Philosopher, Georgia, serif; letter-spacing: 0.04em;
   margin: 0 0 16px;
-  color: var(--amber);
-  text-shadow: 0 0 18px #ffc76666;
+  color: var(--ink);
+  text-shadow: 0 0 16px #8f1d2488;
 }
 .box {
   background: var(--panel);
   border: 3px solid var(--edge);
   border-radius: 14px;
   padding: 12px;
-  box-shadow: 0 20px 50px #0009, inset 0 1px 0 #ffffff14;
+  box-shadow: 0 20px 50px #000c, inset 0 1px 0 #ffffff0a;
 }
 .hud {
   display: grid;
@@ -46,23 +49,23 @@ h1 {
   background: var(--panel-glass);
   border: 1px solid var(--edge);
   border-radius: 10px;
-  box-shadow: var(--shadow), inset 0 1px 0 #ffffff14;
+  box-shadow: var(--shadow), inset 0 1px 0 #ffffff0a;
 }
 .stat .lbl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .stat .num { color: var(--dim); font-size: 13px; }
-.stat b { color: var(--amber); }
+.stat b { color: var(--moon); }
 .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .chip { white-space: nowrap; }
-.chip.gold { color: var(--amber); }
+.chip.gold { color: var(--flame); }
 .chip.dim { color: var(--dim); }
 .chips .snd { margin-left: auto; }
-.bar { height: 12px; background: #050a1c99; border: 1px solid #0006; border-radius: 6px; overflow: hidden; margin-top: 3px; box-shadow: inset 0 1px 3px #0008; }
-.bar i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff8c96, var(--red)); border-radius: 6px; transition: width 0.25s ease-out; }
-.bar.xp i { width: 0; background: linear-gradient(#c4eeff, var(--cyan)); }
+.bar { height: 12px; background: #020308cc; border: 1px solid #0006; border-radius: 6px; overflow: hidden; margin-top: 3px; box-shadow: inset 0 1px 3px #0008; }
+.bar i { display: block; height: 100%; width: 100%; background: linear-gradient(#b3262e, var(--red)); border-radius: 6px; transition: width 0.25s ease-out; }
+.bar.xp i { width: 0; background: linear-gradient(#cfdbe6, var(--cyan)); }
 .bar.xp.flash { animation: xpFlash 0.7s ease-out; }
 @keyframes xpFlash {
-  0% { box-shadow: 0 0 0 0 #ffc766, inset 0 0 8px #fff; filter: brightness(2); }
-  100% { box-shadow: 0 0 14px 6px #ffc76600; filter: none; }
+  0% { box-shadow: 0 0 0 0 #9fb3c8, inset 0 0 8px #cfdbe6; filter: brightness(1.6); }
+  100% { box-shadow: 0 0 14px 6px #9fb3c800; filter: none; }
 }
 .view {
   position: relative;
@@ -82,11 +85,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   justify-items: center;
   text-align: center;
   gap: 12px;
-  background: #050a1cf2;
+  background: #03040af0;
   padding: 16px;
 }
 .over.on { display: grid; }
-.over h2 { font: 700 clamp(24px, 4vw, 34px)/1.1 Philosopher, Inter, serif; margin: 0; color: var(--amber); }
+.over h2 { font: italic 700 clamp(26px, 4.4vw, 38px)/1.1 "Cormorant Garamond", Philosopher, Georgia, serif; margin: 0; color: var(--ink); letter-spacing: 0.03em; text-shadow: 0 0 14px #8f1d2466; }
 .over p { margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; }
 .card {
@@ -96,7 +99,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   align-content: start;
   text-align: left;
   padding: 14px 12px;
-  background: linear-gradient(#1d2d68, #15214d);
+  background: linear-gradient(#141824, #0d1019);
   border: 2px solid var(--edge);
   border-radius: 12px;
   color: var(--ink);
@@ -113,48 +116,48 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   width: 44px; height: 44px;
   border-radius: 12px;
   color: var(--amber);
-  background: #0a1233;
+  background: #05060a;
   border: 1px solid var(--edge);
-  box-shadow: 0 0 12px #ffc76633;
+  box-shadow: 0 0 10px #8f1d2433;
 }
 .card .ico svg { width: 28px; height: 28px; }
-.card b { font: 700 17px Inter, system-ui, sans-serif; color: var(--amber); }
+.card b { font: 700 17px Inter, system-ui, sans-serif; color: var(--ink); }
 .card .lv {
   justify-self: start;
   margin-top: auto;
   font: 600 13px Inter, sans-serif;
   color: var(--cyan);
-  background: #0a123388;
+  background: #05060acc;
   border-radius: 999px;
   padding: 1px 10px;
 }
-.card .lv.new { color: var(--amber); }
+.card .lv.new { color: var(--blood); }
 .card small { color: var(--dim); font-size: 13px; }
-.card:hover, .card:focus-visible { border-color: var(--amber); outline: none; background: linear-gradient(#27397d, #1b2a60); transform: translateY(-2px); }
+.card:hover, .card:focus-visible { border-color: var(--blood); outline: none; background: linear-gradient(#1c1319, #120c10); transform: translateY(-2px); }
 .go {
   font: 600 16px Inter, sans-serif;
   padding: 0 24px;
   min-height: 44px;
   border-radius: 10px;
   border: 2px solid var(--gold-deep);
-  box-shadow: 0 4px 14px #ffc76633;
-  background: var(--amber);
-  color: #2a1a05;
+  box-shadow: 0 4px 14px #8f1d2455;
+  background: linear-gradient(#a3222a, #7a161c);
+  color: #f1ebdc;
   cursor: pointer;
 }
-.go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.go:focus-visible { outline: 3px solid var(--moon); outline-offset: 2px; }
 .snd {
   font: 600 14px Inter, system-ui, sans-serif;
   min-height: 32px;
   padding: 0 10px;
   border-radius: 8px;
   border: 2px solid var(--edge);
-  background: #18265a;
+  background: #141824;
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
 }
-.snd:hover, .snd:focus-visible { border-color: var(--amber); outline: none; }
+.snd:hover, .snd:focus-visible { border-color: var(--blood); outline: none; }
 .snd[aria-pressed="false"] { color: var(--dim); }
 .keys { font-size: 13px; color: var(--dim); margin: 10px 4px 0; }
 @media (max-width: 600px) {
@@ -174,8 +177,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .view { aspect-ratio: auto; height: calc(100vh - 140px); min-height: 300px; }
 }
 .dawn { color: var(--dim); font-size: 0.85em; white-space: nowrap; }
-.over.won { background: linear-gradient(#5a3d12f2, #050a1cf2 70%); }
-.over.won h2 { color: #ffe2a3; }
+.over.won h2 { color: #ffe2a3; text-shadow: 0 0 16px #e0a35a88; }
 
 .settings {
   width: min(360px, calc(100% - 32px));
@@ -187,9 +189,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 }
 .settings::backdrop { background: #000a; }
 .settings form { display: grid; gap: 12px; }
-.settings h2 { margin: 0; color: var(--amber); }
+.settings h2 { margin: 0; color: var(--ink); font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; }
 .settings label { display: flex; justify-content: space-between; gap: 8px; }
-.settings input { width: 100%; accent-color: var(--amber); }
+.settings input { width: 100%; accent-color: var(--red); }
 
 .menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .settings .snd { white-space: normal; }
@@ -200,11 +202,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   transform: translate(-50%, -20px);
   padding: 6px 18px;
   background: var(--panel-glass);
-  border: 1px solid var(--amber);
+  border: 1px solid var(--red);
   border-radius: 999px;
-  color: var(--amber);
+  color: var(--ink);
   font: 700 17px Inter, system-ui, sans-serif;
-  box-shadow: 0 0 18px #ffc76655, var(--shadow);
+  box-shadow: 0 0 18px #8f1d2466, var(--shadow);
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
@@ -222,10 +224,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .summary { display: grid; gap: 8px; width: min(440px, 100%); text-align: left; font-size: 14px; }
 .summary .row { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
 .summary .big { font: 700 15px Inter, system-ui, sans-serif; color: var(--ink); background: var(--panel-glass); border: 1px solid var(--edge); border-radius: 8px; padding: 2px 10px; }
-.summary .big em { color: var(--amber); font-style: normal; }
+.summary .big em { color: var(--blood); font-style: normal; }
 .summary .sec { color: var(--dim); font-size: 13px; text-align: center; }
-.summary .tag { display: inline-flex; align-items: center; gap: 5px; background: #0a123388; border-radius: 999px; padding: 1px 10px 1px 4px; }
-.summary .tag svg { width: 18px; height: 18px; color: var(--amber); }
+.summary .tag { display: inline-flex; align-items: center; gap: 5px; background: #05060acc; border-radius: 999px; padding: 1px 10px 1px 4px; }
+.summary .tag svg { width: 18px; height: 18px; color: var(--moon); }
 .over.scroll { overflow-y: auto; align-content: start; }
 @media (prefers-reduced-motion: reduce) {
   .card, .banner.on, .bar.xp.flash { animation: none; }
@@ -233,18 +235,18 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bar i { transition: none; }
 }
 /* Итоговые экраны плотные: канвасные баннеры под ними не просвечивают. */
-#deadO { background: #050a1c; }
-.over.won { background: linear-gradient(#4a330f, #050a1c 70%); }
+#deadO { background: radial-gradient(ellipse at 50% 40%, #1a0609, #03040a 75%); }
+.over.won { background: linear-gradient(#3a2a14, #0b0d14 75%); }
 
 /* Сенсорные устройства: кнопки паузы и звука в углу поля, без клавиатурных подсказок. */
 .touchbar { position: absolute; top: 8px; right: 8px; z-index: 3; display: none; gap: 8px; }
 .tbtn {
   width: 46px; height: 46px; border-radius: 12px;
-  border: 1px solid var(--edge); background: #0b1230cc; color: var(--ink);
+  border: 1px solid var(--edge); background: #0b0d14dd; color: var(--ink);
   font: 700 16px/1 Inter, system-ui, sans-serif; display: grid; place-items: center;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.tbtn:active { border-color: var(--amber); }
+.tbtn:active { border-color: var(--blood); }
 .tbtn[aria-pressed="false"] { color: var(--dim); }
 .tc { display: none; }
 @media (pointer: coarse) {
@@ -279,3 +281,33 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 }
 .iosHint { margin: 14px 18px 0; max-width: 300px; font-size: 13px; color: var(--dim); }
 .iosHint[hidden], .tbtn[hidden] { display: none !important; }
+
+/* ===== Хоррор-оформление ===== */
+.card { color: var(--ink); }
+.card .ico, .card:hover .ico { color: var(--moon); }
+.over { background-image: radial-gradient(ellipse at 50% 50%, transparent 30%, #000b 100%); }
+.over.won { background-image: radial-gradient(ellipse at 50% 100%, #e0a35a33, transparent 70%); }
+.tagline { color: var(--moon); font: italic 600 clamp(16px, 2.6vw, 20px)/1.3 "Cormorant Garamond", Georgia, serif; letter-spacing: 0.03em; }
+.over h2.title { font-size: clamp(30px, 6vw, 48px); }
+.shiver, .over h2.title { display: inline-block; animation: shiver 6s steps(1, end) infinite; }
+@keyframes shiver {
+  0%, 92%, 100% { transform: none; }
+  93% { transform: translate(1px, -1px) skewX(-1deg); }
+  94% { transform: translate(-1px, 0); }
+  95% { transform: translate(0.5px, 1px) skewX(1deg); }
+  96% { transform: none; }
+}
+/* Мерцание угасающей свечи у заголовка: яркость меняется мягко, без резких вспышек. */
+h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out infinite; }
+@keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+/* Низкое здоровье: HUD краснеет и медленно пульсирует (период 3 с, без резких вспышек). */
+.hud.low { border-color: var(--red); animation: heartbeat 3s ease-in-out infinite; }
+.hud.low .hp .num, .hud.low .hp .lbl { color: var(--blood); }
+@keyframes heartbeat {
+  0%, 100% { box-shadow: var(--shadow), 0 0 0 0 #8f1d2400, inset 0 0 0 0 #8f1d2400; }
+  50% { box-shadow: var(--shadow), 0 0 16px 2px #8f1d2466, inset 0 0 22px #8f1d2455; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shiver, .over h2.title, h1 .shiver { animation: none; }
+  .hud.low { animation: none; box-shadow: var(--shadow), 0 0 12px 1px #8f1d2466, inset 0 0 16px #8f1d2444; }
+}

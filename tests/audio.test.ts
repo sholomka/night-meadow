@@ -1,6 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { RateLimiter, SOUND_MIN_GAP, parseSoundPref, pickSounds, serializeSoundPref } from '../src/audio/limiter';
 import type { GameEvent } from '../src/core/types';
+import { nearbyDanger, tensionParameters } from '../src/audio/tension';
+import type { Enemy } from '../src/core/types';
+
+describe('напряжение', () => {
+  it('пульс появляется ниже 40% здоровья и учащается с потерей HP', () => {
+    const beat = (hpFraction: number) => tensionParameters({ hpFraction, danger: 0 }).beatInterval;
+    expect(beat(0.4)).toBe(0);
+    expect(beat(0.39)).toBeGreaterThan(beat(0.1));
+    expect(beat(-1)).toBe(beat(0));
+    expect(beat(0)).toBeGreaterThan(0);
+    expect(beat(NaN)).toBe(0);
+  });
+
+  it('с приближением угрозы дрон опускается, диссонанс усиливается', () => {
+    const at = (danger: number) => tensionParameters({ hpFraction: 1, danger });
+    expect(at(1).rootHz).toBeLessThan(at(0).rootHz);
+    expect(at(1).dissonanceGain).toBeGreaterThan(at(0).dissonanceGain);
+    expect(at(2)).toEqual(at(1));
+    expect(at(NaN)).toEqual(at(0));
+  });
+
+  it('учитывает предупреждение и расстояние до ближайшей особой цели', () => {
+    const player = { x: 100, y: 50 };
+    const enemy: Enemy = { ...player, id: 1, kind: 'bat', hp: 1, maxHp: 1, phase: 0, flash: 0, bladeCooldown: 0, dead: false };
+    const danger = (enemies: Enemy[], warned = false) => nearbyDanger(player, enemies, warned);
+    expect(danger([enemy])).toBe(0);
+    expect(danger([], true)).toBeGreaterThan(0);
+    expect(danger([{ ...enemy, x: 1000, kind: 'boss' }])).toBe(0);
+    expect(danger([{ ...enemy, y: 450, elite: true }])).toBe(0.5);
+    expect(danger([{ ...enemy, swarm: { vx: 1, vy: 0 } }, enemy], true)).toBe(1);
+  });
+});
 
 const hit: GameEvent = { type: 'enemyHit', x: 0, y: 0, amount: 1 };
 const kill: GameEvent = { type: 'enemyKilled', x: 0, y: 0, kind: 'bat' };

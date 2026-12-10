@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#080e22">
+  <meta name="theme-color" content="#05060a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="icon-512.png">
   <title>Ночь на поляне</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600;700&family=Philosopher:wght@700&subset=cyrillic&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600;700&family=Philosopher:wght@700&family=Cormorant+Garamond:ital,wght@1,600;1,700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="wrap">
-    <h1>Ночь на поляне</h1>
+    <h1><span class="shiver">Ночь на поляне</span></h1>
     <div class="box">
       <div class="hud">
         <div class="stat hp">
@@ -45,8 +45,9 @@
         </div>
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
         <div class="over on" id="startO">
-          <h2>Главное меню</h2>
-          <p><span class="kb">WASD / стрелки — бег.</span><span class="tc">Ведите пальцем по полю: джойстик появится под пальцем и поедет за ним.</span><br>Маг стреляет сам. Собирайте кристаллы и выбирайте улучшения.<br>Продержитесь до рассвета — 10 минут.</p>
+          <h2 class="title">Ночь на поляне</h2>
+          <p class="tagline">Не дожить до рассвета — значит остаться здесь.</p>
+          <p><span class="kb">WASD / стрелки — бег.</span><span class="tc">Ведите пальцем по полю: джойстик появится под пальцем и поедет за ним.</span><br>Маг стреляет сам. Собирайте кристаллы — тьма делает вас сильнее.<br>Продержитесь до рассвета — 10 минут.</p>
           <button class="go" id="startB">Начать</button>
           <p class="tc iosHint" id="iosHint" hidden>Полный экран на iPhone: «Поделиться» → «На экран Домой», затем запустите игру с иконки.</p>
           <div class="menu-actions">
@@ -55,16 +56,17 @@
           </div>
         </div>
         <div class="over" id="lvlO">
-          <h2 id="lvlT">Новый уровень!</h2>
-          <p>Выберите улучшение (клавиши 1–3)</p>
+          <h2 id="lvlT">Вы стали сильнее</h2>
+          <p>Что-то заметило это. Выберите дар (клавиши 1–3)</p>
           <div class="cards" id="cards"></div>
         </div>
         <div class="over" id="pauseO">
-          <h2>Пауза</h2>
-          <p><span class="kb">P или клик по полю — продолжить</span><span class="tc">Коснитесь поля, чтобы продолжить</span></p>
+          <h2>Тьма ждёт</h2>
+          <p><span class="kb">P или клик по полю — вернуться во тьму</span><span class="tc">Коснитесь поля — и тьма двинется дальше</span></p>
         </div>
         <div class="over" id="deadO">
           <h2>Ночь победила</h2>
+          <p class="tagline">Тьма сомкнулась над поляной.</p>
           <p id="sum"></p>
           <div class="summary" id="sumD"></div>
           <div class="menu-actions">
@@ -73,8 +75,8 @@
           </div>
         </div>
         <div class="over won" id="wonO">
-          <h2>Рассвет!</h2>
-          <p>Ночь отступила — маг дожил до утра.</p>
+          <h2>Рассвет</h2>
+          <p>Тени тают в первых лучах. Маг дожил до утра.</p>
           <p id="wonSum"></p>
           <div class="summary" id="sumW"></div>
           <div class="menu-actions">
@@ -83,7 +85,7 @@
           </div>
         </div>
       </div>
-      <p class="keys"><span class="kb">P / Esc — пауза. M — звук. </span><span class="tc">Пауза, звук и полный экран — кнопки в углу поля. </span>Снаряды летят в ближайшего врага автоматически.</p>
+      <p class="keys"><span class="kb">P / Esc — пауза. M — звук. </span><span class="tc">Пауза, звук и полный экран — кнопки в углу поля. </span>Заклинания сами находят ближайшую тень.</p>
     </div>
   </div>
   <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
