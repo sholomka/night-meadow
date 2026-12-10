@@ -6,6 +6,7 @@ import { BOSS, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
+import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
 
 interface FloatText { x: number; y: number; text: string; life: number }
@@ -113,6 +114,7 @@ export class Renderer {
     }
 
     for (const e of state.enemies) this.drawEnemy(e, e.x + ox, e.y + oy, t);
+    drawEliteEffects(g, state, ox, oy, W, H);
     this.drawHero(state, p.x + ox, p.y + oy);
 
     const lunarEvolution = hasLunarEvolution(state);

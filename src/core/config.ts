@@ -170,3 +170,46 @@ export const KNOCKBACK = {
   /** Порог скорости, после которого эффект считается завершённым. */
   stopSpeed: 4,
 } as const;
+
+/** Элитные враги: изредка обычный враг появляется усиленным и роняет сундук. */
+export const ELITE = {
+  /** С какой секунды возможны элиты. */
+  startTime: 90,
+  /** Шанс элиты на каждое появление врага (их около 5–10 в секунду, поэтому шанс мал): старт и рост в секунду. */
+  baseChance: 0.002,
+  chancePerSecond: 0.000006,
+  maxChance: 0.005,
+  hpMultiplier: 6,
+  radiusMultiplier: 1.5,
+  xpMultiplier: 5,
+  chestPickupRadius: 26,
+  /** Лечение, если все улучшения на максимуме, доля максимального здоровья. */
+  chestHealFraction: 0.4,
+} as const;
+
+/** Роевые налёты летучих мышей. */
+export const SWARM = {
+  firstAt: 60,
+  interval: 60,
+  /** Случайный сдвиг времени вылета, секунды в обе стороны. */
+  jitter: 6,
+  /** За сколько секунд до вылета показывается предупреждение. */
+  warningLead: 3,
+  count: 22,
+  speed: 230,
+  /** Ширина полосы, поперёк которой выстроены мыши, пиксели. */
+  bandWidth: 220,
+  /** Растяжка стаи вдоль полёта, пиксели. */
+  depth: 180,
+  /** Насколько полоса может сместиться от героя, доля половины экрана. */
+  maxOffsetFraction: 0.35,
+  xpMultiplier: 3,
+  /** После этой секунды новые рои не вылетают: в конце забега не мешают рассвету. */
+  lastAt: 560,
+} as const;
+
+/** Шанс, что враг, выбранный из пула в момент t, окажется элитным. */
+export const eliteChance = (t: number): number =>
+  t < ELITE.startTime
+    ? 0
+    : Math.min(ELITE.maxChance, ELITE.baseChance + (t - ELITE.startTime) * ELITE.chancePerSecond);

@@ -53,6 +53,27 @@ export interface Enemy extends Vec {
   knockback?: { vx: number; vy: number };
   /** Пауза перед следующим выстрелом; есть только у босса. */
   shotTimer?: number;
+  /** Элитный враг: крупнее, крепче, роняет сундук. */
+  elite?: boolean;
+  /** Летучая мышь роя: летит по прямой с этой скоростью и не преследует героя. */
+  swarm?: { vx: number; vy: number };
+}
+
+/** Сундук, который роняет элитный враг; касание даёт бесплатный выбор улучшения. */
+export interface Chest extends Vec {
+  collected: boolean;
+}
+
+export type SwarmSide = 'left' | 'right' | 'top' | 'bottom';
+
+/** Расписание роя летучих мышей. */
+export interface SwarmState {
+  /** Номер следующего роя. */
+  index: number;
+  /** Время вылета следующего роя, секунды забега. */
+  nextAt: number;
+  /** Предупреждение уже показано, рой вылетит в `nextAt`. */
+  pending: { side: SwarmSide; /** Смещение полосы от героя поперёк полёта. */ offset: number } | null;
 }
 
 /** Медленный вражеский снаряд босса, летящий по прямой к точке выстрела. */
@@ -86,6 +107,8 @@ export interface GameState {
   projectiles: Projectile[];
   bossProjectiles: BossProjectile[];
   gems: Gem[];
+  chests: Chest[];
+  swarm: SwarmState;
   kills: number;
   /** Сколько стражей поляны уже появилось: индекс следующей отметки времени. */
   bossSpawnIndex: number;
@@ -121,4 +144,14 @@ export type GameEvent =
   /** Страж поляны появился на поляне. */
   | { type: 'bossSpawn'; x: number; y: number }
   /** Страж поляны выстрелил медленным снарядом. */
-  | { type: 'bossShot'; x: number; y: number };
+  | { type: 'bossShot'; x: number; y: number }
+  /** Элитный враг появился. */
+  | { type: 'eliteSpawn'; x: number; y: number }
+  /** Элитный враг уронил сундук. */
+  | { type: 'chestDropped'; x: number; y: number }
+  /** Герой открыл сундук: выбор улучшения или лечение, если улучшать нечего. */
+  | { type: 'chestOpened'; x: number; y: number; reward: 'upgrade' | 'heal' }
+  /** Скоро налетит рой: с какой стороны и на каком смещении от героя. */
+  | { type: 'swarmWarning'; side: SwarmSide; offset: number; delay: number }
+  /** Рой вылетел. */
+  | { type: 'swarmSpawn'; side: SwarmSide; count: number };
