@@ -64,7 +64,8 @@ export const PLAYER_START = {
 } as const;
 
 export const STATS_START: Readonly<Stats> = {
-  damage: 2,
+  // Слизень первой минуты умирает с двух попаданий, а не с трёх: иначе толпа растёт быстрее, чем маг убивает.
+  damage: 3,
   cooldown: 0.7,
   projectiles: 1,
   pierce: 0,
