@@ -92,6 +92,9 @@ export const BALANCE = {
   /** Наибольший шаг симуляции: защищает от «телепортов» после зависания вкладки. */
   maxDt: 0.05,
   firstSpawnDelay: 0.5,
+  enemySpawnPadding: 40,
+  enemyDespawnViewScale: 1.5,
+  enemyDespawnExtraY: 200,
 } as const;
 
 /** Пауза между появлениями врагов: со временем короче. */
