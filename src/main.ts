@@ -101,9 +101,13 @@ volume.addEventListener('input', () => {
 $('settingsB').addEventListener('click', () => settings.showModal());
 const soundBtn = $<HTMLButtonElement>('sndB');
 
+const soundTouch = $<HTMLButtonElement>('sndT');
+
 function updateSoundButton(): void {
   soundBtn.textContent = `Звук: ${sound.enabled ? 'вкл' : 'выкл'}`;
   soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+  soundTouch.textContent = sound.enabled ? '\u{1F50A}' : '\u{1F507}';
+  soundTouch.setAttribute('aria-pressed', String(sound.enabled));
 }
 
 function toggleSound(): void {
@@ -368,6 +372,8 @@ $('againWonB').addEventListener('click', startRun);
 $('menuB').addEventListener('click', returnToMenu);
 $('menuWonB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
+soundTouch.addEventListener('click', () => { toggleSound(); soundTouch.blur(); });
+$('pauseB').addEventListener('click', () => { if (state) togglePause(state); });
 $('bt').textContent = fmt(best);
 updateSoundButton();
 
