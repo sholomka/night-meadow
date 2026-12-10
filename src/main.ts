@@ -14,6 +14,7 @@ import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
 import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
+import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
 import { RunStats } from './ui/stats';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
@@ -115,11 +116,27 @@ function toggleSound(): void {
 /** События шага получают и рендерер, и звук. */
 function dispatch(events: GameEvent[]): void {
   runStats.record(events);
+  announce(events);
   renderer.handleEvents(events);
   sound.handleEvents(events);
 }
 
 const runStats = new RunStats();
+
+/** Выбор улучшения открыт сундуком, а не новым уровнем: так и подписываем экран. */
+let chestChoice = false;
+
+const SWARM_SIDE: Record<string, string> = { left: 'слева', right: 'справа', top: 'сверху', bottom: 'снизу' };
+
+/** Баннеры для событий поляны. Появление Стража объявляет сам рендерер. */
+function announce(events: GameEvent[]): void {
+  for (const e of events) {
+    if (e.type === 'swarmWarning') showBanner(`Рой летучих мышей ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
+    else if (e.type === 'eliteSpawn') showBanner('Появился элитный враг — с него падает сундук');
+    else if (e.type === 'chestOpened' && e.reward === 'upgrade') chestChoice = true;
+    else if (e.type === 'chestOpened') showBanner('Сундук: здоровье восстановлено');
+  }
+}
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let state: GameState | null = null;
@@ -158,7 +175,13 @@ function returnToMenu(): void {
 const evolutionHints: Partial<Record<string, (s: GameState) => string | null>> = {
   orbit: lunarHint,
   magnet: lunarHint,
+  fireRing: solarHint,
+  fireRate: solarHint,
 };
+
+function solarHint(s: GameState): string | null {
+  return hasSolarEvolution(s) ? null : solarEvolutionHint(s);
+}
 
 function lunarHint(s: GameState): string | null {
   return hasLunarEvolution(s)
@@ -295,6 +318,8 @@ function syncOverlay(s: GameState): void {
   lastPhase = s.phase;
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
+    $('lvlT').textContent = chestChoice ? 'Сундук!' : 'Новый уровень!';
+    chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');
   } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
