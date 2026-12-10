@@ -95,7 +95,7 @@ export class InputController {
       const r = surface.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
-      if (this.mode === 'fixed') {
+      if (this.mode === 'fixed' && this.coarse) {
         const base = this.fixedBase();
         if (!inFixedZone(base, x, y, this.joyRadius)) return;
         this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId };
@@ -111,7 +111,7 @@ export class InputController {
       const r = surface.getBoundingClientRect();
       j.dx = e.clientX - r.left - j.x0;
       j.dy = e.clientY - r.top - j.y0;
-      if (this.mode === 'fixed') clampJoystick(j, this.joyRadius);
+      if (this.mode === 'fixed' && this.coarse) clampJoystick(j, this.joyRadius);
       else followJoystick(j, this.joyRadius);
     });
     const end = (e: PointerEvent) => {
