@@ -41,8 +41,8 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
   separate(state);
 
   // Убираем мёртвых и обычных врагов, которые остались далеко позади.
-  const maxX = state.view.w * 1.5;
-  const maxY = state.view.h * 1.5 + 200;
+  const maxX = state.view.w * BALANCE.enemyDespawnViewScale;
+  const maxY = state.view.h * BALANCE.enemyDespawnViewScale + BALANCE.enemyDespawnExtraY;
   state.enemies = state.enemies.filter(
     (e) => !e.dead && (
       (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen
