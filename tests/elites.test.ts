@@ -49,6 +49,24 @@ describe('Элитные враги', () => {
     expect(enemyXp(elite)).toBe(enemyXp(plain) * ELITE.xpMultiplier);
   });
 
+  it('элита быстрее своего вида и не исчезает далеко за экраном', () => {
+    const state = createGame({ seed: 3, view: { w: 800, h: 500 } });
+    state.spawnTimer = Infinity;
+    state.fireTimer = Infinity;
+    const plain = spawnEnemy(state, 'slime', { x: 300, y: 0 });
+    const elite = spawnEnemy(state, 'slime', { x: 0, y: 300 });
+    elite.elite = true;
+    step(state, idle, 0.05);
+    expect(300 - elite.y).toBeCloseTo((300 - plain.x) * ELITE.speedMultiplier);
+
+    const far = spawnEnemy(state, 'slime', { x: 5000, y: 0 });
+    far.elite = true;
+    const lost = spawnEnemy(state, 'slime', { x: 5000, y: 100 });
+    step(state, idle, 1 / 60);
+    expect(state.enemies).toContain(far);
+    expect(state.enemies).not.toContain(lost);
+  });
+
   it('элитный враг роняет сундук, обычный — нет', () => {
     const state = createGame({ seed: 1 });
     const events: GameEvent[] = [];
@@ -97,6 +115,21 @@ describe('Сундук', () => {
     step(state, idle, 1 / 60);
     expect(state.phase).toBe('playing');
     expect(state.chests).toHaveLength(1);
+  });
+
+  it('сундук в радиусе притяжения сам летит к герою и открывается', () => {
+    const state = setup();
+    state.chests[0]!.x = ELITE.chestMagnetRadius - 20;
+    for (let i = 0; i < 120 && state.phase === 'playing'; i++) step(state, idle, 1 / 60);
+    expect(state.phase).toBe('levelUp');
+    expect(state.chests).toHaveLength(0);
+  });
+
+  it('сундук дальше радиуса притяжения остаётся на месте', () => {
+    const state = setup();
+    state.chests[0]!.x = ELITE.chestMagnetRadius + 50;
+    for (let i = 0; i < 60; i++) step(state, idle, 1 / 60);
+    expect(state.chests[0]!.x).toBe(ELITE.chestMagnetRadius + 50);
   });
 
   it('если всё улучшено до предела, лечит', () => {

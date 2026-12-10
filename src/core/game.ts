@@ -88,7 +88,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateDawn(state, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
-  updateChests(state, events);
+  updateChests(state, d, events);
   return events;
 }
 

@@ -196,10 +196,15 @@ export const ELITE = {
   baseChance: 0.002,
   chancePerSecond: 0.000006,
   maxChance: 0.005,
-  hpMultiplier: 6,
+  hpMultiplier: 4,
   radiusMultiplier: 1.5,
+  /** Элита быстрее своего вида, не теряется в толпе и не исчезает за экраном: сундук должен доходить до игрока. */
+  speedMultiplier: 1.3,
   xpMultiplier: 5,
   chestPickupRadius: 26,
+  /** С какого расстояния сундук сам летит к герою и с какой скоростью. */
+  chestMagnetRadius: 320,
+  chestMagnetSpeed: 300,
   /** Лечение, если все улучшения на максимуме, доля максимального здоровья. */
   chestHealFraction: 0.4,
 } as const;

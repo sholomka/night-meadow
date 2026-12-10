@@ -1,4 +1,4 @@
-import { BALANCE, ENEMIES, PLAYER_START } from '../config';
+import { BALANCE, ELITE, ENEMIES, PLAYER_START } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
@@ -24,8 +24,9 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
       e.x += e.swarm.vx * dt;
       e.y += e.swarm.vy * dt;
     } else {
-      e.x += directionX * def.speed * dt;
-      e.y += directionY * def.speed * dt;
+      const speed = e.elite ? def.speed * ELITE.speedMultiplier : def.speed;
+      e.x += directionX * speed * dt;
+      e.y += directionY * speed * dt;
     }
 
     updateGhostMovement(e, state.time, dt, directionX, directionY);
@@ -52,7 +53,7 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
   const maxY = state.view.h * BALANCE.enemyDespawnViewScale + BALANCE.enemyDespawnExtraY;
   state.enemies = state.enemies.filter(
     (e) => !e.dead && (
-      (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen
+      (Math.abs(e.x - p.x) < maxX && Math.abs(e.y - p.y) < maxY) || ENEMIES[e.kind].persistsOffscreen || e.elite
     ),
   );
 }
@@ -63,11 +64,11 @@ function separate(state: GameState): void {
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
     const aDef = ENEMIES[a.kind];
-    if (aDef.ignoresCrowd || a.swarm) continue;
+    if (aDef.ignoresCrowd || a.swarm || a.elite) continue;
     for (let j = i + 1; j < Math.min(list.length, i + 12); j++) {
       const b = list[j]!;
       const bDef = ENEMIES[b.kind];
-      if (bDef.ignoresCrowd || b.swarm) continue;
+      if (bDef.ignoresCrowd || b.swarm || b.elite) continue;
       const r = enemyRadius(a) + enemyRadius(b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;

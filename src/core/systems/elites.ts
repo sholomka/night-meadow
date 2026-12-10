@@ -41,11 +41,18 @@ export function dropChest(state: GameState, e: Enemy, events: GameEvent[]): void
  * Касание сундука: бесплатный выбор улучшения через фазу levelUp, опыт не тратится.
  * Если улучшать нечего — лечит героя.
  */
-export function updateChests(state: GameState, events: GameEvent[]): void {
+export function updateChests(state: GameState, dt: number, events: GameEvent[]): void {
   if (state.chests.length === 0 || state.phase !== 'playing') return;
   const p = state.player;
   for (const c of state.chests) {
     if (state.phase !== 'playing') break;
+    // Сундук летит к герою, как кристалл: иначе он теряется среди толпы, которая гонится за магом.
+    const d = Math.hypot(p.x - c.x, p.y - c.y);
+    if (d > 0 && d < ELITE.chestMagnetRadius) {
+      const move = Math.min(d, ELITE.chestMagnetSpeed * dt);
+      c.x += ((p.x - c.x) / d) * move;
+      c.y += ((p.y - c.y) / d) * move;
+    }
     if (Math.hypot(p.x - c.x, p.y - c.y) >= ELITE.chestPickupRadius) continue;
     c.collected = true;
     const choices = rollUpgradeChoices(state);
