@@ -9,6 +9,14 @@ const MAX_ENEMY_RADIUS = Math.max(...Object.values(ENEMIES).map((enemy) => enemy
 const GRID_MIN_ENEMIES = 500;
 const GRID_MIN_QUERIES = 6;
 
+/** Враг хотя бы частично попадает в кадр: камера держит мага в центре поля. */
+export function isOnScreen(state: GameState, e: Enemy): boolean {
+  const r = enemyRadius(e);
+  return Math.abs(e.x - state.player.x) <= state.view.w / 2 + r
+    && Math.abs(e.y - state.player.y) <= state.view.h / 2 + r;
+}
+
+/** Ближайший к магу враг среди тех, что уже видны на экране: за кадр маг не стреляет. */
 export function nearestEnemy(state: GameState): Enemy | undefined {
   const p = state.player;
   let best: Enemy | undefined;
@@ -16,7 +24,7 @@ export function nearestEnemy(state: GameState): Enemy | undefined {
   for (const e of state.enemies) {
     if (e.dead) continue;
     const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
-    if (d < bestD) {
+    if (d < bestD && isOnScreen(state, e)) {
       bestD = d;
       best = e;
     }
@@ -33,7 +41,7 @@ export function orbitBladePosition(state: GameState, index: number): { x: number
   };
 }
 
-/** Автострельба по ближайшему врагу, полёт снарядов и вращающиеся клинки. */
+/** Автострельба по ближайшему видимому врагу, полёт снарядов и вращающиеся клинки. */
 export function updateWeapons(state: GameState, dt: number, events: GameEvent[]): void {
   const p = state.player;
   const st = state.stats;
