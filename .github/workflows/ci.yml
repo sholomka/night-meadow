@@ -22,3 +22,57 @@ jobs:
           BROWSER_BIN: /usr/bin/google-chrome
         run: npm run test:browser
       - run: npm run build
+
+  deploy:
+    name: Publish playable build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    concurrency:
+      group: night-meadow-pages
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Push dist to the public Pages repository
+        env:
+          PAGES_DEPLOY_KEY: ${{ secrets.NIGHT_MEADOW_PAGES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+
+          latest_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ -z "$latest_main" ]; then
+            echo "Could not read the latest main revision." >&2
+            exit 1
+          fi
+          if [ "$latest_main" != "$GITHUB_SHA" ]; then
+            echo "A newer revision of main is available."
+            exit 0
+          fi
+
+          key_path="$(mktemp "$RUNNER_TEMP/night-meadow-pages-key.XXXXXX")"
+          known_hosts="$(mktemp "$RUNNER_TEMP/night-meadow-pages-hosts.XXXXXX")"
+          trap 'rm -f -- "$key_path" "$known_hosts"' EXIT
+          printf '%s\n' "$PAGES_DEPLOY_KEY" > "$key_path"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          export GIT_SSH_COMMAND="ssh -i \"$key_path\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=\"$known_hosts\""
+
+          publish_dir="$RUNNER_TEMP/night-meadow-play"
+          git clone --depth 1 --branch main git@github.com:sholomka/night-meadow-play.git "$publish_dir"
+          git -C "$publish_dir" rm -r --ignore-unmatch -- .
+          cp -a dist/. "$publish_dir/"
+          touch "$publish_dir/.nojekyll"
+          git -C "$publish_dir" add --all
+          if git -C "$publish_dir" diff --cached --quiet; then
+            echo "The playable build is up to date."
+            exit 0
+          fi
+
+          git -C "$publish_dir" -c user.name='Night Meadow CI' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish build ${GITHUB_SHA:0:7}"
+          git -C "$publish_dir" push origin HEAD:main
