@@ -28,3 +28,32 @@ describe('followJoystick', () => {
     expect(j.y0 + j.dy).toBeCloseTo(180);
   });
 });
+
+import { clampJoystick, fixedJoystickBase, inFixedZone } from '../src/input/input';
+
+describe('фиксированный джойстик', () => {
+  it('стоит в левом нижнем углу поля', () => {
+    const b = fixedJoystickBase(400, 700, 56);
+    expect(b.x).toBe(84);
+    expect(b.y).toBe(616);
+  });
+
+  it('на очень маленьком поле остаётся внутри', () => {
+    const b = fixedJoystickBase(100, 100, 56);
+    expect(b.x).toBe(50);
+    expect(b.y).toBe(50);
+  });
+
+  it('принимает касания в зоне и отвергает далёкие', () => {
+    const b = { x: 84, y: 616 };
+    expect(inFixedZone(b, 100, 600, 56)).toBe(true);
+    expect(inFixedZone(b, 84 + 100, 616, 56)).toBe(true);
+    expect(inFixedZone(b, 300, 300, 56)).toBe(false);
+  });
+
+  it('ограничивает ручку радиусом и не двигает основание', () => {
+    const j = { x0: 84, y0: 616, dx: 200, dy: 0, pointerId: 1 };
+    clampJoystick(j, 56);
+    expect(j).toMatchObject({ x0: 84, y0: 616, dx: 56, dy: 0 });
+  });
+});
