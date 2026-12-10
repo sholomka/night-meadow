@@ -119,14 +119,27 @@ export class SoundPlayer {
     return this.on;
   }
 
-  setTension(input: Tension | null): void {
+  /** Громкость музыки на паузе и экране выбора улучшения. */
+  static readonly HOLD_LEVEL = 0.45;
+
+  /**
+   * `hold` — игра остановилась (пауза, выбор улучшения): музыка продолжает играть тише,
+   * без сердцебиения и шёпота, и не начинается заново.
+   */
+  setTension(input: Tension | null, hold = false): void {
     const ctx = this.ctx;
+    if (hold && this.ambience && this.on && this.volume && ctx?.state === 'running') {
+      this.ambience.setDuck(SoundPlayer.HOLD_LEVEL);
+      this.ambience.update({ hpFraction: 1, danger: 0 }, () => {}, () => {});
+      return;
+    }
     if (!input || !this.on || !this.volume || ctx?.state !== 'running') {
       this.ambience?.stop();
       this.ambience = null;
       return;
     }
     this.ambience ??= new Ambience(ctx, this.mix!, this.noise!);
+    this.ambience.setDuck(1);
     const t = ctx.currentTime;
     const bus = this.ambience.bus;
     this.ambience.update(input, () => {

@@ -32,6 +32,7 @@ export class Ambience {
   private nextWhisper: number;
   private lastCutoff = NaN;
   private stopped = false;
+  private duck = 1;
 
   constructor(private ctx: BaseAudioContext, output: AudioNode, private noise: AudioBuffer,
     private seed = Math.floor(Math.random() * 65536)) {
@@ -146,6 +147,13 @@ export class Ambience {
       whisper();
       this.nextWhisper = t + 26 + Math.random() * 18;
     }
+  }
+
+  /** Приглушает музыку (пауза, выбор улучшения), не прерывая её: при возврате она звучит дальше. */
+  setDuck(level: number): void {
+    if (this.stopped || level === this.duck) return;
+    this.duck = level;
+    this.bus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.3);
   }
 
   stop(): void {
