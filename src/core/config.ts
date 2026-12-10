@@ -143,6 +143,15 @@ export const LIGHTNING = {
   jumpRadius: 140,
 } as const;
 
+/** Награды за забег и постоянные улучшения в лавке. */
+export const META_BALANCE = {
+  secondsPerGold: 60,
+  upgrades: {
+    heart: { name: 'Стойкость', maxLevel: 4, baseCost: 12, hpPerLevel: 10 },
+    speed: { name: 'Проворство', maxLevel: 3, baseCost: 18, speedPerLevel: 0.05 },
+  },
+} as const;
+
 /** Длина забега, секунды: продержался столько — наступает рассвет и победа. */
 export const RUN_LENGTH = 600;
 

@@ -1,3 +1,4 @@
+import { spawnEnemy } from '../../src/core/systems/spawning';
 import { reportBrowserResult } from './report-result';
 import '../../src/main';
 import { UPGRADES, type UpgradeId } from '../../src/core/upgrades';
@@ -59,10 +60,38 @@ async function checkUpgradeCards(): Promise<void> {
   expect(game.phase === 'playing' && !overlay.classList.contains('on'), 'После второго выбора игра продолжается.');
 }
 
+async function checkShop(): Promise<void> {
+  const maxHp = game.player.maxHp;
+  game.player.hp = 1;
+  game.kills = 20;
+  game.fireTimer = 10;
+  game.player.invuln = 0;
+  game.projectiles = [];
+  game.stats.orbitBlades = 0;
+  game.stats.lightningLevel = 0;
+  spawnEnemy(game, 'slime', { x: game.player.x, y: game.player.y });
+  for (let frame = 0; frame < 5 && game.phase !== 'dead'; frame++) {
+    await new Promise<number>(requestAnimationFrame);
+  }
+
+  expect(document.querySelector('#deadO')?.classList.contains('on') === true, "Забег должен завершиться: " + game.phase + ', HP ' + game.player.hp);
+  document.querySelector<HTMLButtonElement>('#menuB')!.click();
+  document.querySelector<HTMLButtonElement>('#shopB')!.click();
+  const buyHeart = document.querySelector<HTMLButtonElement>('#buyHeart')!;
+  expect(!buyHeart.disabled, 'За забег должно хватить золота на покупку.');
+  buyHeart.click();
+  const saved = JSON.parse(localStorage.getItem('night-meadow-meta') ?? '{}');
+  expect(saved.levels?.heart === 1 && saved.gold < 20, 'Покупка и остаток золота должны сохраниться.');
+  document.querySelector<HTMLDialogElement>('#shop')!.close();
+  document.querySelector<HTMLButtonElement>('#startB')!.click();
+  expect(game.player.maxHp > maxHp, 'В новом забеге должно вырасти максимальное здоровье.');
+}
+
 const result = document.createElement('pre');
 document.body.append(result);
 try {
   await checkUpgradeCards();
+  await checkShop();
   result.id = 'browser-test-passed';
   await reportBrowserResult();
 } catch (error) {

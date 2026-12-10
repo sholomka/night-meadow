@@ -26,7 +26,10 @@
           <h2>Главное меню</h2>
           <p>WASD / стрелки — бег. На телефоне ведите пальцем по полю.<br>Маг стреляет сам. Собирайте кристаллы и выбирайте улучшения.<br>Продержитесь до рассвета — 10 минут.</p>
           <button class="go" id="startB">Начать</button>
-          <button class="snd" id="settingsB" type="button">Настройки</button>
+          <div class="menu-actions">
+            <button class="snd" id="shopB" type="button">Лавка</button>
+            <button class="snd" id="settingsB" type="button">Настройки</button>
+          </div>
         </div>
         <div class="over" id="lvlO">
           <h2>Новый уровень!</h2>
@@ -40,13 +43,19 @@
         <div class="over" id="deadO">
           <h2>Ночь победила</h2>
           <p id="sum"></p>
-          <button class="go" id="againB">Ещё раз</button>
+          <div class="menu-actions">
+            <button class="go" id="againB">Ещё раз</button>
+            <button class="snd" id="menuB" type="button">В меню</button>
+          </div>
         </div>
         <div class="over won" id="wonO">
           <h2>Рассвет!</h2>
           <p>Ночь отступила — маг дожил до утра.</p>
           <p id="wonSum"></p>
-          <button class="go" id="againWonB">Ещё раз</button>
+          <div class="menu-actions">
+            <button class="go" id="againWonB">Ещё раз</button>
+            <button class="snd" id="menuWonB" type="button">В меню</button>
+          </div>
         </div>
       </div>
       <p class="keys">P / Esc — пауза. M — звук. Снаряды летят в ближайшего врага автоматически.</p>
@@ -57,6 +66,15 @@
       <h2 id="settingsTitle">Настройки</h2>
       <label for="volume">Громкость <output id="volumeValue" for="volume"></output></label>
       <input id="volume" type="range" min="0" max="100">
+      <button class="go">Готово</button>
+    </form>
+  </dialog>
+  <dialog id="shop" class="settings" aria-labelledby="shopTitle">
+    <form method="dialog">
+      <h2 id="shopTitle">Лавка</h2>
+      <output id="gold"></output>
+      <button class="snd" id="buyHeart" type="button"></button>
+      <button class="snd" id="buySpeed" type="button"></button>
       <button class="go">Готово</button>
     </form>
   </dialog>

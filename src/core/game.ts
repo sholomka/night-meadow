@@ -4,6 +4,7 @@
  */
 import { BALANCE, PLAYER_START, STATS_START } from './config';
 import { Rng } from './rng';
+import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
 import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
@@ -19,11 +20,12 @@ export { timeToDawn } from './systems/dawn';
 
 export interface CreateGameOptions {
   seed?: number;
+  meta?: MetaProgress;
   view?: { w: number; h: number };
 }
 
 export function createGame(options: CreateGameOptions = {}): GameState {
-  return {
+  const state: GameState = {
     time: 0,
     phase: 'playing',
     player: {
@@ -54,6 +56,8 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     upgradeLevels: {},
     view: options.view ?? { w: 800, h: 500 },
   };
+  if (options.meta) applyMetaUpgrades(state, options.meta);
+  return state;
 }
 
 /** Один шаг симуляции. Возвращает события для отрисовки и звука. */
