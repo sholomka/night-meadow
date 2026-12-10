@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, ENEMIES, PLAYER_START, enemyPool, spawnInterval } from '../src/core/config';
 import { chooseUpgrade, createGame, step, togglePause } from '../src/core/game';
 import { Rng } from '../src/core/rng';
+import { damageEnemy } from '../src/core/systems/combat';
 import { addXp } from '../src/core/systems/progression';
 import { spawnEnemy } from '../src/core/systems/spawning';
 import type { GameEvent, GameState } from '../src/core/types';
@@ -82,6 +83,16 @@ describe('появление врагов', () => {
 });
 
 describe('бой', () => {
+  it('стартовый урон убивает слизня на первой минуте с двух попаданий', () => {
+    const s = quietGame();
+    s.time = 60;
+    spawnEnemy(s, 'slime', { x: 100, y: 0 });
+    const slime = s.enemies[0]!;
+    damageEnemy(s, slime, s.stats.damage, []);
+    expect(s.kills).toBe(0);
+    damageEnemy(s, slime, s.stats.damage, []);
+    expect(s.kills).toBe(1);
+  });
   it('снаряд убивает слабого врага, тот роняет кристалл', () => {
     const s = quietGame();
     spawnEnemy(s, 'bat', { x: s.stats.magnet + 100, y: 0 });
