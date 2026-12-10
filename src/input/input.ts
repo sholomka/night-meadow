@@ -15,6 +15,14 @@ export interface Joystick {
   pointerId: number;
 }
 
+/** Фиксированный джойстик: ручка не уходит дальше радиуса, основание стоит на месте. */
+export function clampJoystick(j: Joystick, radius: number): void {
+  const len = Math.hypot(j.dx, j.dy);
+  if (len <= radius) return;
+  j.dx = (j.dx / len) * radius;
+  j.dy = (j.dy / len) * radius;
+}
+
 /**
  * «Плавающий» джойстик: когда палец уходит дальше радиуса, основание едет за ним.
  * Так не нужно возвращать палец к точке касания, чтобы сменить направление.
@@ -29,14 +37,47 @@ export function followJoystick(j: Joystick, radius: number): void {
   j.dy -= j.dy * over;
 }
 
+export type JoystickMode = 'floating' | 'fixed';
+
+/** Центр фиксированного джойстика: левый нижний угол поля с отступом. */
+export function fixedJoystickBase(width: number, height: number, radius: number): { x: number; y: number } {
+  const margin = radius + 28;
+  return { x: Math.min(margin, width / 2), y: Math.max(height - margin, height / 2) };
+}
+
+/** Палец попал в зону фиксированного джойстика (чуть шире самого круга, чтобы легче попадать). */
+export function inFixedZone(base: { x: number; y: number }, x: number, y: number, radius: number): boolean {
+  return Math.hypot(x - base.x, y - base.y) <= radius * 1.8;
+}
+
 /** Клавиатура и «виртуальный джойстик» (палец или мышь по полю) превращаются в Input. */
 export class InputController {
   private held = new Set<'up' | 'down' | 'left' | 'right'>();
-  joystick: Joystick | null = null;
+  private active: Joystick | null = null;
+  mode: JoystickMode = 'floating';
   /** Радиус джойстика в CSS-пикселях. */
   readonly joyRadius = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 56 : 40;
 
+  /** Активный джойстик; в фиксированном режиме на сенсорном экране — ещё и неактивный, чтобы его было видно. */
+  get joystick(): Joystick | null {
+    if (this.active) return this.active;
+    if (this.mode === 'fixed' && this.coarse) {
+      const base = this.fixedBase();
+      return { x0: base.x, y0: base.y, dx: 0, dy: 0, pointerId: -1 };
+    }
+    return null;
+  }
+
+  private readonly coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  private readonly surface: HTMLElement;
+
+  private fixedBase(): { x: number; y: number } {
+    const r = this.surface.getBoundingClientRect();
+    return fixedJoystickBase(r.width, r.height, this.joyRadius);
+  }
+
   constructor(surface: HTMLElement) {
+    this.surface = surface;
     addEventListener('keydown', (e) => {
       const dir = MOVE_KEYS[e.code];
       if (!dir) return;
@@ -52,26 +93,36 @@ export class InputController {
     surface.addEventListener('pointerdown', (e) => {
       if (e.target !== surface && !(e.target instanceof HTMLCanvasElement)) return;
       const r = surface.getBoundingClientRect();
-      this.joystick = { x0: e.clientX - r.left, y0: e.clientY - r.top, dx: 0, dy: 0, pointerId: e.pointerId };
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (this.mode === 'fixed') {
+        const base = this.fixedBase();
+        if (!inFixedZone(base, x, y, this.joyRadius)) return;
+        this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId };
+        clampJoystick(this.active, this.joyRadius);
+      } else {
+        this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId };
+      }
       surface.setPointerCapture(e.pointerId);
     });
     surface.addEventListener('pointermove', (e) => {
-      const j = this.joystick;
+      const j = this.active;
       if (!j || e.pointerId !== j.pointerId) return;
       const r = surface.getBoundingClientRect();
       j.dx = e.clientX - r.left - j.x0;
       j.dy = e.clientY - r.top - j.y0;
-      followJoystick(j, this.joyRadius);
+      if (this.mode === 'fixed') clampJoystick(j, this.joyRadius);
+      else followJoystick(j, this.joyRadius);
     });
     const end = (e: PointerEvent) => {
-      if (this.joystick && e.pointerId === this.joystick.pointerId) this.joystick = null;
+      if (this.active && e.pointerId === this.active.pointerId) this.active = null;
     };
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
   }
 
   read(): Input {
-    const j = this.joystick;
+    const j = this.active;
     if (j) {
       const len = Math.hypot(j.dx, j.dy);
       if (len > 8) {
@@ -88,6 +139,6 @@ export class InputController {
 
   clear(): void {
     this.held.clear();
-    this.joystick = null;
+    this.active = null;
   }
 }

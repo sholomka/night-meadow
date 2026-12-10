@@ -98,6 +98,17 @@ volume.addEventListener('input', () => {
   volumeValue.textContent = volume.value + '%';
   try { localStorage.setItem(VOLUME_KEY, volume.value); } catch { /* хранилище недоступно */ }
 });
+const STICK_KEY = 'night-meadow-joystick';
+const stickSelect = $<HTMLSelectElement>('stick');
+let stickPref: string | null = null;
+try { stickPref = localStorage.getItem(STICK_KEY); } catch { /* хранилище недоступно */ }
+input.mode = stickPref === 'fixed' ? 'fixed' : 'floating';
+stickSelect.value = input.mode;
+stickSelect.addEventListener('change', () => {
+  input.mode = stickSelect.value === 'fixed' ? 'fixed' : 'floating';
+  input.clear();
+  try { localStorage.setItem(STICK_KEY, input.mode); } catch { /* хранилище недоступно */ }
+});
 $('settingsB').addEventListener('click', () => settings.showModal());
 const soundBtn = $<HTMLButtonElement>('sndB');
 
