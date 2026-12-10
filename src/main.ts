@@ -6,6 +6,7 @@ import { parseSoundPref, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
+import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
@@ -82,6 +83,9 @@ function renderUpgradeCards(s: GameState): void {
     title.textContent = `${i + 1}. ${u.name}`;
     const desc = document.createElement('span');
     desc.textContent = u.description;
+    if ((id === 'orbit' || id === 'magnet') && !hasLunarEvolution(s)) {
+      desc.textContent += ` · ${LUNAR_EVOLUTION_NAME}: клинки и Магнит ${s.upgradeLevels.magnet ?? 0}/${LUNAR_MAGNET_LEVEL}`;
+    }
     const lvl = document.createElement('small');
     lvl.textContent = level ? `Уже взято: ${level}${u.maxLevel ? ` из ${u.maxLevel}` : ''}` : 'Новое';
     btn.append(title, desc, lvl);
@@ -114,7 +118,14 @@ function finishRun(s: GameState): void {
   $('wonSum').textContent = `Время ${fmt(s.time)}, ${stats}`;
 }
 
+const evolutionStatus = $('ev');
+
 function updateHud(s: GameState): void {
+  const evolved = hasLunarEvolution(s);
+  if (evolutionStatus.hidden === evolved) {
+    evolutionStatus.hidden = !evolved;
+    evolutionStatus.textContent = evolved ? LUNAR_EVOLUTION_NAME : '';
+  }
   const p = s.player;
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
