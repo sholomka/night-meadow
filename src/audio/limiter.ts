@@ -6,7 +6,7 @@ import type { GameEvent } from '../core/types';
 /** Какие звуки бывают. Совпадает с типами событий, на которые звук реагирует. */
 export type SoundId = Extract<
   GameEvent['type'],
-  'enemyHit' | 'enemyKilled' | 'playerHit' | 'levelUp' | 'gameOver' | 'victory' | 'bossSpawn' | 'bossShot'
+  'enemyHit' | 'enemyKilled' | 'playerHit' | 'levelUp' | 'gameOver' | 'victory' | 'bossSpawn' | 'bossShot' | 'fireRing'
 >;
 
 /** Минимальный промежуток между двумя одинаковыми звуками, в секундах. */
@@ -19,6 +19,7 @@ export const SOUND_MIN_GAP: Record<SoundId, number> = {
   victory: 1,
   bossSpawn: 0.4,
   bossShot: 0.12,
+  fireRing: 0.2,
 };
 
 /**

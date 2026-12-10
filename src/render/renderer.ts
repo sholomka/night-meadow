@@ -17,6 +17,8 @@ import { drawHero } from './hero';
 import { Meadow } from './meadow';
 import { GlowCache, makeLayer, type Layer } from './sprites';
 
+import { drawFireRing } from './fire-ring';
+
 interface FloatText { x: number; y: number; text: string; life: number }
 /** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
 interface Bolt { points: { x: number; y: number }[]; life: number }
@@ -160,6 +162,7 @@ export class Renderer {
     this.drawBossAura(state, ox, oy, t);
     this.drawGemGlows(state, ox, oy, t);
     this.drawBladeGlows(state, ox, oy);
+    drawFireRing(g, state.fireRing, ox, oy);
     this.drawProjectiles(state, ox, oy);
     this.drawBolts(ox, oy);
     this.effects.drawGlow(g, this.glow, ox, oy);

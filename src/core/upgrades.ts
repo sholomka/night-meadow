@@ -1,3 +1,4 @@
+import { FIRE_RING } from './config';
 import type { GameState } from './types';
 
 export type UpgradeId =
@@ -10,7 +11,8 @@ export type UpgradeId =
   | 'heart'
   | 'magnet'
   | 'regen'
-  | 'lightning';
+  | 'lightning'
+  | 'fireRing';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -92,6 +94,13 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     description: 'Разряд перескакивает между врагами. Каждый уровень — больше целей и урона',
     maxLevel: 5,
     apply: (s) => { s.stats.lightningLevel += 1; },
+  },
+  fireRing: {
+    id: 'fireRing',
+    name: 'Огненный круг',
+    description: 'Волна огня отбрасывает врагов. С уровнем растут урон, радиус и частота волн.',
+    maxLevel: FIRE_RING.levels.length,
+    apply: (s) => { s.stats.fireRingLevel += 1; },
   },
 };
 

@@ -74,6 +74,7 @@ export const STATS_START: Readonly<Stats> = {
   magnet: 140,
   regen: 0,
   lightningLevel: 0,
+  fireRingLevel: 0,
 };
 
 export const BALANCE = {
@@ -169,4 +170,20 @@ export const KNOCKBACK = {
   decayRate: 9,
   /** Порог скорости, после которого эффект считается завершённым. */
   stopSpeed: 4,
+} as const;
+
+export const FIRE_RING = {
+  levels: [
+    { damage: 3, radius: 78, cooldown: 5.2 },
+    { damage: 4, radius: 88, cooldown: 4.9 },
+    { damage: 5, radius: 98, cooldown: 4.6 },
+    { damage: 6, radius: 108, cooldown: 4.3 },
+    { damage: 8, radius: 120, cooldown: 4.0 },
+  ],
+  speed: 240,
+  width: 10,
+  burnDuration: 2,
+  burnInterval: 0.5,
+  burnDamage: 2,
+  burnHalfWidth: 10,
 } as const;
