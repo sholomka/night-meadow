@@ -23,9 +23,10 @@
       <div class="view" id="view">
         <canvas id="c"></canvas>
         <div class="over on" id="startO">
-          <h2>Ночь на поляне</h2>
+          <h2>Главное меню</h2>
           <p>WASD / стрелки — бег. На телефоне ведите пальцем по полю.<br>Маг стреляет сам. Собирайте кристаллы и выбирайте улучшения.<br>Продержитесь до рассвета — 10 минут.</p>
           <button class="go" id="startB">Начать</button>
+          <button class="snd" id="settingsB" type="button">Настройки</button>
         </div>
         <div class="over" id="lvlO">
           <h2>Новый уровень!</h2>
@@ -51,6 +52,14 @@
       <p class="keys">P / Esc — пауза. M — звук. Снаряды летят в ближайшего врага автоматически.</p>
     </div>
   </div>
+  <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
+    <form method="dialog">
+      <h2 id="settingsTitle">Настройки</h2>
+      <label for="volume">Громкость <output id="volumeValue" for="volume"></output></label>
+      <input id="volume" type="range" min="0" max="100">
+      <button class="go">Готово</button>
+    </form>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

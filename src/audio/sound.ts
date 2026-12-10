@@ -15,7 +15,7 @@ export class SoundPlayer {
   private readonly limiter = new RateLimiter(SOUND_MIN_GAP);
   private on: boolean;
 
-  constructor(enabled: boolean) {
+  constructor(enabled: boolean, private volume = 100) {
     this.on = enabled;
   }
 
@@ -37,7 +37,7 @@ export class SoundPlayer {
         return; // звук недоступен: игра работает и без него
       }
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.on ? MASTER_VOLUME : 0;
+      this.master.gain.value = this.outputVolume();
       this.master.connect(this.ctx.destination);
       this.noise = this.makeNoise(this.ctx);
     }
@@ -46,10 +46,23 @@ export class SoundPlayer {
 
   setEnabled(enabled: boolean): void {
     this.on = enabled;
+    this.updateVolume();
+  }
+
+  setVolume(volume: number): void {
+    this.volume = volume;
+    this.updateVolume();
+  }
+
+  private outputVolume(): number {
+    return this.on ? MASTER_VOLUME * this.volume / 100 : 0;
+  }
+
+  private updateVolume(): void {
     if (this.ctx && this.master) {
       const t = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setTargetAtTime(enabled ? MASTER_VOLUME : 0, t, 0.02);
+      this.master.gain.setTargetAtTime(this.outputVolume(), t, 0.02);
     }
   }
 

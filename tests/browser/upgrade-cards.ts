@@ -18,7 +18,20 @@ function expectCards(choices: UpgradeId[], round: string): void {
     `${round}: ожидалось «${expected.join(' / ')}», показано «${actual.join(' / ')}».`);
 }
 
+function checkSettings(): void {
+  const settings = document.querySelector<HTMLDialogElement>('#settings')!;
+  const volume = document.querySelector<HTMLInputElement>('#volume')!;
+  document.querySelector<HTMLButtonElement>('#settingsB')!.click();
+  expect(settings.open, 'Настройки должны открываться из главного меню.');
+  volume.value = '35';
+  volume.dispatchEvent(new Event('input'));
+  expect(document.querySelector('#volumeValue')?.textContent === '35%', 'Громкость должна обновляться.');
+  expect(localStorage.getItem('night-meadow-volume') === '35', 'Громкость должна сохраняться.');
+  settings.close();
+}
+
 async function checkUpgradeCards(): Promise<void> {
+  checkSettings();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
   await new Promise<number>(requestAnimationFrame);
 

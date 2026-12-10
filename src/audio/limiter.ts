@@ -65,6 +65,12 @@ export function parseSoundPref(raw: string | null): boolean {
   return raw !== 'off';
 }
 
+/** Громкость хранится как число от 0 до 100. */
+export function parseSoundVolume(raw: string | null): number {
+  const value = raw?.trim() ? Number(raw) : NaN;
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 100;
+}
+
 export function serializeSoundPref(enabled: boolean): string {
   return enabled ? 'on' : 'off';
 }

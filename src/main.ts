@@ -2,7 +2,7 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { parseSoundPref, serializeSoundPref } from './audio/limiter';
+import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
@@ -29,7 +29,22 @@ try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хран�
 const SOUND_KEY = 'night-meadow-sound';
 let soundPref: string | null = null;
 try { soundPref = localStorage.getItem(SOUND_KEY); } catch { /* хранилище недоступно */ }
-const sound = new SoundPlayer(parseSoundPref(soundPref));
+const VOLUME_KEY = 'night-meadow-volume';
+let volumePref: string | null = null;
+try { volumePref = localStorage.getItem(VOLUME_KEY); } catch { /* хранилище недоступно */ }
+const volume = $('volume') as HTMLInputElement;
+const volumeValue = $('volumeValue');
+const settings = $('settings') as HTMLDialogElement;
+const volumeLevel = parseSoundVolume(volumePref);
+const sound = new SoundPlayer(parseSoundPref(soundPref), volumeLevel);
+volume.value = String(volumeLevel);
+volumeValue.textContent = volume.value + '%';
+volume.addEventListener('input', () => {
+  sound.setVolume(volume.valueAsNumber);
+  volumeValue.textContent = volume.value + '%';
+  try { localStorage.setItem(VOLUME_KEY, volume.value); } catch { /* хранилище недоступно */ }
+});
+$('settingsB').addEventListener('click', () => settings.showModal());
 const soundBtn = $<HTMLButtonElement>('sndB');
 
 function updateSoundButton(): void {
@@ -174,6 +189,7 @@ addEventListener('pointerdown', () => sound.unlock(), true);
 addEventListener('keydown', () => sound.unlock(), true);
 
 addEventListener('keydown', (e) => {
+  if (settings.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
