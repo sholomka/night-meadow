@@ -1,10 +1,11 @@
-import { BALANCE, ENEMIES, LUNAR_EVOLUTION } from '../config';
+import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { damageEnemy } from './combat';
 import { hasLunarEvolution } from './evolution';
+import { enemyRadius } from './elites';
 import { createEnemyGrid } from './enemy-grid';
 
-const MAX_ENEMY_RADIUS = Math.max(...Object.values(ENEMIES).map((enemy) => enemy.radius));
+const MAX_ENEMY_RADIUS = Math.max(...Object.values(ENEMIES).map((enemy) => enemy.radius)) * ELITE.radiusMultiplier;
 const GRID_MIN_ENEMIES = 500;
 const GRID_MIN_QUERIES = 6;
 
@@ -69,7 +70,7 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
     const nearby = grid?.nearby(b.x, b.y, BALANCE.projectileRadius + MAX_ENEMY_RADIUS) ?? state.enemies;
     for (const e of nearby) {
       if (e.dead || b.hit.has(e.id)) continue;
-      const r = ENEMIES[e.kind].radius + BALANCE.projectileRadius;
+      const r = enemyRadius(e) + BALANCE.projectileRadius;
       if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 >= r * r) continue;
       b.hit.add(e.id);
       damageEnemy(state, e, st.damage, events);
@@ -90,7 +91,7 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
     const nearby = grid?.nearby(o.x, o.y, bladeRadius + MAX_ENEMY_RADIUS) ?? state.enemies;
     for (const e of nearby) {
       if (e.dead || e.bladeCooldown > 0) continue;
-      const r = ENEMIES[e.kind].radius + bladeRadius;
+      const r = enemyRadius(e) + bladeRadius;
       if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 >= r * r) continue;
       damageEnemy(state, e, bladeDamage, events);
       e.bladeCooldown = BALANCE.orbitHitCooldown;

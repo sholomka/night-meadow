@@ -6,10 +6,12 @@
  * аддитивный свет (огонёк посоха, грибы, светлячки, снаряды, клинки, кристаллы, молния) →
  * цифры урона → виньетка → рассвет → снаряды стража, надписи, джойстик.
  */
-import { BOSS, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
+import { BOSS, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
+import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
+import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
 import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
@@ -149,6 +151,8 @@ export class Renderer {
 
     // Ночь: всё дальше от мага тонет в холодной синеве.
     this.drawNight(hx, hy, dawn);
+    // Аура элит и стрелка роя поверх ночи, чтобы не тонули в темноте.
+    drawEliteEffects(g, state, ox, oy, W, H);
 
     // Свет: аддитивное смешивание, перекрытия складываются в яркое сияние.
     g.globalCompositeOperation = 'lighter';
@@ -225,11 +229,13 @@ export class Renderer {
       const frame = CreatureSprites.frameIndex(e.kind, t, e.phase);
       const sprite = (e.flash > 0 ? set.flash : set.frames)[frame]!;
       // Целые координаты: без субпиксельной фильтрации толпа рисуется быстрее.
-      g.drawImage(sprite, Math.round(x - set.half), Math.round(y - set.half), set.half * 2, set.half * 2);
-      if (e.kind === 'golem' && e.hp < e.maxHp) bars.push(e);
+      // Элита крупнее обычного врага: тот же спрайт, растянутый под её радиус.
+      const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
+      g.drawImage(sprite, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
+      if ((e.kind === 'golem' || e.elite) && e.hp < e.maxHp) bars.push(e);
     }
     for (const e of bars) {
-      const r = ENEMIES[e.kind].radius;
+      const r = enemyRadius(e);
       const x = e.x + ox, y = e.y + oy;
       g.fillStyle = '#0b0f1c'; g.fillRect(x - r, y - r - 10, r * 2, 4);
       g.fillStyle = '#ef5350'; g.fillRect(x - r, y - r - 10, (r * 2 * Math.max(0, e.hp)) / e.maxHp, 4);
