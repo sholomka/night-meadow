@@ -2,6 +2,8 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
+import { META_BALANCE } from './core/config';
+import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
@@ -29,6 +31,51 @@ try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хран�
 const SOUND_KEY = 'night-meadow-sound';
 let soundPref: string | null = null;
 try { soundPref = localStorage.getItem(SOUND_KEY); } catch { /* хранилище недоступно */ }
+const META_KEY = 'night-meadow-meta';
+let metaPref: string | null = null;
+try { metaPref = localStorage.getItem(META_KEY); } catch { /* хранилище недоступно */ }
+let meta = parseMetaProgress(metaPref);
+const shop = $<HTMLDialogElement>('shop');
+const shopButton = $<HTMLButtonElement>('shopB');
+const shopUpgrades = [
+  { id: 'heart', button: $<HTMLButtonElement>('buyHeart') },
+  { id: 'speed', button: $<HTMLButtonElement>('buySpeed') },
+] satisfies { id: MetaUpgradeId; button: HTMLButtonElement }[];
+
+function saveMeta(): void {
+  try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* хранилище недоступно */ }
+}
+
+function updateShop(): void {
+  shopButton.textContent = `Лавка · ${meta.gold} зол.`;
+  $('gold').textContent = `Золото: ${meta.gold}`;
+  for (const { id, button } of shopUpgrades) {
+    const upgrade = META_BALANCE.upgrades[id];
+    const level = meta.levels[id];
+    const cost = metaUpgradeCost(meta, id);
+    const atMax = level >= upgrade.maxLevel;
+    const bonus = id === 'heart'
+      ? `+${META_BALANCE.upgrades.heart.hpPerLevel} здоровья`
+      : `+${100 * META_BALANCE.upgrades.speed.speedPerLevel}% скорости`;
+    button.textContent = atMax
+      ? `${upgrade.name} · максимум`
+      : `${upgrade.name} ${level}/${upgrade.maxLevel} · ${bonus} · ${cost} зол.`;
+    button.disabled = atMax || meta.gold < cost;
+  }
+}
+
+for (const { id, button } of shopUpgrades) {
+  button.addEventListener('click', () => {
+    const next = buyMetaUpgrade(meta, id);
+    if (next === meta) return;
+    meta = next;
+    saveMeta();
+    updateShop();
+  });
+}
+shopButton.addEventListener('click', () => shop.showModal());
+updateShop();
+
 const VOLUME_KEY = 'night-meadow-volume';
 let volumePref: string | null = null;
 try { volumePref = localStorage.getItem(VOLUME_KEY); } catch { /* хранилище недоступно */ }
@@ -81,9 +128,15 @@ function showOverlay(which: keyof typeof overlays | null): void {
 }
 
 function startRun(): void {
-  state = createGame({ view: size });
+  state = createGame({ view: size, meta });
   renderer.reset(state);
   showOverlay(null);
+}
+
+function returnToMenu(): void {
+  state = null;
+  lastPhase = null;
+  showOverlay('start');
 }
 
 function renderUpgradeCards(s: GameState): void {
@@ -128,7 +181,11 @@ function finishRun(s: GameState): void {
     best = s.time;
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
   }
-  const stats = `уровень ${s.player.level}, убито монстров: ${s.kills}.`;
+  const gold = goldForRun(s);
+  meta = { ...meta, gold: meta.gold + gold };
+  saveMeta();
+  updateShop();
+  const stats = `уровень ${s.player.level}, убито монстров: ${s.kills}. Золото: +${gold}.`;
   $('sum').textContent = `Продержались ${fmt(s.time)}, ${stats}`;
   $('wonSum').textContent = `Время ${fmt(s.time)}, ${stats}`;
 }
@@ -189,7 +246,7 @@ addEventListener('pointerdown', () => sound.unlock(), true);
 addEventListener('keydown', () => sound.unlock(), true);
 
 addEventListener('keydown', (e) => {
-  if (settings.open) return;
+  if (settings.open || shop.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
@@ -203,6 +260,8 @@ view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togg
 $('startB').addEventListener('click', startRun);
 $('againB').addEventListener('click', startRun);
 $('againWonB').addEventListener('click', startRun);
+$('menuB').addEventListener('click', returnToMenu);
+$('menuWonB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 $('bt').textContent = fmt(best);
 updateSoundButton();
