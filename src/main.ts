@@ -344,8 +344,11 @@ function frame(now: number): void {
 }
 
 // Браузер разрешает звук только после жеста игрока: создаём AudioContext на первом из них.
-addEventListener('pointerdown', () => sound.unlock(), true);
-addEventListener('keydown', () => sound.unlock(), true);
+for (const type of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
+  addEventListener(type, () => sound.unlock(), true);
+}
+// После сворачивания вкладки iOS приостанавливает звук: возвращаем при следующем жесте.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); });
 
 addEventListener('keydown', (e) => {
   if (settings.open || shop.open) return;
