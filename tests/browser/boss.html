@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="smoke"></canvas>
+<pre id="result">running</pre>
+<script type="module">
+import { createGame, step } from '/src/core/game.ts';
+import { Renderer } from '/src/render/renderer.ts';
+import { SoundPlayer } from '/src/audio/sound.ts';
+
+const result = document.querySelector('#result');
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+try {
+  const state = createGame({ seed: 42, view: { w: 800, h: 500 } });
+  state.time = 179.99;
+  state.player.invuln = 30;
+  state.spawnTimer = Infinity;
+  state.fireTimer = Infinity;
+  const canvas = document.querySelector('#smoke');
+  const context = canvas.getContext('2d');
+  const renderer = new Renderer(canvas);
+  renderer.resize(800, 500);
+  renderer.reset(state);
+
+  const textCalls = [];
+  const drawText = context.fillText.bind(context);
+  context.fillText = (...args) => { textCalls.push(args[0]); drawText(...args); };
+
+  let audioNodes = 0;
+  for (const method of ['createOscillator', 'createBufferSource']) {
+    const original = AudioContext.prototype[method];
+    AudioContext.prototype[method] = function (...args) {
+      audioNodes++;
+      return original.apply(this, args);
+    };
+  }
+  const sounds = new SoundPlayer(true);
+  sounds.unlock();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  function advance() {
+    const events = step(state, { moveX: 0, moveY: 0 }, 1 / 60);
+    renderer.handleEvents(events);
+    sounds.handleEvents(events);
+    return events;
+  }
+
+  const beforeSpawn = audioNodes;
+  const spawn = advance();
+  check(spawn.some((event) => event.type === 'bossSpawn'), 'Страж не появился на 3:00');
+  const boss = state.enemies.find((enemy) => enemy.kind === 'boss');
+  check(boss, 'У события нет живого босса');
+  check(audioNodes > beforeSpawn, 'Событие появления не запускает звук');
+  boss.x = 250;
+  boss.y = 0;
+
+  renderer.draw(state, null, 0);
+  check(textCalls.some((label) => /страж поляны/i.test(label)), 'Нет уведомления о появлении босса');
+
+  let shot;
+  for (let frame = 0; frame < 480 && !shot; frame++) {
+    const beforeShot = audioNodes;
+    const events = advance();
+    shot = events.find((event) => event.type === 'bossShot');
+    if (shot) check(audioNodes > beforeShot, 'Выстрел босса не запускает звук');
+  }
+  check(shot && state.bossProjectiles.length > 0, 'Нет выстрела босса в пределах видимости');
+  for (let frame = 0; frame < 12; frame++) advance();
+  check(state.bossProjectiles.length > 0, 'Медленный снаряд должен оставаться видимым несколько кадров');
+
+  const data = () => context.getImageData(0, 0, canvas.width, canvas.height).data;
+  renderer.draw(state, null, 0);
+  const withShot = data();
+  renderer.draw({ ...state, bossProjectiles: [] }, null, 0);
+  const dataWithoutShot = data();
+  check(withShot.some((channel, index) => channel !== dataWithoutShot[index]), 'Снаряд босса не видно на Canvas');
+  result.id = 'browser-test-passed';
+  result.textContent = '';
+} catch (error) {
+  result.id = 'browser-test-failed';
+  result.textContent = error.stack || String(error);
+}
+</script>
