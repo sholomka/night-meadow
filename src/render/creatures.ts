@@ -2,13 +2,13 @@
  * Внешний вид обычных врагов: кадры анимации запекаются в спрайты (см. sprites.ts),
  * поэтому толпа из сотен врагов стоит по одному drawImage на врага (и ещё одному на глаза).
  *
- * Жуткая ночь: тела тёмные и обесцвеченные, почти сливаются с поляной; выдают их
- * только светящиеся глаза, которые рисуются отдельным слоем поверх темноты.
+ * Жуткая ночь: тела приглушённые, но у каждого вида свой цвет (CREATURE_TONES), а поверх
+ * темноты отдельным слоем рисуются тонкая лунная обводка силуэта и светящиеся глаза.
  * Размеры и хитбоксы прежние: рисунок укладывается в тот же радиус.
  */
 import { ENEMIES } from '../core/config';
 import type { EnemyKind } from '../core/types';
-import { HORROR, horrorTone } from './horror';
+import { CREATURE_TONES, HORROR, horrorTone } from './horror';
 import { bakeFrames, rgba, shade, type FrameSet } from './sprites';
 
 const TAU = Math.PI * 2;
@@ -54,13 +54,13 @@ function slimePose(r: number, k: number) {
 const slime: Look = {
   body(g, r, color, k) {
     const { sx, sy, base } = slimePose(r, k);
-    const tone = horrorTone(color, 0.55, 0.6);
+    const tone = color;
     g.save();
     g.translate(0, base);
     g.scale(sx, sy);
     const grad = g.createLinearGradient(0, -r * 1.8, 0, 0);
-    grad.addColorStop(0, shade(tone, 0.12));
-    grad.addColorStop(1, shade(tone, -0.55));
+    grad.addColorStop(0, shade(tone, 0.18));
+    grad.addColorStop(1, shade(tone, -0.35));
     g.fillStyle = grad;
     // Бесформенный бугристый ком, слегка кривой.
     g.beginPath();
@@ -78,14 +78,14 @@ const slime: Look = {
       g.quadraticCurveTo(r * dx, l * 1.3, r * dx + r * 0.1, -r * 0.05);
     }
     g.fill();
-    g.strokeStyle = rgba(HORROR.void, 0.8); g.lineWidth = 1.2;
+    g.strokeStyle = rgba(HORROR.void, 0.6); g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(-r * 1.05, 0);
     g.bezierCurveTo(-r * 1.15, -r * 1.0, -r * 0.7, -r * 1.55, -r * 0.1, -r * 1.7);
     g.bezierCurveTo(r * 0.35, -r * 1.85, r * 1.1, -r * 1.25, r * 1.0, 0);
     g.stroke();
     // Влажный холодный блик.
-    g.fillStyle = 'rgba(159, 179, 200, 0.16)';
+    g.fillStyle = 'rgba(214, 240, 200, 0.3)';
     g.beginPath(); g.ellipse(-r * 0.45, -r * 1.2, r * 0.2, r * 0.1, -0.6, 0, TAU); g.fill();
     g.restore();
     // Рот: тёмная щель под глазами.
@@ -102,20 +102,23 @@ const slime: Look = {
   },
 };
 
-/** Летучая мышь: чёрный силуэт с костистыми перепонками, видны только красные глазки. */
+/** Летучая мышь: фиолетово-серые перепонки на костистых пальцах, красные глазки. */
 function batPose(r: number, k: number) {
   const flap = Math.sin(k * TAU);
   return { flap, lift: -flap * r * 0.18 - r * 0.2 };
 }
 
 const bat: Look = {
-  body(g, r, _color, k) {
+  body(g, r, color, k) {
     const { flap, lift } = batPose(r, k);
     g.save();
     g.translate(0, lift);
     for (const side of [-1, 1]) {
       const tipY = -r * 0.9 * flap;
-      g.fillStyle = '#0d0b11';
+      const membrane = g.createLinearGradient(0, -r, 0, r * 0.5);
+      membrane.addColorStop(0, shade(color, 0.12));
+      membrane.addColorStop(1, shade(color, -0.3));
+      g.fillStyle = membrane;
       g.beginPath();
       g.moveTo(side * r * 0.4, -r * 0.2);
       g.quadraticCurveTo(side * r * 1.2, -r * 0.7 + tipY * 0.6, side * r * 2.05, tipY - r * 0.3);
@@ -127,8 +130,8 @@ const bat: Look = {
       g.lineTo(side * r * 0.4, r * 0.3);
       g.closePath();
       g.fill();
-      // Кости пальцев крыла — тусклые, лунные.
-      g.strokeStyle = 'rgba(159, 179, 200, 0.22)'; g.lineWidth = 0.8;
+      // Кости пальцев крыла — светлые, лунные.
+      g.strokeStyle = 'rgba(214, 204, 240, 0.5)'; g.lineWidth = 0.9;
       g.beginPath();
       g.moveTo(side * r * 0.45, -r * 0.15);
       g.lineTo(side * r * 2.0, tipY - r * 0.28);
@@ -139,13 +142,13 @@ const bat: Look = {
       g.stroke();
     }
     // Острые уши и тело.
-    g.fillStyle = '#100d14';
+    g.fillStyle = shade(color, -0.22);
     g.beginPath();
     g.moveTo(-r * 0.5, -r * 0.4); g.lineTo(-r * 0.38, -r * 1.2); g.lineTo(-r * 0.1, -r * 0.55);
     g.moveTo(r * 0.5, -r * 0.4); g.lineTo(r * 0.38, -r * 1.2); g.lineTo(r * 0.1, -r * 0.55);
     g.fill();
     g.beginPath(); g.ellipse(0, 0, r * 0.58, r * 0.7, 0, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(159, 179, 200, 0.18)'; g.lineWidth = 1; g.stroke();
+    g.strokeStyle = 'rgba(214, 204, 240, 0.35)'; g.lineWidth = 1; g.stroke();
     // Клыки.
     g.fillStyle = 'rgba(217, 211, 195, 0.75)';
     g.beginPath();
@@ -161,7 +164,7 @@ const bat: Look = {
   },
 };
 
-/** Голем: тёмный могильный камень, в трещинах тлеет красное, шаг тяжёлый. */
+/** Голем: серый могильный камень, в трещинах тлеет красное, шаг тяжёлый. */
 function golemPose(r: number, k: number) {
   const stepWave = Math.sin(k * TAU);
   return { stepWave, drop: Math.abs(stepWave) * r * 0.1, tilt: stepWave * 0.06 };
@@ -170,8 +173,8 @@ function golemPose(r: number, k: number) {
 const golem: Look = {
   body(g, r, color, k) {
     const { stepWave, drop, tilt } = golemPose(r, k);
-    const tone = horrorTone(color, 0.7, 0.62);
-    const dark = shade(tone, -0.6);
+    const tone = color;
+    const dark = shade(tone, -0.45);
     for (const side of [-1, 1]) {
       const lift = Math.max(0, side * stepWave) * r * 0.25;
       g.fillStyle = dark;
@@ -181,8 +184,8 @@ const golem: Look = {
     g.translate(0, drop);
     g.rotate(tilt);
     const grad = g.createLinearGradient(0, -r, 0, r * 0.6);
-    grad.addColorStop(0, shade(tone, 0.1));
-    grad.addColorStop(1, shade(tone, -0.5));
+    grad.addColorStop(0, shade(tone, 0.15));
+    grad.addColorStop(1, shade(tone, -0.35));
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(-r * 0.95, r * 0.55); g.lineTo(-r, -r * 0.45); g.lineTo(-r * 0.6, -r * 0.95);
@@ -191,7 +194,7 @@ const golem: Look = {
     g.strokeStyle = HORROR.void; g.lineWidth = 1.5; g.stroke();
     // Длинные руки-валуны свисают почти до земли и качаются противоходом.
     for (const side of [-1, 1]) {
-      g.fillStyle = shade(tone, -0.3);
+      g.fillStyle = shade(tone, -0.15);
       g.beginPath(); g.ellipse(side * r * 1.05, r * 0.2 - side * stepWave * r * 0.15, r * 0.28, r * 0.4, side * 0.2, 0, TAU); g.fill();
       g.stroke();
     }
@@ -231,21 +234,21 @@ function ghostPose(r: number, k: number) {
 }
 
 const ghost: Look = {
-  body(g, r, _color, k) {
+  body(g, r, color, k) {
     const { sway, dy, rot } = ghostPose(r, k);
     g.save();
     g.translate(0, dy);
     g.rotate(rot);
     const halo = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.6);
-    halo.addColorStop(0, 'rgba(159, 179, 200, 0.18)');
-    halo.addColorStop(1, 'rgba(159, 179, 200, 0)');
+    halo.addColorStop(0, rgba(color, 0.2));
+    halo.addColorStop(1, rgba(color, 0));
     g.fillStyle = halo;
     g.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
-    g.globalAlpha = 0.62;
+    g.globalAlpha = CREATURE_TONES.ghost.opacity;
     const body = g.createLinearGradient(0, -r, 0, r * 1.3);
-    body.addColorStop(0, '#a9b8c6');
-    body.addColorStop(0.6, 'rgba(120, 140, 160, 0.5)');
-    body.addColorStop(1, 'rgba(120, 140, 160, 0)');
+    body.addColorStop(0, shade(color, 0.15));
+    body.addColorStop(0.6, rgba(shade(color, -0.15), 0.6));
+    body.addColorStop(1, rgba(shade(color, -0.15), 0));
     g.fillStyle = body;
     const tail = Math.sin(k * TAU * 2) * r * 0.14;
     // Вытянутая голова и рваный подол из длинных лоскутов.
@@ -300,11 +303,15 @@ export class CreatureSprites {
       const def = ENEMIES[kind];
       const r = def.radius;
       const look = LOOKS[kind] ?? slime;
+      // Новый вид без своей палитры получает приглушённый собственный цвет.
+      const tone = kind in CREATURE_TONES ? CREATURE_TONES[kind as keyof typeof CREATURE_TONES] : null;
+      const color = tone?.body ?? horrorTone(def.color, 0.35, 0.35);
       const half = Math.ceil(r * (EXTENT[kind] ?? 1.4) + 4);
       const shadow = kind === 'ghost' || kind === 'bat' ? groundShadow(r, 0.7, 0.3) : groundShadow(r);
       set = bakeFrames(FRAMES, half, this.dpr, shadow,
-        (g, k) => look.body(g, r, def.color, k),
-        (g, k) => look.eyes(g, r, k));
+        (g, k) => look.body(g, r, color, k),
+        (g, k) => look.eyes(g, r, k),
+        tone?.rim ?? HORROR.moon);
       this.cache.set(kind, set);
     }
     return set;
