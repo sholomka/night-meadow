@@ -4,6 +4,8 @@ import type { GameEvent } from '../src/core/types';
 import { nearbyDanger, tensionParameters } from '../src/audio/tension';
 import type { Enemy } from '../src/core/types';
 
+import { CHORD_BEATS, chordAt, degreeHz, motifAt } from '../src/audio/score';
+
 describe('напряжение', () => {
   it('пульс появляется ниже 40% здоровья и учащается с потерей HP', () => {
     const beat = (hpFraction: number) => tensionParameters({ hpFraction, danger: 0 }).beatInterval;
@@ -14,10 +16,10 @@ describe('напряжение', () => {
     expect(beat(NaN)).toBe(0);
   });
 
-  it('с приближением угрозы дрон опускается, диссонанс усиливается', () => {
+  it('с приближением угрозы фильтр опускается, низкий голос усиливается', () => {
     const at = (danger: number) => tensionParameters({ hpFraction: 1, danger });
-    expect(at(1).rootHz).toBeLessThan(at(0).rootHz);
-    expect(at(1).dissonanceGain).toBeGreaterThan(at(0).dissonanceGain);
+    expect(at(1).cutoffHz).toBeLessThan(at(0).cutoffHz);
+    expect(at(1).lowGain).toBeGreaterThan(at(0).lowGain);
     expect(at(2)).toEqual(at(1));
     expect(at(NaN)).toEqual(at(0));
   });
@@ -95,5 +97,40 @@ describe('настройка звука', () => {
   it('сохранение и чтение согласованы', () => {
     expect(parseSoundPref(serializeSoundPref(false))).toBe(false);
     expect(parseSoundPref(serializeSoundPref(true))).toBe(true);
+  });
+});
+
+describe('партитура', () => {
+  it('держит каждую гармонию восемь долей и замыкает каденцию', () => {
+    const roots = [2, 10, 7, 9];
+    for (let beat = 0; beat < 64; beat++) {
+      const chord = chordAt(beat);
+      expect(chord).toBe(chordAt(beat - beat % CHORD_BEATS));
+      expect(chord).toBe(chordAt(beat + 32));
+      expect(Math.round(69 + 12 * Math.log2(degreeHz(chord.bass) / 440)) % 12)
+        .toBe(roots[Math.floor(beat / 8) % 4]);
+    }
+  });
+
+  it('бас, аккорды и челеста настроены в ре гармоническом миноре', () => {
+    expect(degreeHz(4)).toBeCloseTo(220);
+    for (let beat = 0; beat < 128; beat++) {
+      const { bass, voices } = chordAt(beat);
+      const note = motifAt(beat, 1);
+      for (const degree of [bass, ...voices, ...(note === null ? [] : [note, note + 7])]) {
+        const midi = 69 + 12 * Math.log2(degreeHz(degree) / 440);
+        expect(midi).toBeCloseTo(Math.round(midi));
+        expect([2, 4, 5, 7, 9, 10, 1]).toContain(Math.round(midi) % 12);
+      }
+    }
+  });
+
+  it('повторяет пятинотный мотив с паузами и вариантным окончанием', () => {
+    const phrase = (index: number, seed: number) => Array.from({ length: 16 }, (_, i) => motifAt(index * 16 + i, seed));
+    const first = phrase(0, 0);
+    expect(first.filter(note => note !== null)).toHaveLength(5);
+    expect(phrase(1, 0)).toEqual(first);
+    expect(phrase(3, 0).filter((note, i) => note !== first[i])).toHaveLength(1);
+    expect(phrase(0, 3)).toEqual(phrase(3, 0));
   });
 });

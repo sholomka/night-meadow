@@ -130,11 +130,11 @@ export class SoundPlayer {
     const t = ctx.currentTime;
     const bus = this.ambience.bus;
     this.ambience.update(input, () => {
-      this.tone(t, 94, 44, 0.14, 'sine', 0.20, bus);
-      this.tone(t + 0.17, 81, 49, 0.10, 'sine', 0.12, bus);
+      this.tone(t, 94, 44, 0.14, 'sine', 0.060, bus);
+      this.tone(t + 0.17, 81, 49, 0.10, 'sine', 0.036, bus);
     }, () => {
-      this.burst(t, 1.4, 540, 0.07, bus, 0.35);
-      this.burst(t + 0.12, 1.1, 1250, 0.035, bus, 0.4);
+      this.burst(t, 1.4, 540, 0.006, bus, 0.35);
+      this.burst(t + 0.12, 1.1, 1250, 0.002, bus, 0.4);
     });
   }
 
