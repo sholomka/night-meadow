@@ -17,4 +17,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Browser regression
+        env:
+          BROWSER_BIN: /usr/bin/google-chrome
+        run: npm run test:browser
       - run: npm run build
