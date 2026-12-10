@@ -7,6 +7,8 @@ import { GlowCache, shade } from './sprites';
 const TAU = Math.PI * 2;
 /** Предел частиц: при бойне на 500+ врагов новые просто не добавляются. */
 const MAX_PARTICLES = 900;
+/** Цвет «души», которая покидает врага: лунный, холодный. */
+const SOUL = '#9fb3c8';
 
 interface Particle {
   x: number; y: number; vx: number; vy: number;
@@ -38,13 +40,16 @@ export class Effects {
   hit(x: number, y: number): void {
     for (let i = 0; i < 3; i++) {
       const a = Math.random() * TAU, v = 60 + Math.random() * 90;
-      this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, size: 5, grow: -12, color: '#ffe2a3', glow: true, gravity: 0 });
+      this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, size: 5, grow: -12, color: '#ffc27a', glow: true, gravity: 0 });
     }
   }
 
-  /** Смерть: вспышка, кольцо, светящиеся искры вверх и осколки цвета врага. */
+  /**
+   * Смерть: бледный «выдох», кольцо и холодные искры-души, медленно уходящие вверх,
+   * плюс тёмные осколки цвета врага.
+   */
   death(x: number, y: number, color: string, radius: number): void {
-    const light = shade(color, 0.45);
+    const light = SOUL;
     this.add({ x, y, vx: 0, vy: 0, life: 0.28, size: radius * 2.2, grow: radius * 3, color: light, glow: true, gravity: 0 });
     if (this.rings.length < 80) this.rings.push({ x, y, r: radius * 0.6, life: 0.4, maxLife: 0.4, color: light });
     const sparks = radius > 18 ? 14 : 7;
@@ -62,7 +67,7 @@ export class Effects {
       this.add({
         x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60,
         life: 0.45 + Math.random() * 0.2, size: 2 + Math.random() * 2.5, grow: 0,
-        color, glow: false, gravity: 320,
+        color: shade(color, -0.55), glow: false, gravity: 320,
       });
     }
   }
