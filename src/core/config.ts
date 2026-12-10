@@ -69,7 +69,8 @@ export const STATS_START: Readonly<Stats> = {
   projectiles: 1,
   pierce: 0,
   orbitBlades: 0,
-  magnet: 70,
+  // Радиус притяжения кристаллов: на бегу от толпы герой должен собирать опыт без возвратов.
+  magnet: 140,
   regen: 0,
   lightningLevel: 0,
 };
@@ -88,8 +89,6 @@ export const BALANCE = {
   orbitDamageMul: 0.8,
   contactInvuln: 0.5,
   gemPickupRadius: 16,
-  // Помогаем собрать первые кристаллы, пока у героя нет улучшений.
-  firstLevelMagnetRadius: 140,
   gemMagnetSpeed: 360,
   /** Наибольший шаг симуляции: защищает от «телепортов» после зависания вкладки. */
   maxDt: 0.05,
