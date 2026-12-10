@@ -1,0 +1,97 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { createServer } from 'vite';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const browser = process.env.BROWSER_BIN || [
+  process.env.ProgramFiles && join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
+  process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/google-chrome',
+].find((path) => path && existsSync(path));
+
+if (!browser) throw new Error('Укажите путь к Chrome, Edge или Chromium в BROWSER_BIN.');
+
+let reportResult;
+
+const server = await createServer({
+  root,
+  resolve: {
+    alias: { './core/game': join(root, 'tests/browser/upgrade-cards-fixture.ts') },
+  },
+  server: { host: '127.0.0.1', port: 0 },
+  plugins: [{
+    name: 'browser-regression',
+    configureServer(vite) {
+      vite.middlewares.use((request, response, next) => {
+        const url = new URL(request.url, 'http://127.0.0.1');
+        if (url.pathname !== '/__browser-test-result' || !reportResult) {
+          next();
+          return;
+        }
+        response.writeHead(204).end();
+        reportResult(url.searchParams.get('failure'));
+      });
+    },
+    transformIndexHtml(_html, { path }) {
+      if (path === '/tests/browser/boss.html') return;
+      return [{ tag: 'script', attrs: { type: 'module', src: '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
+    },
+  }],
+});
+
+const scenarios = [
+  { path: '/', name: 'Два повышения уровня подряд', flags: [] },
+  {
+    path: '/tests/browser/boss.html',
+    name: 'Появление и выстрел Стража на Canvas и в Web Audio',
+    flags: ['--autoplay-policy=no-user-gesture-required'],
+  },
+];
+const tempRoot = resolve(tmpdir());
+const profilePrefix = 'night-meadow-browser-';
+
+try {
+  await server.listen();
+  const { port } = server.httpServer.address();
+  for (const { path, name, flags } of scenarios) {
+    const profile = await mkdtemp(join(tempRoot, profilePrefix));
+    try {
+      const controller = new AbortController();
+      const reported = new Promise((resolveResult) => { reportResult = resolveResult; });
+      const browserExited = promisify(execFile)(browser, [
+        '--headless',
+        '--disable-background-networking',
+        ...flags,
+        `--user-data-dir=${profile}`,
+        `http://127.0.0.1:${port}${path}`,
+      ], { timeout: 30_000, signal: controller.signal, windowsHide: true }).then(() => {
+        throw new Error('Браузер закрылся до окончания проверки.');
+      });
+
+      try {
+        const failure = await Promise.race([reported, browserExited]);
+        if (failure !== null) throw new Error(failure);
+      } catch (error) {
+        throw new Error(`${name}. ${error.message}`, { cause: error });
+      } finally {
+        reportResult = undefined;
+        controller.abort();
+        await browserExited.catch(() => {});
+      }
+      console.log(`${name}. Проверка пройдена.`);
+    } finally {
+      if (dirname(profile) === tempRoot && basename(profile).startsWith(profilePrefix)) {
+        await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }
+  }
+} finally {
+  await server.close();
+}

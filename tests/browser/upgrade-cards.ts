@@ -1,3 +1,4 @@
+import { reportBrowserResult } from './report-result';
 import '../../src/main';
 import { UPGRADES, type UpgradeId } from '../../src/core/upgrades';
 import { game } from './upgrade-cards-fixture';
@@ -50,7 +51,9 @@ document.body.append(result);
 try {
   await checkUpgradeCards();
   result.id = 'browser-test-passed';
+  await reportBrowserResult();
 } catch (error) {
   result.id = 'browser-test-failed';
+  await reportBrowserResult(error);
   result.textContent = error instanceof Error ? error.message : String(error);
 }
