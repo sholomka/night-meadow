@@ -358,8 +358,10 @@ function frame(now: number): void {
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
   }
+  // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
+  const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
   sound.setTension(state?.phase === 'playing' && !document.hidden
-    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null);
+    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null, hold);
   requestAnimationFrame(frame);
 }
 
