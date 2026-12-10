@@ -8,12 +8,16 @@ import { RateLimiter, SOUND_MIN_GAP, pickSounds, type SoundId } from './limiter'
 /** Общая громкость, когда звук включён. */
 const MASTER_VOLUME = 0.35;
 
+/** Крошечный беззвучный WAV (0.1 с, 8 кГц, моно). */
+const SILENT_WAV = 'data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQ4AAACAgICAgICAgICAgICA';
+
 export class SoundPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private readonly limiter = new RateLimiter(SOUND_MIN_GAP);
   private on: boolean;
+  private keepAlive: HTMLAudioElement | null = null;
 
   constructor(enabled: boolean, private volume = 100) {
     this.on = enabled;
@@ -26,8 +30,10 @@ export class SoundPlayer {
   /**
    * Создаёт AudioContext при первом жесте игрока (клик, клавиша, касание):
    * раньше браузер не разрешит воспроизведение. Безопасно вызывать много раз.
+   * На iPhone звук открывает только touchend/click, поэтому вызываем и на них.
    */
   unlock(): void {
+    this.allowPlaybackOnSilent();
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
@@ -40,8 +46,41 @@ export class SoundPlayer {
       this.master.gain.value = this.outputVolume();
       this.master.connect(this.ctx.destination);
       this.noise = this.makeNoise(this.ctx);
+      // iOS может остановить контекст (звонок, сворачивание): возвращаем его при первой возможности
+      this.ctx.addEventListener('statechange', () => this.resume());
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+    this.resume();
+    // Беззвучный буфер внутри жеста окончательно «будит» звук на iOS.
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, 22050);
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch { /* не критично */ }
+  }
+
+  private resume(): void {
+    const state = this.ctx?.state as string | undefined;
+    if (state === 'suspended' || state === 'interrupted') void this.ctx!.resume().catch(() => {});
+  }
+
+  /**
+   * iPhone с выключенным звонком (боковой переключатель) глушит Web Audio.
+   * Режим сессии «playback» и зацикленный беззвучный <audio> заставляют звук играть.
+   */
+  private allowPlaybackOnSilent(): void {
+    try {
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'playback';
+    } catch { /* не поддерживается */ }
+    if (this.keepAlive || typeof Audio === 'undefined') return;
+    try {
+      const el = new Audio(SILENT_WAV);
+      el.loop = true;
+      el.setAttribute('playsinline', '');
+      this.keepAlive = el;
+      void el.play().catch(() => { this.keepAlive = null; });
+    } catch { this.keepAlive = null; }
   }
 
   setEnabled(enabled: boolean): void {
