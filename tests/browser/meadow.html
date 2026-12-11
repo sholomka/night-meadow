@@ -7,7 +7,7 @@
 <!--
   Сцена графики поляны: большая толпа всех видов врагов, снаряды, клинки, молния и смерти.
   Проверяет, что кадр рисуется, свет мага теплее и ярче краёв, а 600 врагов не тормозят кадр.
-  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета) — сцена рисуется без отчёта раннеру.
+  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета; ?chapter=marsh|ruins&hero=warden|seer — глава и герой) — сцена рисуется без отчёта раннеру.
 -->
 <script type='module'>
 import { reportBrowserResult } from './report-result.ts';
@@ -27,6 +27,9 @@ function check(condition, message) {
 
 function buildState(kind) {
   const state = createGame({ seed: 7, view: { w: W, h: H } });
+  // Облик главы и героя: рендер читает поля, даже если ядро их ещё не заполнило.
+  if (params.get('chapter')) state.chapterId = params.get('chapter');
+  if (params.get('hero')) state.heroId = params.get('hero');
   state.time = kind === 'boss' ? 185 : 150;
   state.player.invuln = 0;
   state.spawnTimer = Infinity;

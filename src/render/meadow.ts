@@ -1,10 +1,14 @@
 /**
+ * Земля главы. Поляна, Топь и Руины делят чанки, туман, огоньки и наблюдателей,
+ * а отличаются палитрой (biomes.ts) и декором, который запекается в чанк.
+ *
  * Ночная поляна: холодная мёртвая трава, могильные камни, блуждающие огоньки,
  * низкий туман и глаза, что следят из темноты. Декор привязан к миру —
  * что лежит в тайле, решает хеш его координат, поэтому трава и цветы не «плывут».
  * Земля рисуется кусками (чанками) в offscreen-холсты и переиспользуется между кадрами.
  */
-import { GROUND, HORROR, watcherAlpha } from './horror';
+import { BIOMES, type Biome } from './biomes';
+import { HORROR, watcherAlpha } from './horror';
 import { GlowCache, makeLayer, type Layer } from './sprites';
 
 const TAU = Math.PI * 2;
@@ -33,7 +37,7 @@ const FLOWERS = ['#6a665d', '#58606b', '#683238', '#7a7466'];
 
 export class Meadow {
   private chunks = new Map<string, Chunk>();
-  constructor(private dpr: number, private glow: GlowCache) {}
+  constructor(private dpr: number, private glow: GlowCache, readonly biome: Biome = BIOMES.meadow) {}
 
   /** Земля и декор. camX/camY — мировая точка в центре экрана. */
   drawGround(g: CanvasRenderingContext2D, camX: number, camY: number, ox: number, oy: number, w: number, h: number): void {
@@ -76,16 +80,16 @@ export class Meadow {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const hh = hash(tx + 7919, ty - 104729);
-        if (hh % 23 !== 0) continue;
+        if (hh % this.biome.wispRarity !== 0) continue;
         const s = (hh >>> 8) % 1000;
         const fx = tx * TILE + 24 + Math.sin(t * 0.25 + s) * 30 + Math.sin(t * 0.7 + s * 0.3) * 6;
         const fy = ty * TILE + 24 + Math.cos(t * 0.2 + s * 1.3) * 20;
         const blink = Math.max(0, Math.sin(t * (0.5 + (s % 7) * 0.06) + s));
         if (blink < 0.05) continue;
         g.globalAlpha = blink * 0.5;
-        this.glow.draw(g, HORROR.moon, fx + ox, fy + oy, 12);
+        this.glow.draw(g, this.biome.wisp, fx + ox, fy + oy, 12);
         g.globalAlpha = blink * 0.8;
-        this.glow.draw(g, '#dfe9f2', fx + ox, fy + oy, 2.5);
+        this.glow.draw(g, this.biome.wispCore, fx + ox, fy + oy, 2.5);
       }
     }
     g.globalAlpha = 1;
@@ -96,10 +100,11 @@ export class Meadow {
    * strength — множитель плотности: второй проход поверх темноты делает мглу видимой в ночи.
    */
   drawFog(g: CanvasRenderingContext2D, camX: number, camY: number, ox: number, oy: number, w: number, h: number, t: number, strength = 1): void {
-    const drift = t * 6;
+    const drift = t * this.biome.fogDrift;
+    strength *= this.biome.fogDensity;
     const x0 = Math.floor((camX - drift - w / 2) / FOG_TILE) - 1;
     const y0 = Math.floor((camY - h / 2) / FOG_TILE) - 1;
-    const sprite = this.glow.get(HORROR.moon);
+    const sprite = this.glow.get(this.biome.fog);
     for (let ty = y0; ty <= y0 + Math.ceil(h / FOG_TILE) + 2; ty++) {
       for (let tx = x0; tx <= x0 + Math.ceil(w / FOG_TILE) + 2; tx++) {
         const hh = hash(tx * 3 + 1, ty * 5 - 2);
@@ -170,8 +175,15 @@ export class Meadow {
   private bake(cx: number, cy: number): Chunk {
     const { canvas, g } = makeLayer(CHUNK, CHUNK, this.dpr);
     const glows: GlowPoint[] = [];
-    g.fillStyle = GROUND;
+    g.fillStyle = this.biome.ground;
     g.fillRect(0, 0, CHUNK, CHUNK);
+    if (this.biome.id === 'marsh') this.bakeMarsh(g, cx, cy, glows);
+    else if (this.biome.id === 'ruins') this.bakeRuins(g, cx, cy, glows);
+    else this.bakeMeadow(g, cx, cy, glows);
+    return { canvas, glows };
+  }
+
+  private bakeMeadow(g: CanvasRenderingContext2D, cx: number, cy: number, glows: GlowPoint[]): void {
 
     // Пятна мягкой травы и земли: тайлы рядом с краем рисуем тоже, чтобы пятна не обрывались на стыке.
     for (let ty = -1; ty <= CHUNK_TILES; ty++) {
@@ -204,7 +216,302 @@ export class Meadow {
         else if (roll < 25) this.grave(g, dx, dy, h);
       }
     }
-    return { canvas, glows };
+  }
+
+  /**
+   * Топь: чёрные окна стоячей воды, мох, камыш с рогозом, кувшинки, гнилые пни,
+   * круги от пузырей и болотные огни над гнилушками.
+   */
+  private bakeMarsh(g: CanvasRenderingContext2D, cx: number, cy: number, glows: GlowPoint[]): void {
+    // Пятна мха и воды; соседние тайлы за краем — чтобы пятна не обрывались на стыке.
+    for (let ty = -1; ty <= CHUNK_TILES; ty++) {
+      for (let tx = -1; tx <= CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx + 911, cy * CHUNK_TILES + ty - 377);
+        const px = tx * TILE + (h % TILE), py = ty * TILE + ((h >>> 6) % TILE);
+        const rx = 26 + (h >>> 12) % 34, ry = 12 + (h >>> 16) % 14, rot = ((h >>> 3) % 6) * 0.5;
+        if (h % 4 === 0) {
+          // Стоячая вода: тёмное окно с бледным краем, как отблеск луны.
+          g.fillStyle = 'rgba(2, 7, 9, 0.6)';
+          g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, TAU); g.fill();
+          g.strokeStyle = 'rgba(130, 170, 160, 0.09)'; g.lineWidth = 1.2;
+          g.beginPath(); g.ellipse(px, py, rx, ry, rot, Math.PI * 1.05, Math.PI * 1.7); g.stroke();
+        } else if (h % 4 === 1) {
+          g.fillStyle = 'rgba(38, 62, 44, 0.2)';
+          g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, TAU); g.fill();
+        } else if (h % 4 === 2) {
+          g.fillStyle = 'rgba(3, 6, 6, 0.22)';
+          g.beginPath(); g.ellipse(px, py, rx * 0.8, ry, rot, 0, TAU); g.fill();
+        }
+      }
+    }
+
+    for (let ty = 0; ty < CHUNK_TILES; ty++) {
+      for (let tx = 0; tx < CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx + 911, cy * CHUNK_TILES + ty - 377);
+        const bx = tx * TILE, by = ty * TILE;
+        const at = (shift: number) => 8 + ((h >>> shift) % (TILE - 16));
+        for (let n = 0; n < (h % 3); n++) this.sedge(g, bx + at(n * 4 + 1), by + at(n * 4 + 3), h >>> (n * 3));
+        const roll = (h >>> 20) % 100;
+        const dx = bx + at(10), dy = by + at(14);
+        const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
+        if (roll < 10) this.reeds(g, dx, dy, h);
+        else if (roll < 16) this.lilyPads(g, dx, dy, h);
+        else if (roll < 21) this.bubbles(g, dx, dy, h);
+        else if (roll < 24) this.stump(g, dx, dy, h);
+        else if (roll < 27) this.swampLights(g, dx, dy, h, wx, wy, glows);
+        else if (roll < 29) this.stone(g, dx, dy, 2 + (h % 4));
+        else if (roll < 30) this.sunkenCross(g, dx, dy, h);
+      }
+    }
+  }
+
+  /**
+   * Руины: потрескавшиеся плиты старого двора, выпавшие камни с землёй и травой в щелях,
+   * обломки колонн, щебень и руны, тлеющие фиолетовым.
+   */
+  private bakeRuins(g: CanvasRenderingContext2D, cx: number, cy: number, glows: GlowPoint[]): void {
+    const SLAB = TILE / 2;
+    for (let ty = 0; ty < CHUNK_TILES * 2; ty++) {
+      for (let tx = 0; tx < CHUNK_TILES * 2; tx++) {
+        const h = hash(cx * CHUNK_TILES * 2 + tx - 5003, cy * CHUNK_TILES * 2 + ty + 2711);
+        const x = tx * SLAB, y = ty * SLAB;
+        // Каждая пятая плита выпала: там земля и трава.
+        if (h % 5 === 0) {
+          g.fillStyle = 'rgba(16, 22, 20, 0.9)';
+          g.fillRect(x + 1, y + 1, SLAB - 2, SLAB - 2);
+          this.grass(g, x + SLAB / 2 + ((h >>> 4) % 7) - 3, y + SLAB - 6, h);
+          continue;
+        }
+        const tone = 26 + ((h >>> 3) % 9);
+        g.fillStyle = `rgb(${tone}, ${tone - 1}, ${tone + 5})`;
+        // Плиты чуть просели и сдвинулись.
+        const jx = ((h >>> 7) % 3) - 1, jy = ((h >>> 9) % 3) - 1;
+        g.fillRect(x + 1.5 + jx * 0.5, y + 1.5 + jy * 0.5, SLAB - 3, SLAB - 3);
+        // Светлая грань сверху и тёмный шов снизу — плиты читаются объёмом.
+        g.fillStyle = 'rgba(160, 150, 180, 0.06)';
+        g.fillRect(x + 1.5 + jx * 0.5, y + 1.5 + jy * 0.5, SLAB - 3, 1.2);
+        g.fillStyle = 'rgba(2, 2, 5, 0.35)';
+        g.fillRect(x + 1.5 + jx * 0.5, y + SLAB - 2.5 + jy * 0.5, SLAB - 3, 1);
+        if (h % 4 === 1) this.crack(g, x + SLAB / 2, y + SLAB / 2, h);
+      }
+    }
+
+    // Пятна сажи и мха по плитам; соседние тайлы за краем — без обрывов на стыке.
+    for (let ty = -1; ty <= CHUNK_TILES; ty++) {
+      for (let tx = -1; tx <= CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx - 77, cy * CHUNK_TILES + ty + 191);
+        if (h % 3 !== 0) continue;
+        const px = tx * TILE + (h % TILE), py = ty * TILE + ((h >>> 6) % TILE);
+        g.fillStyle = h % 2 ? 'rgba(30, 44, 36, 0.18)' : 'rgba(3, 3, 6, 0.3)';
+        g.beginPath(); g.ellipse(px, py, 24 + (h >>> 12) % 26, 14 + (h >>> 16) % 12, ((h >>> 3) % 6) * 0.5, 0, TAU); g.fill();
+      }
+    }
+
+    for (let ty = 0; ty < CHUNK_TILES; ty++) {
+      for (let tx = 0; tx < CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx - 77, cy * CHUNK_TILES + ty + 191);
+        const bx = tx * TILE, by = ty * TILE;
+        const at = (shift: number) => 10 + ((h >>> shift) % (TILE - 20));
+        const roll = (h >>> 20) % 100;
+        const dx = bx + at(10), dy = by + at(14);
+        const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
+        if (roll < 9) this.rubble(g, dx, dy, h);
+        else if (roll < 13) this.columnStump(g, dx, dy, h);
+        else if (roll < 16) this.fallenColumn(g, dx, dy, h);
+        else if (roll < 19) this.runeStone(g, dx, dy, h, wx, wy, glows);
+        else if (roll < 21) this.mushrooms(g, dx, dy, h, wx, wy, glows);
+        else if (roll < 23) this.twigs(g, dx, dy, h);
+      }
+    }
+  }
+
+  /** Низкая осока на кочках. */
+  private sedge(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.strokeStyle = h % 2 ? '#233a30' : '#1c2f28';
+    g.lineWidth = 1.3; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      g.moveTo(x + i * 1.5, y);
+      g.lineTo(x + i * 3.2 + ((h >>> (i + 4)) % 3) - 1, y - 6 - ((h >>> (i + 6)) % 4));
+    }
+    g.stroke();
+  }
+
+  /** Камыш с бурыми шишками рогоза — высокий вертикальный акцент Топи. */
+  private reeds(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const count = 3 + (h % 4);
+    g.fillStyle = 'rgba(2, 4, 5, 0.45)';
+    g.beginPath(); g.ellipse(x, y + 1, 8, 2.5, 0, 0, TAU); g.fill();
+    g.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const sx = x + (i - count / 2) * 2.6 + ((h >>> i) % 3) - 1;
+      const top = y - 14 - ((h >>> (i + 3)) % 9);
+      const bend = (((h >>> (i + 7)) % 5) - 2) * 1.2;
+      g.strokeStyle = i % 2 ? '#2a4034' : '#223629'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(sx, y); g.quadraticCurveTo(sx + bend * 0.3, (y + top) / 2, sx + bend, top); g.stroke();
+      if ((h >>> (i + 11)) % 2) {
+        g.fillStyle = '#3a2a1e';
+        g.beginPath(); g.ellipse(sx + bend * 0.85, top + 4, 1.6, 3.4, bend * 0.05, 0, TAU); g.fill();
+      }
+    }
+  }
+
+  /** Кувшинки на тёмной воде: круглые листья с вырезом, изредка бледный цветок. */
+  private lilyPads(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.fillStyle = 'rgba(2, 7, 9, 0.55)';
+    g.beginPath(); g.ellipse(x, y, 15, 8, 0, 0, TAU); g.fill();
+    const count = 2 + (h % 3);
+    for (let i = 0; i < count; i++) {
+      const px = x + ((h >>> (i * 3)) % 17) - 8, py = y + ((h >>> (i * 3 + 2)) % 9) - 4;
+      const r = 3 + ((h >>> (i + 5)) % 3);
+      const notch = ((h >>> (i + 9)) % 6) * 1.05;
+      g.fillStyle = i % 2 ? '#20382c' : '#284433';
+      g.beginPath(); g.moveTo(px, py); g.ellipse(px, py, r, r * 0.6, 0, notch + 0.45, notch + TAU - 0.45); g.closePath(); g.fill();
+    }
+    if (h % 5 === 0) {
+      g.fillStyle = '#9aa69a';
+      g.beginPath(); g.arc(x + 2, y - 1, 1.6, 0, TAU); g.fill();
+    }
+  }
+
+  /** Круги на воде от поднявшихся пузырей. */
+  private bubbles(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.fillStyle = 'rgba(2, 7, 9, 0.5)';
+    g.beginPath(); g.ellipse(x, y, 11, 5.5, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(140, 180, 165, 0.16)'; g.lineWidth = 0.8;
+    for (let i = 0; i < 2 + (h % 2); i++) {
+      g.beginPath(); g.ellipse(x + ((h >>> i) % 7) - 3, y + ((h >>> (i + 3)) % 3) - 1, 2 + i * 2.5, 1 + i * 1.2, 0, 0, TAU); g.stroke();
+    }
+  }
+
+  /** Гнилой пень с обломанной макушкой. */
+  private stump(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.fillStyle = 'rgba(2, 3, 6, 0.55)';
+    g.beginPath(); g.ellipse(x + 2, y + 1, 10, 3.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#2a231e';
+    g.beginPath();
+    g.moveTo(-6 + x, y); g.lineTo(-5 + x, y - 8); g.lineTo(-2 + x, y - 11 - (h % 3));
+    g.lineTo(1 + x, y - 7); g.lineTo(4 + x, y - 10); g.lineTo(6 + x, y);
+    g.closePath(); g.fill();
+    g.fillStyle = '#3a3029';
+    g.fillRect(x - 4, y - 7, 1.4, 6);
+    // Корни уходят в воду.
+    g.strokeStyle = '#231d19'; g.lineWidth = 1.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 10, y + 2); g.moveTo(x + 5, y); g.lineTo(x + 9, y + 2.5); g.stroke();
+  }
+
+  /** Гнилушки с болотными огнями: тусклое зелёное свечение над кочкой. */
+  private swampLights(g: CanvasRenderingContext2D, x: number, y: number, h: number, wx: number, wy: number, glows: GlowPoint[]): void {
+    g.fillStyle = '#243128';
+    g.beginPath(); g.ellipse(x, y, 6, 3, 0, 0, TAU); g.fill();
+    g.fillStyle = '#7fb08a';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + i * 2.5 - 2.5, y - 1 - (i % 2), 0.9, 0, TAU); g.fill(); }
+    glows.push({ x: wx, y: wy - 3, r: 15, color: h % 3 === 0 ? '#9ac27a' : '#5fae86', seed: h % 100 });
+  }
+
+  /** Покосившийся крест, наполовину ушедший в трясину. */
+  private sunkenCross(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const lean = (((h >>> 6) % 5) - 2) * 0.12;
+    g.fillStyle = 'rgba(2, 7, 9, 0.5)';
+    g.beginPath(); g.ellipse(x, y, 7, 2.5, 0, 0, TAU); g.fill();
+    g.save();
+    g.translate(x, y); g.rotate(lean);
+    g.fillStyle = '#2c2a28';
+    g.fillRect(-1.2, -11, 2.4, 11);
+    g.fillRect(-4.5, -8.5, 9, 2.2);
+    g.restore();
+  }
+
+  /** Трещина в плите: ломаная, расходящаяся от центра. */
+  private crack(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.strokeStyle = 'rgba(4, 4, 8, 0.6)'; g.lineWidth = 0.8;
+    g.beginPath();
+    const a = ((h >>> 5) % 12) * 0.52;
+    g.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9);
+    g.lineTo(x + ((h >>> 9) % 5) - 2, y + ((h >>> 11) % 5) - 2);
+    g.lineTo(x + Math.cos(a + 0.6) * 10, y + Math.sin(a + 0.6) * 10);
+    g.stroke();
+  }
+
+  /** Щебень: несколько угловатых обломков. */
+  private rubble(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const count = 3 + (h % 4);
+    for (let i = 0; i < count; i++) {
+      const px = x + ((h >>> (i * 2)) % 15) - 7, py = y + ((h >>> (i * 2 + 1)) % 9) - 4;
+      const s = 1.6 + ((h >>> (i + 4)) % 3);
+      g.fillStyle = 'rgba(2, 2, 5, 0.5)';
+      g.fillRect(px - s + 1, py + s * 0.4, s * 2, s * 0.8);
+      g.fillStyle = i % 2 ? '#3a3742' : '#45414e';
+      g.beginPath();
+      g.moveTo(px - s, py); g.lineTo(px - s * 0.3, py - s); g.lineTo(px + s, py - s * 0.4); g.lineTo(px + s * 0.6, py + s * 0.5);
+      g.closePath(); g.fill();
+    }
+  }
+
+  /** Обломок колонны: каннелированный барабан с отбитой макушкой. */
+  private columnStump(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const r = 7 + (h % 3), height = 8 + ((h >>> 4) % 10);
+    g.fillStyle = 'rgba(2, 2, 5, 0.55)';
+    g.beginPath(); g.ellipse(x + 3, y + 1, r + 4, r * 0.4 + 1, 0, 0, TAU); g.fill();
+    // Квадратное основание.
+    g.fillStyle = '#2d2b34';
+    g.fillRect(x - r - 2, y - 3, (r + 2) * 2, 5);
+    // Ствол.
+    const body = g.createLinearGradient(x - r, 0, x + r, 0);
+    body.addColorStop(0, '#4a4656'); body.addColorStop(0.6, '#3a3744'); body.addColorStop(1, '#25232c');
+    g.fillStyle = body;
+    g.fillRect(x - r, y - height - 2, r * 2, height);
+    g.strokeStyle = 'rgba(10, 10, 16, 0.5)'; g.lineWidth = 0.8;
+    g.beginPath();
+    for (let i = -1; i <= 1; i++) { g.moveTo(x + i * r * 0.5, y - height); g.lineTo(x + i * r * 0.5, y - 3); }
+    g.stroke();
+    // Отбитый верх: неровный скол.
+    g.fillStyle = '#56526a';
+    g.beginPath();
+    g.moveTo(x - r, y - height - 2);
+    g.lineTo(x - r * 0.3, y - height - 4 - (h % 3));
+    g.lineTo(x + r * 0.4, y - height - 1);
+    g.lineTo(x + r, y - height - 3);
+    g.lineTo(x + r, y - height);
+    g.lineTo(x - r, y - height);
+    g.closePath(); g.fill();
+  }
+
+  /** Поваленный кусок колонны лежит на плитах. */
+  private fallenColumn(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const len = 14 + (h % 8), r = 4.5;
+    const a = (((h >>> 3) % 7) - 3) * 0.18;
+    g.save();
+    g.translate(x, y); g.rotate(a);
+    g.fillStyle = 'rgba(2, 2, 5, 0.5)';
+    g.fillRect(-len, r * 0.6, len * 2, 3);
+    g.fillStyle = '#3c3946';
+    g.fillRect(-len, -r, len * 2, r * 2);
+    g.fillStyle = '#4c4858';
+    g.fillRect(-len, -r, len * 2, 1.5);
+    g.fillStyle = '#2b2933';
+    g.beginPath(); g.ellipse(len, 0, 2, r, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(10, 10, 16, 0.5)'; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(-len * 0.2, -r); g.lineTo(-len * 0.1, r); g.stroke();
+    g.restore();
+  }
+
+  /** Камень с руной: знак тлеет фиолетовым поверх темноты. */
+  private runeStone(g: CanvasRenderingContext2D, x: number, y: number, h: number, wx: number, wy: number, glows: GlowPoint[]): void {
+    g.fillStyle = 'rgba(2, 2, 5, 0.55)';
+    g.beginPath(); g.ellipse(x + 2, y + 1, 8, 2.8, 0, 0, TAU); g.fill();
+    g.fillStyle = '#34313d';
+    g.beginPath();
+    g.moveTo(x - 5, y); g.lineTo(x - 4, y - 11); g.lineTo(x + 1, y - 13); g.lineTo(x + 5, y - 10); g.lineTo(x + 5, y);
+    g.closePath(); g.fill();
+    g.strokeStyle = '#8f7ad6'; g.lineWidth = 1; g.lineCap = 'round';
+    g.beginPath();
+    const kind = h % 3;
+    if (kind === 0) { g.moveTo(x, y - 10); g.lineTo(x, y - 3); g.moveTo(x - 2.5, y - 8); g.lineTo(x + 2.5, y - 5); }
+    else if (kind === 1) { g.moveTo(x - 2, y - 9); g.lineTo(x + 2, y - 6.5); g.lineTo(x - 2, y - 4); }
+    else { g.arc(x, y - 6.5, 2.4, 0, TAU); g.moveTo(x, y - 10); g.lineTo(x, y - 3); }
+    g.stroke();
+    glows.push({ x: wx, y: wy - 6, r: 14, color: '#8f7ad6', seed: h % 100 });
   }
 
   private grass(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
