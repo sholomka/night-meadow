@@ -39,14 +39,16 @@ const server = await createServer({
         reportResult(url.searchParams.get('failure'));
       });
     },
-    transformIndexHtml(_html, { path }) {
+    transformIndexHtml(_html, { path, originalUrl }) {
       if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html') return;
-      return [{ tag: 'script', attrs: { type: 'module', src: '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
+      return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
   }],
 });
 
 const scenarios = [
+  { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
+  { path: '/?campaign-test', name: 'Переходы между главами кампании и сохранение героев', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
   {
     path: '/tests/browser/boss.html',

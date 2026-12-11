@@ -1,3 +1,5 @@
+import type { ChapterId } from '../core/campaign';
+
 /**
  * Облик глав кампании: Поляна, Топь, Руины. Только цвета и плотности для рендерера —
  * баланс и правила глав живут в src/core. Яркость земли у всех глав близка к поляне,
@@ -5,11 +7,10 @@
  */
 import { GROUND, HORROR } from './horror';
 
-/** Глава в отрисовке; повторяет ChapterId из src/core/campaign.ts. */
-export type ChapterLook = 'meadow' | 'marsh' | 'ruins';
+
 
 export interface Biome {
-  id: ChapterLook;
+  id: ChapterId;
   /** Основной цвет земли. */
   ground: string;
   /** Цвет стелющегося тумана. */
@@ -27,7 +28,7 @@ export interface Biome {
   night: string;
 }
 
-export const BIOMES: Record<ChapterLook, Biome> = {
+export const BIOMES: Record<ChapterId, Biome> = {
   meadow: {
     id: 'meadow',
     ground: GROUND,
@@ -64,6 +65,6 @@ export const BIOMES: Record<ChapterLook, Biome> = {
 };
 
 /** Приводит произвольное значение chapterId к известному облику; по умолчанию — поляна. */
-export function chapterLook(id: unknown): ChapterLook {
+export function chapterLook(id: unknown): ChapterId {
   return id === 'marsh' || id === 'ruins' ? id : 'meadow';
 }

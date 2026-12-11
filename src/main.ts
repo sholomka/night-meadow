@@ -2,7 +2,7 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { ENEMIES, META_BALANCE } from './core/config';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, META_BALANCE } from './core/config';
 import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
@@ -50,7 +50,7 @@ function saveCampaign(): void {
   try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* хранилище недоступно */ }
 }
 if (campaignRaw === null) saveCampaign();
-let chapterId: ChapterId = validSelection(CHAPTERS, null, (id) => isChapterUnlocked(campaign, id));
+let chapterId: ChapterId = CHAPTERS.find(c => !campaign.completed.includes(c.id))?.id ?? 'ruins';
 let heroId: HeroId = validSelection(HEROES, null, (id) => isHeroUnlocked(campaign, id));
 /** Глава текущего забега: «Ещё раз» повторяет именно её. */
 let runChapter: ChapterId = chapterId;
@@ -192,7 +192,7 @@ function renderChoices<T extends string>(
 ): void {
   const box = $(boxId);
   box.replaceChildren();
-  for (const c of choiceViews(items, selected, isUnlocked)) {
+  for (const [index, c] of choiceViews(items, selected, isUnlocked).entries()) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'snd choice' + (c.locked ? ' locked' : '');
@@ -203,7 +203,7 @@ function renderChoices<T extends string>(
     const name = document.createElement('b');
     name.textContent = c.locked ? `\u{1F512} ${c.name}` : c.name;
     const desc = document.createElement('small');
-    desc.textContent = c.locked ? 'Откроется после победы' : c.description;
+    desc.textContent = c.locked ? `После главы «${CHAPTERS[index - 1]!.name}»` : c.description;
     btn.append(name, desc);
     btn.addEventListener('click', () => onPick(c.id));
     box.appendChild(btn);
@@ -215,11 +215,13 @@ function renderCampaign(): void {
   heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
   renderChoices('chapters', CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id), (id) => { chapterId = id; renderCampaign(); });
   renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), (id) => { heroId = id; renderCampaign(); });
+  $('chapterLbl').textContent = `Главы · пройдено ${campaign.completed.length} из ${CHAPTERS.length}`;
   const boosts = [
+    campaign.completed.length ? `Награда глав: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} здоровья` : '',
     meta.levels.heart ? `Сердце ${meta.levels.heart}` : '',
     meta.levels.speed ? `Скорость ${meta.levels.speed}` : '',
   ].filter(Boolean);
-  $('boosts').textContent = boosts.length ? `Полученные дары: ${boosts.join(', ')}` : 'Даров из лавки пока нет.';
+  $('boosts').textContent = boosts.length ? `Полученные дары: ${boosts.join(', ')}` : `Первая победа в каждой главе: +${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда.`;
 }
 renderCampaign();
 
@@ -229,12 +231,15 @@ function showOverlay(which: keyof typeof overlays | null): void {
 
 function startRun(chapter: ChapterId = chapterId): void {
   runChapter = chapter;
-  state = createGame({ view: size, meta, chapterId: chapter, heroId, campaign } as Parameters<typeof createGame>[0]);
+  lastPhase = null;
+  shownChoices = null;
+  state = createGame({ view: size, meta, chapterId: chapter, heroId, campaign });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
   showOverlay(null);
+  showBanner(CHAPTERS.find(c => c.id === chapter)!.name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
 }
 
 function returnToMenu(): void {
@@ -359,14 +364,18 @@ function finishRun(s: GameState): void {
       ...newlyUnlocked(HEROES, (id) => isHeroUnlocked(before, id), (id) => isHeroUnlocked(campaign, id)).map((h) => `герой «${h.name}»`),
       ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `глава «${c.name}»`),
     ];
-    if (found.length) { unlockSum.textContent = `Открыто: ${found.join(', ')}.`; unlockSum.hidden = false; }
+    if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда`);
+    if (found.length) { unlockSum.textContent = `Награда: ${found.join(', ')}.`; unlockSum.hidden = false; }
     nextStage = nextChapter(s.chapterId);
     const done = nextStage === null;
     $('wonText').textContent = done
       ? 'Все три ночи позади. Поляна, Топь и Руины дожили до рассвета — кампания пройдена!'
       : 'Тени тают в первых лучах. Но впереди новая ночь.';
     $('nextB').hidden = done;
-    if (nextStage) chapterId = nextStage;
+    if (nextStage) {
+      chapterId = nextStage;
+      $('nextB').textContent = `Дальше · ${CHAPTERS.find(c => c.id === nextStage)!.name}`;
+    }
     heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
   }
   const gold = goldForRun(s);
@@ -461,7 +470,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.
-    if ((e.target as Element | null)?.closest?.('#campaignPick')) return;
+    if ((e.target as Element | null)?.closest?.('button')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
       if (state?.phase === 'won' && nextStage) startRun(nextStage);

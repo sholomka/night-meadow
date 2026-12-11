@@ -169,7 +169,7 @@ export class Renderer {
     const dawn = dawnProgress(t);
     const lightRadius = this.lightRadius();
     // Глава может смениться между забегами: земля другой главы запекается заново.
-    const biome = BIOMES[chapterLook((state as { chapterId?: unknown }).chapterId)];
+    const biome = BIOMES[chapterLook(state.chapterId)];
     if (this.meadow.biome !== biome) this.meadow = new Meadow(this.dpr, this.glow, biome);
 
     // Мир: земля, туман, осколки, враги, маг.
@@ -385,7 +385,7 @@ export class Renderer {
     }
     h.x = p.x; h.y = p.y; h.time = state.time;
     const pose = { walk: h.walk, run: h.run, time: state.time, facing: p.facing };
-    const look = heroLook((state as { heroId?: unknown }).heroId);
+    const look = heroLook(state.heroId);
     // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
     if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing);
     return drawHero(this.g, x, y, pose, look);

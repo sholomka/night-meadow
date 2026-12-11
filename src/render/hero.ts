@@ -1,3 +1,5 @@
+import type { HeroId } from '../core/campaign';
+
 /**
  * Герои кампании. У каждого свой силуэт, читаемый даже в полутьме:
  * Маг — высокая заломленная шляпа и посох; Стражница — широкие плечи, шлем с гребнем и круглый щит;
@@ -19,26 +21,25 @@ export interface HeroPose {
   facing: 1 | -1;
 }
 
-/** Герой в отрисовке; повторяет HeroId из src/core/campaign.ts, рендер принимает и неизвестные значения. */
-export type HeroLook = 'mage' | 'warden' | 'seer';
+
 
 /** Точка источника света героя и его цвет (для аддитивного свечения). */
 export interface HeroLight { x: number; y: number; color: string }
 
 /** Цвет огонька каждого героя: тёплый у мага, золотой у Стражницы, бледно-бирюзовый у Провидицы. */
-export const HERO_LIGHT: Record<HeroLook, string> = {
+export const HERO_LIGHT: Record<HeroId, string> = {
   mage: '#ffc070',
   warden: '#ffd98a',
   seer: '#9fe8dc',
 };
 
 /** Приводит произвольное значение heroId к известному облику; по умолчанию — маг. */
-export function heroLook(id: unknown): HeroLook {
+export function heroLook(id: unknown): HeroId {
   return id === 'warden' || id === 'seer' ? id : 'mage';
 }
 
 /** Где светится огонёк героя без отрисовки (кадры мигания после удара). */
-export function heroLightAt(look: HeroLook, x: number, y: number, facing: 1 | -1): HeroLight {
+export function heroLightAt(look: HeroId, x: number, y: number, facing: 1 | -1): HeroLight {
   const color = HERO_LIGHT[look];
   if (look === 'warden') return { x: x + facing * 13, y: y - 24, color };
   if (look === 'seer') return { x: x + facing * 14, y: y + 4, color };
@@ -46,7 +47,7 @@ export function heroLightAt(look: HeroLook, x: number, y: number, facing: 1 | -1
 }
 
 /** Рисует героя с центром в (x, y); возвращает точку и цвет его огонька. */
-export function drawHero(g: CanvasRenderingContext2D, x: number, y: number, pose: HeroPose, look: HeroLook = 'mage'): HeroLight {
+export function drawHero(g: CanvasRenderingContext2D, x: number, y: number, pose: HeroPose, look: HeroId = 'mage'): HeroLight {
   if (look === 'warden') return drawWarden(g, x, y, pose);
   if (look === 'seer') return drawSeer(g, x, y, pose);
   return { ...drawMage(g, x, y, pose), color: HERO_LIGHT.mage };

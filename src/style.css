@@ -313,13 +313,15 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 
 /* Выбор главы и героя на стартовом экране */
+.over.scroll { grid-template-columns: minmax(0, 1fr); touch-action: pan-y; }
+.view:has(.over.scroll.on) { touch-action: pan-y; }
 .pick { display: grid; gap: 6px; justify-items: center; width: min(100%, 560px); }
 .pick .sec { color: var(--dim); font-size: 13px; }
-.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.choice { min-width: 120px; max-width: 170px; text-align: center; white-space: normal; }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.choice { min-width: 0; overflow-wrap: anywhere; padding: 6px; text-align: center; white-space: normal; }
 .choice small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
 .choice[aria-checked="true"] { border-color: var(--moon); box-shadow: 0 0 10px #e0a35a55; }
-.choice.locked { opacity: 0.5; cursor: not-allowed; }
+.choice.locked { opacity: 0.8; cursor: not-allowed; }
 .boosts { color: var(--dim); font-size: 13px; }
 .unlock { color: #ffe2a3; font-weight: 600; }
 @media (pointer: coarse) { .choice { min-height: 44px; } }
