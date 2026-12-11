@@ -311,3 +311,17 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   .shiver, .over h2.title, h1 .shiver { animation: none; }
   .hud.low { animation: none; box-shadow: var(--shadow), 0 0 12px 1px #8f1d2466, inset 0 0 16px #8f1d2444; }
 }
+
+/* Выбор главы и героя на стартовом экране */
+.over.scroll { grid-template-columns: minmax(0, 1fr); touch-action: pan-y; }
+.view:has(.over.scroll.on) { touch-action: pan-y; }
+.pick { display: grid; gap: 6px; justify-items: center; width: min(100%, 560px); }
+.pick .sec { color: var(--dim); font-size: 13px; }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.choice { min-width: 0; overflow-wrap: anywhere; padding: 6px; text-align: center; white-space: normal; }
+.choice small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
+.choice[aria-checked="true"] { border-color: var(--moon); box-shadow: 0 0 10px #e0a35a55; }
+.choice.locked { opacity: 0.8; cursor: not-allowed; }
+.boosts { color: var(--dim); font-size: 13px; }
+.unlock { color: #ffe2a3; font-weight: 600; }
+@media (pointer: coarse) { .choice { min-height: 44px; } }

@@ -158,6 +158,13 @@ export const META_BALANCE = {
 /** Длина забега, секунды: продержался столько — наступает рассвет и победа. */
 export const RUN_LENGTH = 600;
 
+export const CAMPAIGN_HP_PER_CHAPTER = 5;
+
+export const CHAPTER_WAVES = {
+  marsh: { interval: 35, ghosts: 8 },
+  ruins: { interval: 45, golemsPerSide: 3, spacing: 55 },
+} as const;
+
 /**
  * Отбрасывание выжившего врага от попадания: одинаково для снаряда, клинка и молнии.
  */

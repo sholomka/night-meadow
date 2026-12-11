@@ -44,10 +44,17 @@
           <button class="tbtn" id="sndT" type="button" aria-label="Звук" aria-pressed="true"></button>
         </div>
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
-        <div class="over on" id="startO">
+        <div class="over on scroll" id="startO">
           <h2 class="title">Ночь на поляне</h2>
           <p class="tagline">Не дожить до рассвета — значит остаться здесь.</p>
-          <p><span class="kb">WASD / стрелки — бег.</span><span class="tc">Ведите пальцем по полю: джойстик появится под пальцем и поедет за ним.</span><br>Маг стреляет сам. Собирайте кристаллы — тьма делает вас сильнее.<br>Продержитесь до рассвета — 10 минут.</p>
+          <p><span class="kb">WASD / стрелки — бег.</span><span class="tc">Управляйте героем с помощью джойстика.</span><br>Герой атакует сам. Собирайте кристаллы и выбирайте дары.<br>Три главы. В каждой — десять минут до рассвета.</p>
+          <div class="pick" id="campaignPick">
+            <div class="sec" id="chapterLbl">Глава</div>
+            <div class="choices" id="chapters" role="radiogroup" aria-labelledby="chapterLbl"></div>
+            <div class="sec" id="heroLbl">Герой</div>
+            <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
+            <p class="boosts" id="boosts"></p>
+          </div>
           <button class="go" id="startB">Начать</button>
           <p class="tc iosHint" id="iosHint" hidden>Полный экран на iPhone: «Поделиться» → «На экран Домой», затем запустите игру с иконки.</p>
           <div class="menu-actions">
@@ -74,13 +81,15 @@
             <button class="snd" id="menuB" type="button">В меню</button>
           </div>
         </div>
-        <div class="over won" id="wonO">
+        <div class="over won scroll" id="wonO">
           <h2>Рассвет</h2>
-          <p>Тени тают в первых лучах. Маг дожил до утра.</p>
+          <p id="wonText">Тени тают в первых лучах. Маг дожил до утра.</p>
+          <p id="unlockSum" class="unlock" hidden></p>
           <p id="wonSum"></p>
           <div class="summary" id="sumW"></div>
           <div class="menu-actions">
-            <button class="go" id="againWonB">Ещё раз</button>
+            <button class="go" id="nextB" hidden>Дальше</button>
+            <button class="snd" id="againWonB">Ещё раз</button>
             <button class="snd" id="menuWonB" type="button">В меню</button>
           </div>
         </div>

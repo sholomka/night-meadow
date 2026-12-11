@@ -1,0 +1,54 @@
+import { RUN_LENGTH } from './config';
+
+export const CHAPTERS = [
+  { id: 'meadow', name: 'Поляна', description: 'На открытой поляне остерегайтесь налётов крыланов.' },
+  { id: 'marsh', name: 'Топь', description: 'Призраки выходят из тумана и окружают героя.' },
+  { id: 'ruins', name: 'Руины', description: 'Два строя големов наступают с противоположных сторон.' },
+] as const;
+
+export const HEROES = [
+  { id: 'mage', name: 'Маг', description: 'Пускает искры в ближайшего врага.' },
+  { id: 'warden', name: 'Стражница', description: 'Кроме искр, владеет лунным клинком для ближнего боя.' },
+  { id: 'seer', name: 'Провидица', description: 'Дополняет искры цепной молнией, поражающей группу врагов.' },
+] as const;
+
+export type ChapterId = typeof CHAPTERS[number]['id'];
+export type HeroId = typeof HEROES[number]['id'];
+export interface CampaignProgress {
+  completed: ChapterId[];
+}
+
+export function nextChapter(id: ChapterId): ChapterId | null {
+  return CHAPTERS[CHAPTERS.findIndex(chapter => chapter.id === id) + 1]?.id ?? null;
+}
+
+export function isChapterUnlocked(progress: CampaignProgress, id: ChapterId): boolean {
+  const index = CHAPTERS.findIndex(chapter => chapter.id === id);
+  return index === 0 || progress.completed.includes(CHAPTERS[index - 1]!.id);
+}
+
+export function isHeroUnlocked(progress: CampaignProgress, id: HeroId): boolean {
+  const index = HEROES.findIndex(hero => hero.id === id);
+  return isChapterUnlocked(progress, CHAPTERS[index]!.id);
+}
+
+export function completeChapter(progress: CampaignProgress, id: ChapterId): CampaignProgress {
+  if (!isChapterUnlocked(progress, id) || progress.completed.includes(id)) return progress;
+  return { completed: [...progress.completed, id] };
+}
+
+export function parseCampaign(raw: string | null, legacyBest: number): CampaignProgress {
+  let completed: unknown;
+  try {
+    completed = JSON.parse(raw ?? 'null')?.completed;
+  } catch {
+    // При повреждённой записи старый рекорд всё ещё можно восстановить.
+  }
+  const progress: CampaignProgress = { completed: [] };
+  for (const { id } of CHAPTERS) {
+    const legacyWin = id === 'meadow' && Number.isFinite(legacyBest) && legacyBest >= RUN_LENGTH;
+    if (!legacyWin && !(Array.isArray(completed) && completed.includes(id))) break;
+    progress.completed.push(id);
+  }
+  return progress;
+}

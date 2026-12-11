@@ -19,7 +19,8 @@ import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
 import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
-import { drawHero } from './hero';
+import { BIOMES, chapterLook } from './biomes';
+import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import { Meadow } from './meadow';
 import { CREATURE_TONES, HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
 import { GlowCache, makeLayer, shade, type Layer } from './sprites';
@@ -40,7 +41,7 @@ const CULL_MARGIN = 70;
  * Темнота ночи: цвет и радиус светового круга (доля меньшей стороны экрана, с пределами).
  * Плотность тьмы по расстоянию — nightAlpha() в horror.ts.
  */
-const NIGHT = { color: '5, 6, 10', share: 0.75, min: 320, max: 620 } as const;
+const NIGHT = { share: 0.75, min: 320, max: 620 } as const;
 /** Сколько точек градиента тьмы берём из nightAlpha(). */
 const NIGHT_STOPS = 10;
 const WARM_LIGHT = HORROR.ember;
@@ -90,7 +91,7 @@ export class Renderer {
   private buildCaches(): void {
     this.glow = new GlowCache(this.dpr);
     this.creatures = new CreatureSprites(this.dpr);
-    this.meadow = new Meadow(this.dpr, this.glow);
+    this.meadow = new Meadow(this.dpr, this.glow, this.meadow?.biome);
     this.gemSprites.clear();
     this.moon = null;
   }
@@ -167,6 +168,9 @@ export class Renderer {
     const hx = p.x + ox, hy = p.y + oy;
     const dawn = dawnProgress(t);
     const lightRadius = this.lightRadius();
+    // Глава может смениться между забегами: земля другой главы запекается заново.
+    const biome = BIOMES[chapterLook(state.chapterId)];
+    if (this.meadow.biome !== biome) this.meadow = new Meadow(this.dpr, this.glow, biome);
 
     // Мир: земля, туман, осколки, враги, маг.
     this.meadow.drawGround(g, this.camX, this.camY, ox, oy, W, H);
@@ -188,7 +192,7 @@ export class Renderer {
     g.globalAlpha = 0.55;
     this.glow.draw(g, WARM_LIGHT, hx, hy - 4, (125 + dawn * 60) * flicker);
     g.globalAlpha = 0.9;
-    this.glow.draw(g, '#ffc070', orb.x, orb.y, 15 * flicker);
+    this.glow.draw(g, orb.color, orb.x, orb.y, 15 * flicker);
     g.globalAlpha = 1;
     this.meadow.drawGlows(g, this.camX, this.camY, ox, oy, W, H, t);
     this.meadow.drawWatchers(g, this.camX, this.camY, ox, oy, W, H, t, hx, hy, lightRadius * 0.5, dawn);
@@ -246,7 +250,7 @@ export class Renderer {
     const night = g.createRadialGradient(hx, hy, 0, hx, hy, radius);
     for (let i = 0; i <= NIGHT_STOPS; i++) {
       const f = i / NIGHT_STOPS;
-      night.addColorStop(f, `rgba(${NIGHT.color}, ${nightAlpha(f * radius, radius, dawn).toFixed(3)})`);
+      night.addColorStop(f, `rgba(${this.meadow.biome.night}, ${nightAlpha(f * radius, radius, dawn).toFixed(3)})`);
     }
     g.fillStyle = night;
     g.fillRect(0, 0, this.w, this.h);
@@ -369,7 +373,7 @@ export class Renderer {
     }
   }
 
-  private drawHero(state: GameState, x: number, y: number): { x: number; y: number } {
+  private drawHero(state: GameState, x: number, y: number): HeroLight {
     const p = state.player;
     const h = this.hero;
     const dt = state.time - h.time;
@@ -381,9 +385,10 @@ export class Renderer {
     }
     h.x = p.x; h.y = p.y; h.time = state.time;
     const pose = { walk: h.walk, run: h.run, time: state.time, facing: p.facing };
-    // Мигание после удара: мага не видно через кадр, но огонёк посоха остаётся.
-    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return { x: x + p.facing * 12, y: y - 17 };
-    return drawHero(this.g, x, y, pose);
+    const look = heroLook(state.heroId);
+    // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
+    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing);
+    return drawHero(this.g, x, y, pose, look);
   }
 
   private drawBossAura(state: GameState, ox: number, oy: number, t: number): void {

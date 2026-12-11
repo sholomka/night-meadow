@@ -1,4 +1,5 @@
 import type { Rng } from './rng';
+import type { ChapterId, HeroId } from './campaign';
 import type { UpgradeId } from './upgrades';
 
 export interface Vec {
@@ -100,6 +101,8 @@ export interface Gem extends Vec {
 export type Phase = 'playing' | 'levelUp' | 'paused' | 'dead' | 'won';
 
 export interface GameState {
+  chapterId: ChapterId;
+  heroId: HeroId;
   time: number;
   phase: Phase;
   player: Player;

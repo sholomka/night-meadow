@@ -2,7 +2,7 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { ENEMIES, META_BALANCE } from './core/config';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, META_BALANCE } from './core/config';
 import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
@@ -17,6 +17,11 @@ import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
 import { RunStats } from './ui/stats';
+import {
+  CHAPTERS, HEROES, completeChapter, isChapterUnlocked, isHeroUnlocked, nextChapter, parseCampaign,
+  type CampaignProgress, type ChapterId, type HeroId,
+} from './core/campaign';
+import { choiceViews, newlyUnlocked, validSelection } from './ui/campaign-ui';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -35,6 +40,22 @@ const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won
 const BEST_KEY = 'night-meadow-best';
 let best = 0;
 try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хранилище недоступно */ }
+
+// Прогресс кампании живёт в своём ключе. Старый рекорд переносим только при первой миграции.
+const CAMPAIGN_KEY = 'night-meadow-campaign';
+let campaignRaw: string | null = null;
+try { campaignRaw = localStorage.getItem(CAMPAIGN_KEY); } catch { /* хранилище недоступно */ }
+let campaign: CampaignProgress = parseCampaign(campaignRaw, campaignRaw === null ? best : 0);
+function saveCampaign(): void {
+  try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* хранилище недоступно */ }
+}
+if (campaignRaw === null) saveCampaign();
+let chapterId: ChapterId = CHAPTERS.find(c => !campaign.completed.includes(c.id))?.id ?? 'ruins';
+let heroId: HeroId = validSelection(HEROES, null, (id) => isHeroUnlocked(campaign, id));
+/** Глава текущего забега: «Ещё раз» повторяет именно её. */
+let runChapter: ChapterId = chapterId;
+/** Следующая глава после победы (null — кампания пройдена или забег не выигран). */
+let nextStage: ChapterId | null = null;
 
 const SOUND_KEY = 'night-meadow-sound';
 let soundPref: string | null = null;
@@ -79,6 +100,7 @@ for (const { id, button } of shopUpgrades) {
     meta = next;
     saveMeta();
     updateShop();
+    renderCampaign();
   });
 }
 shopButton.addEventListener('click', () => shop.showModal());
@@ -164,22 +186,66 @@ const resizeObserver = new ResizeObserver(() => {
 });
 resizeObserver.observe(view);
 
+function renderChoices<T extends string>(
+  boxId: string, items: readonly { id: T; name: string; description: string }[], selected: T,
+  isUnlocked: (id: T) => boolean, onPick: (id: T) => void,
+): void {
+  const box = $(boxId);
+  box.replaceChildren();
+  for (const [index, c] of choiceViews(items, selected, isUnlocked).entries()) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'snd choice' + (c.locked ? ' locked' : '');
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(c.selected));
+    btn.dataset.id = c.id;
+    btn.disabled = c.locked;
+    const name = document.createElement('b');
+    name.textContent = c.locked ? `\u{1F512} ${c.name}` : c.name;
+    const desc = document.createElement('small');
+    desc.textContent = c.locked ? `После главы «${CHAPTERS[index - 1]!.name}»` : c.description;
+    btn.append(name, desc);
+    btn.addEventListener('click', () => onPick(c.id));
+    box.appendChild(btn);
+  }
+}
+
+function renderCampaign(): void {
+  chapterId = validSelection(CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id));
+  heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
+  renderChoices('chapters', CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id), (id) => { chapterId = id; renderCampaign(); });
+  renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), (id) => { heroId = id; renderCampaign(); });
+  $('chapterLbl').textContent = `Главы · пройдено ${campaign.completed.length} из ${CHAPTERS.length}`;
+  const boosts = [
+    campaign.completed.length ? `Награда глав: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} здоровья` : '',
+    meta.levels.heart ? `Сердце ${meta.levels.heart}` : '',
+    meta.levels.speed ? `Скорость ${meta.levels.speed}` : '',
+  ].filter(Boolean);
+  $('boosts').textContent = boosts.length ? `Полученные дары: ${boosts.join(', ')}` : `Первая победа в каждой главе: +${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда.`;
+}
+renderCampaign();
+
 function showOverlay(which: keyof typeof overlays | null): void {
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
-function startRun(): void {
-  state = createGame({ view: size, meta });
+function startRun(chapter: ChapterId = chapterId): void {
+  runChapter = chapter;
+  lastPhase = null;
+  shownChoices = null;
+  state = createGame({ view: size, meta, chapterId: chapter, heroId, campaign });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
   showOverlay(null);
+  showBanner(CHAPTERS.find(c => c.id === chapter)!.name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
 }
 
 function returnToMenu(): void {
   state = null;
   lastPhase = null;
+  renderCampaign();
   showOverlay('start');
 }
 
@@ -287,12 +353,38 @@ function finishRun(s: GameState): void {
     best = s.time;
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
   }
+  nextStage = null;
+  const unlockSum = $('unlockSum');
+  unlockSum.hidden = true;
+  if (s.phase === 'won') {
+    const before = campaign;
+    campaign = completeChapter(campaign, s.chapterId);
+    saveCampaign();
+    const found = [
+      ...newlyUnlocked(HEROES, (id) => isHeroUnlocked(before, id), (id) => isHeroUnlocked(campaign, id)).map((h) => `герой «${h.name}»`),
+      ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `глава «${c.name}»`),
+    ];
+    if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда`);
+    if (found.length) { unlockSum.textContent = `Награда: ${found.join(', ')}.`; unlockSum.hidden = false; }
+    nextStage = nextChapter(s.chapterId);
+    const done = nextStage === null;
+    $('wonText').textContent = done
+      ? 'Все три ночи позади. Поляна, Топь и Руины дожили до рассвета — кампания пройдена!'
+      : 'Тени тают в первых лучах. Но впереди новая ночь.';
+    $('nextB').hidden = done;
+    if (nextStage) {
+      chapterId = nextStage;
+      $('nextB').textContent = `Дальше · ${CHAPTERS.find(c => c.id === nextStage)!.name}`;
+    }
+    heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
+  }
   const gold = goldForRun(s);
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
   $('sum').textContent = `Вы продержались ${fmt(s.time)}. Тьма запомнила это.`;
   $('wonSum').textContent = `Вы выстояли ${fmt(s.time)}.`;
+  renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
 }
 
@@ -377,7 +469,14 @@ addEventListener('keydown', (e) => {
   if (settings.open || shop.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead' || state.phase === 'won') {
-    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startRun(); }
+    // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.
+    if ((e.target as Element | null)?.closest?.('button')) return;
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (state?.phase === 'won' && nextStage) startRun(nextStage);
+      else if (state) startRun(runChapter);
+      else startRun();
+    }
     return;
   }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
@@ -388,10 +487,11 @@ view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togg
 $('startB').addEventListener('click', () => {
   // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
-  startRun();
+  startRun(chapterId);
 });
-$('againB').addEventListener('click', startRun);
-$('againWonB').addEventListener('click', startRun);
+$('againB').addEventListener('click', () => startRun(runChapter));
+$('againWonB').addEventListener('click', () => startRun(runChapter));
+$('nextB').addEventListener('click', () => startRun(nextStage ?? runChapter));
 $('menuB').addEventListener('click', returnToMenu);
 $('menuWonB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
