@@ -40,7 +40,7 @@ const server = await createServer({
       });
     },
     transformIndexHtml(_html, { path, originalUrl }) {
-      if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html') return;
+      if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
       return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('camp-test') ? '/tests/browser/camp.ts' : originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
   }],
@@ -49,6 +49,7 @@ const server = await createServer({
 const scenarios = [
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
   { path: '/?camp-test', name: 'Лагерь: трата очка таланта сохраняется после перезагрузки', flags: [] },
+  { path: '/tests/browser/hero-look.html', name: 'Лагерь: новая ступень облика вспыхивает надписью New look', flags: [] },
   { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
   { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
@@ -60,6 +61,8 @@ const scenarios = [
   },
   { path: '/tests/browser/meadow.html', name: 'Ночная поляна: свет мага и толпа из 600 врагов', flags: [] },
   { path: '/tests/browser/meadow.html?chapter=peaks', name: 'Ледяные пики: метель, свет мага и толпа из 600 врагов', flags: [] },
+  { path: '/tests/browser/meadow.html?rank=12&level=30', name: 'Герой-легенда в полном сиянии и толпа из 600 врагов', flags: [] },
+  { path: '/tests/browser/meadow.html?rank=12&level=30&hero=seer&chapter=ruins', name: 'Провидица-легенда в руинах и толпа из 600 врагов', flags: [] },
 ];
 const tempRoot = resolve(tmpdir());
 const profilePrefix = 'night-meadow-browser-';

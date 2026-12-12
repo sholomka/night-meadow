@@ -24,6 +24,7 @@ import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
 import { Weather } from './weather';
 import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import { getLevel } from '../core/levels';
+import { heroGear } from './hero-tiers';
 import { Meadow } from './meadow';
 import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
 import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
@@ -419,9 +420,11 @@ export class Renderer {
     h.x = p.x; h.y = p.y; h.time = state.time;
     const pose = { walk: h.walk, run: h.run, time: state.time, facing: p.facing };
     const look = heroLook(state.heroId);
+    // Ступень облика из лагеря и разгорание по прокачке в забеге.
+    const gear = heroGear(state);
     // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
-    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing);
-    return drawHero(this.g, x, y, pose, look);
+    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing, gear.tier);
+    return drawHero(this.g, x, y, pose, look, gear);
   }
 
   private drawBossAura(state: GameState, ox: number, oy: number, t: number, look: BossLook): void {
