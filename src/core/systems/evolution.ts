@@ -1,7 +1,7 @@
 import type { GameState } from '../types';
 import { UPGRADES } from '../upgrades';
 
-export const LUNAR_EVOLUTION_NAME = 'Серп Луны';
+export const LUNAR_EVOLUTION_NAME = 'Lunar Crescent';
 export const LUNAR_MAGNET_LEVEL = UPGRADES.magnet.maxLevel ?? Infinity;
 
 /** Лунные клинки усиливаются, когда Магнит достигает максимума. */

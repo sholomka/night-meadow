@@ -76,7 +76,7 @@ export class Renderer {
 
   constructor(private canvas: HTMLCanvasElement) {
     const g = canvas.getContext('2d');
-    if (!g) throw new Error('Canvas 2D недоступен');
+    if (!g) throw new Error('Canvas 2D is unavailable');
     this.g = g;
     this.buildCaches();
     const media = typeof window !== 'undefined' && window.matchMedia
@@ -548,7 +548,7 @@ export class Renderer {
     if (this.bossAnnouncement <= 0) return;
     const g = this.g;
     const x = this.w / 2, y = Math.max(24, this.h * 0.15);
-    const title = 'Страж поляны';
+    const title = 'Meadow Warden';
     g.save();
     g.globalAlpha = Math.min(1, this.bossAnnouncement / 0.5);
     g.font = `bold 24px ${CANVAS_FONT}`;

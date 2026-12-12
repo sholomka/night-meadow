@@ -1,15 +1,15 @@
 import { RUN_LENGTH } from './config';
 
 export const CHAPTERS = [
-  { id: 'meadow', name: 'Поляна', description: 'На открытой поляне остерегайтесь налётов крыланов.' },
-  { id: 'marsh', name: 'Топь', description: 'Призраки выходят из тумана и окружают героя.' },
-  { id: 'ruins', name: 'Руины', description: 'Два строя големов наступают с противоположных сторон.' },
+  { id: 'meadow', name: 'Meadow', description: 'Out in the open meadow, beware of night bat raids.' },
+  { id: 'marsh', name: 'Marsh', description: 'Ghosts drift out of the fog and surround the hero.' },
+  { id: 'ruins', name: 'Ruins', description: 'Two lines of golems advance from opposite sides.' },
 ] as const;
 
 export const HEROES = [
-  { id: 'mage', name: 'Маг', description: 'Пускает искры в ближайшего врага.' },
-  { id: 'warden', name: 'Стражница', description: 'Кроме искр, владеет лунным клинком для ближнего боя.' },
-  { id: 'seer', name: 'Провидица', description: 'Дополняет искры цепной молнией, поражающей группу врагов.' },
+  { id: 'mage', name: 'Mage', description: 'Fires sparks at the nearest enemy.' },
+  { id: 'warden', name: 'Warden', description: 'Besides sparks, wields a lunar blade for close combat.' },
+  { id: 'seer', name: 'Seer', description: 'Backs up her sparks with chain lightning that strikes groups of enemies.' },
 ] as const;
 
 export type ChapterId = typeof CHAPTERS[number]['id'];
