@@ -124,6 +124,17 @@ describe('Таланты', () => {
     const before = structuredClone(state.stats);
     applyHeroProgress(state, createHeroProgress());
     expect(state.stats).toEqual(before);
+    expect(state.heroRank).toBe(1);
+  });
+
+  it('забег знает уровень героя из лагеря', () => {
+    expect(createGame({ seed: 1 }).heroRank).toBeUndefined();
+    for (const [heroId, level] of [['mage', 3], ['warden', 7], ['seer', 12]] as const) {
+      const progress = leveled(level, heroId);
+      const state = createGame({ seed: 1, heroId, heroProgress: progress });
+      expect(state.heroRank).toBe(heroLevel(progress[heroId]));
+      expect(state.heroRank).toBe(level);
+    }
   });
 });
 

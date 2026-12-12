@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/style.css">
+<dialog id="camp" class="settings camp" aria-labelledby="campTitle"><form method="dialog" id="campBody"></form></dialog>
+<pre id="result" style="color:#fff">running</pre>
+<!--
+  Лагерь: рост уровня героя на новую ступень вспыхивает надписью «New look: …», портрет показывает ступень.
+  ?shot=1 — только кадр для скриншота (вспышка замирает на пике), без отчёта раннеру; ?hero=warden|seer.
+-->
+<script type='module'>
+import { reportBrowserResult } from './report-result.ts';
+import { HeroCamp } from '/src/ui/hero-camp.ts';
+import { createHeroProgress, xpForLevel } from '/src/core/hero-progress.ts';
+import { createMetaProgress } from '/src/core/systems/meta.ts';
+import { parseCampaign } from '/src/core/campaign.ts';
+
+const params = new URLSearchParams(location.search);
+const shot = params.has('shot');
+const heroId = params.get('hero') || 'mage';
+const result = document.querySelector('#result');
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+const at = (level) => {
+  const heroes = createHeroProgress();
+  for (let l = 1; l < level; l++) heroes[heroId].xp += xpForLevel(l);
+  return heroes;
+};
+// Все герои открыты: кампания пройдена.
+const campaign = parseCampaign(JSON.stringify({ completed: ['meadow', 'marsh', 'ruins', 'peaks'] }), 0);
+const data = (level) => ({ heroes: at(level), meta: createMetaProgress(), campaign, heroId });
+
+try {
+  const dialog = document.querySelector('#camp');
+  const camp = new HeroCamp(document.querySelector('#campBody'), {
+    onSelectHero() {}, onSpendTalent() {}, onResetTalents() {}, onBuyMeta() {},
+  });
+  // Лагерь закрыт: герой 5-го уровня, затем уровень растёт до 6 после пройденного уровня кампании.
+  camp.update(data(5));
+  check(!document.querySelector('#campReveal'), 'Первый показ не вспыхивает');
+  check(document.querySelector('.camp-portrait').dataset.tier === 'adept', 'Портрет 5-го уровня — Adept');
+  camp.update(data(6));
+  const reveal = document.querySelector('#campReveal');
+  check(reveal && reveal.textContent.includes('New look: Master'), 'Рост до 6-го уровня показывает New look: Master');
+  check(document.querySelector('.camp-portrait').dataset.tier === 'master', 'Портрет 6-го уровня — Master');
+  check(document.querySelector('.camp-portrait').classList.contains('camp-new-look'), 'Портрет подсвечен');
+  check(document.querySelector('#campLook').textContent.includes('next look at level 9: Archmage'), 'Подсказка о следующей ступени');
+  // Перерисовка (трата таланта) не создаёт вторую вспышку.
+  camp.update(data(6));
+  check(document.querySelectorAll('#campReveal').length === 1, 'Вспышка одна');
+  dialog.showModal();
+  if (shot) {
+    reveal.style.animationPlayState = 'paused';
+    reveal.style.animationDelay = '-0.5s';
+    result.hidden = true;
+  } else {
+    // Анимация доигрывает и убирает вспышку.
+    await new Promise((resolve, reject) => {
+      reveal.addEventListener('animationend', resolve);
+      setTimeout(() => reject(new Error('Вспышка не исчезла')), 6000);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    check(!document.querySelector('#campReveal'), 'Вспышка убрана после анимации');
+    check(!document.querySelector('.camp-new-look'), 'Подсветка портрета снята');
+    camp.update(data(7));
+    check(!document.querySelector('#campReveal'), 'Внутри ступени новой вспышки нет');
+    result.id = 'browser-test-passed';
+    result.textContent = 'ok';
+    await reportBrowserResult();
+  }
+} catch (error) {
+  result.id = 'browser-test-failed';
+  result.textContent = error.stack || String(error);
+  if (!shot) await reportBrowserResult(error);
+}
+</script>

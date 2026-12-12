@@ -14,6 +14,14 @@ const node = (id: string) => button(`#worldMap [data-level="${id}"]`);
 const isOn = (selector: string) => $(selector).classList.contains('on');
 const frame = () => new Promise<number>(requestAnimationFrame);
 
+/** Ждёт условие по кадрам, но не дольше заданного времени. */
+async function until(done: () => boolean, ms: number): Promise<boolean> {
+  const end = performance.now() + ms;
+  while (!done() && performance.now() < end) await frame();
+  return done();
+}
+const map = () => $('#worldMap');
+
 function check(ok: boolean, message: string): void {
   if (!ok) throw new Error(message);
 }
@@ -78,6 +86,9 @@ try {
       check($('#endStars').textContent === '★ 25 / 36', 'Финал показывает все звёзды: ' + $('#endStars').textContent);
       button('#endMapB').click();
       check(isOn('#startO') && node('peaks-3').classList.contains('cleared'), 'Из финала возвращаемся на карту');
+      check(map().dataset.dawn === 'true' && document.querySelectorAll('#worldMap .wm-freed').length === 4, 'Вся кампания: рассвет над всеми землями');
+      check(await until(() => map().dataset.journey !== 'staged' && map().dataset.journey !== 'walking', 6000) , 'Рассвет доигрывает');
+      check(node('peaks-3').classList.contains('has-trophy'), 'На месте последнего босса трофей');
       await reportBrowserResult();
     }
   } else if (!sessionStorage.getItem('campaign-test-reload')) {
@@ -86,6 +97,10 @@ try {
     check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
     check($('#levelCard .lc-goal').textContent === 'Survive 2:30', 'Карточка показывает цель первого уровня');
     check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
+    check(document.querySelectorAll('#worldMap .wm-region[data-state="hidden"]').length === 3, 'Три неоткрытые локации скрыты туманом');
+    check(document.querySelectorAll('#worldMap .wm-fog').length === 3, 'Над неоткрытыми локациями лежит туман');
+    check($('#worldMap .wm-label[data-region="marsh"] b').textContent === '???', 'Название скрытой локации заменено знаками вопроса');
+    check(!map().dataset.journey, 'На новом профиле анимации пути нет');
 
     button('#startB').click();
     await play('meadow-1', true);
@@ -131,6 +146,18 @@ try {
 
     button('#menuWonB').click();
     check(isOn('#startO'), 'Map возвращает на карту');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    check(reduced ? !map().dataset.journey : map().dataset.journey === 'walking', 'Герой идёт по тропе к следующему узлу: ' + map().dataset.journey);
+    if (!reduced) {
+      check(!!document.querySelector('#worldMap .wm-walker') && !!document.querySelector('#worldMap .wm-fog.clearing[data-region="marsh"]'),
+        'Идёт фигурка героя, туман над Топью рассеивается');
+      check(await until(() => map().dataset.journey === 'done', 6000), 'Анимация пути заканчивается');
+      check(!document.querySelector('#worldMap .wm-walker'), 'После пути фигурка-ходок убрана');
+    }
+    check(!document.querySelector('#worldMap .wm-region[data-region="marsh"][data-state="hidden"]'), 'Топь открыта');
+    check(node('meadow-3').classList.contains('has-trophy') && node('marsh-1').classList.contains('has-campfire')
+      && node('meadow-1').classList.contains('has-flag'), 'Над пройденными узлами флаг, костёр и трофей босса');
+    check(document.querySelectorAll('#worldMap .wm-freed').length === 1, 'Луг освобождён');
     check(node('marsh-2').classList.contains('current') && node('marsh-2').getAttribute('aria-pressed') === 'true',
       'На карте выбран следующий уровень');
     node('meadow-2').click();

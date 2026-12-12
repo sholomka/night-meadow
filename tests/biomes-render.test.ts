@@ -2,6 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { BIOMES, chapterLook } from '../src/render/biomes';
 import { HERO_LIGHT, heroLightAt, heroLook } from '../src/render/hero';
 import { GROUND, luma, seenLuma } from '../src/render/horror';
+import { bakeStageTerrain } from '../src/render/stage-terrain';
+import { levelsOf, type Stage } from '../src/core/levels';
+import type { ChapterId } from '../src/core/campaign';
+
+// Записываем геометрию в мировых координатах без браузера и растеризации.
+function terrainCommands(chapter: ChapterId, stage: Stage, left: number) {
+  const commands: unknown[] = [];
+  const context = new Proxy({}, {
+    get: (_, method) => (...values: unknown[]) => {
+      commands.push([method, ...values]);
+      return { addColorStop: () => {} };
+    },
+  }) as CanvasRenderingContext2D;
+  bakeStageTerrain(context, chapter, stage, left, 0, 384);
+  return commands;
+}
+
+describe('земля этапов кампании', () => {
+  for (const { id } of Object.values(BIOMES)) {
+    it(`${id}: три разных участка у старта, вдали от логова сохраняется второй этап`, () => {
+      const plans = levelsOf(id).map(level => terrainCommands(id, level.stage, 0));
+      expect(new Set(plans.map(plan => JSON.stringify(plan))).size).toBe(3);
+      for (const x of [-1536, 1536]) {
+        expect(terrainCommands(id, 3, x)).toEqual(terrainCommands(id, 2, x));
+      }
+    });
+  }
+});
 
 describe('облик глав и героев', () => {
   it('неизвестная глава и герой рисуются как Поляна и Маг', () => {

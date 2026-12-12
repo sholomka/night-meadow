@@ -1,3 +1,5 @@
+import type { Stage } from '../core/levels';
+import { bakeStageTerrain, STAGE_LOOKS, TERRAIN_PALETTES } from './stage-terrain';
 /**
  * Земля главы. Поляна, Топь, Руины и Ледяные пики делят чанки, туман, огоньки и наблюдателей,
  * а отличаются палитрой (biomes.ts) и декором, который запекается в чанк.
@@ -37,6 +39,15 @@ const FLOWERS = ['#6a665d', '#58606b', '#683238', '#7a7466'];
 
 export class Meadow {
   private chunks = new Map<string, Chunk>();
+  private stage: Stage = 1;
+  private dusk?: { height: number; gradient: CanvasGradient };
+
+  setStage(stage: Stage): void {
+    if (this.stage === stage) return;
+    this.stage = stage;
+    this.chunks.clear();
+  }
+
   constructor(private dpr: number, private glow: GlowCache, readonly biome: Biome = BIOMES.meadow) {}
 
   /** Земля и декор. camX/camY — мировая точка в центре экрана. */
@@ -58,6 +69,18 @@ export class Meadow {
 
   /** Светящийся декор, светлячки — в аддитивном режиме поверх темноты. */
   drawGlows(g: CanvasRenderingContext2D, camX: number, camY: number, ox: number, oy: number, w: number, h: number, t: number): void {
+    if (STAGE_LOOKS[this.stage].dusk) {
+      if (this.dusk?.height !== h) {
+        const color = TERRAIN_PALETTES[this.biome.id].dusk;
+        const gradient = g.createLinearGradient(0, 0, 0, h * 0.84);
+        gradient.addColorStop(0, color + '40');
+        gradient.addColorStop(0.55, color + '19');
+        gradient.addColorStop(1, color + '00');
+        this.dusk = { height: h, gradient };
+      }
+      g.fillStyle = this.dusk.gradient;
+      g.fillRect(0, 0, w, h);
+    }
     const cx0 = Math.floor((camX - w / 2) / CHUNK);
     const cy0 = Math.floor((camY - h / 2) / CHUNK);
     const cx1 = Math.floor((camX + w / 2) / CHUNK);
@@ -181,6 +204,7 @@ export class Meadow {
     else if (this.biome.id === 'ruins') this.bakeRuins(g, cx, cy, glows);
     else if (this.biome.id === 'peaks') this.bakePeaks(g, cx, cy, glows);
     else this.bakeMeadow(g, cx, cy, glows);
+    bakeStageTerrain(g, this.biome.id, this.stage, cx * CHUNK, cy * CHUNK, CHUNK);
     return { canvas, glows };
   }
 
@@ -207,6 +231,7 @@ export class Meadow {
         const at = (shift: number) => 8 + ((h >>> shift) % (TILE - 16));
         // Пучки травы почти везде.
         for (let n = 0; n < 1 + (h % 3); n++) this.grass(g, bx + at(n * 4 + 1), by + at(n * 4 + 3), h >>> (n * 3));
+        if (h % STAGE_LOOKS[this.stage].decorStride !== 0) continue;
         const roll = (h >>> 20) % 100;
         const dx = bx + at(10), dy = by + at(14);
         if (roll < 9) this.flower(g, dx, dy, FLOWERS[h % FLOWERS.length]!, h);
@@ -252,6 +277,7 @@ export class Meadow {
         const bx = tx * TILE, by = ty * TILE;
         const at = (shift: number) => 8 + ((h >>> shift) % (TILE - 16));
         for (let n = 0; n < (h % 3); n++) this.sedge(g, bx + at(n * 4 + 1), by + at(n * 4 + 3), h >>> (n * 3));
+        if (h % STAGE_LOOKS[this.stage].decorStride !== 0) continue;
         const roll = (h >>> 20) % 100;
         const dx = bx + at(10), dy = by + at(14);
         const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
@@ -313,6 +339,7 @@ export class Meadow {
         const h = hash(cx * CHUNK_TILES + tx - 77, cy * CHUNK_TILES + ty + 191);
         const bx = tx * TILE, by = ty * TILE;
         const at = (shift: number) => 10 + ((h >>> shift) % (TILE - 20));
+        if (h % STAGE_LOOKS[this.stage].decorStride !== 0) continue;
         const roll = (h >>> 20) % 100;
         const dx = bx + at(10), dy = by + at(14);
         const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
@@ -369,6 +396,7 @@ export class Meadow {
         const at = (shift: number) => 8 + ((h >>> shift) % (TILE - 16));
         // Снежная крупа и заструги почти везде.
         for (let n = 0; n < 1 + (h % 3); n++) this.sastrugi(g, bx + at(n * 4 + 1), by + at(n * 4 + 3), h >>> (n * 3));
+        if (h % STAGE_LOOKS[this.stage].decorStride !== 0) continue;
         const roll = (h >>> 20) % 100;
         const dx = bx + at(10), dy = by + at(14);
         const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
