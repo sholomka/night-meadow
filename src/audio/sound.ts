@@ -4,6 +4,7 @@
  */
 import type { GameEvent } from '../core/types';
 import { Ambience } from './ambience';
+import { cueKey, type MusicCue } from './score';
 import type { Tension } from './tension';
 import { RateLimiter, SOUND_MIN_GAP, pickSounds, type SoundId } from './limiter';
 
@@ -121,12 +122,15 @@ export class SoundPlayer {
 
   /** Громкость музыки на паузе и экране выбора улучшения. */
   static readonly HOLD_LEVEL = 0.45;
+  /** Постоянная затухания старой темы при смене локации, этапа или начале боя с боссом, секунды. */
+  static readonly CROSSFADE = 0.9;
 
   /**
    * `hold` — игра остановилась (пауза, выбор улучшения): музыка продолжает играть тише,
    * без сердцебиения и шёпота, и не начинается заново.
+   * `cue` — какая тема должна звучать; при её смене старая тема плавно уступает новой.
    */
-  setTension(input: Tension | null, hold = false): void {
+  setTension(input: Tension | null, hold = false, cue?: MusicCue): void {
     const ctx = this.ctx;
     if (hold && this.ambience && this.on && this.volume && ctx?.state === 'running') {
       this.ambience.setDuck(SoundPlayer.HOLD_LEVEL);
@@ -138,7 +142,11 @@ export class SoundPlayer {
       this.ambience = null;
       return;
     }
-    this.ambience ??= new Ambience(ctx, this.mix!, this.noise!);
+    if (this.ambience && cue && cueKey(this.ambience.cue) !== cueKey(cue)) {
+      this.ambience.stop(SoundPlayer.CROSSFADE);
+      this.ambience = null;
+    }
+    this.ambience ??= new Ambience(ctx, this.mix!, this.noise!, cue);
     this.ambience.setDuck(1);
     const t = ctx.currentTime;
     const bus = this.ambience.bus;

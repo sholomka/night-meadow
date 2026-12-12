@@ -12,6 +12,7 @@ import { HeroCamp } from './ui/hero-camp';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { nearbyDanger } from './audio/tension';
+import { musicCue } from './audio/score';
 import { chooseUpgrade, createGame, step, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
@@ -586,7 +587,8 @@ function frame(now: number): void {
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
   const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
   sound.setTension(state?.phase === 'playing' && !document.hidden
-    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null, hold);
+    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null,
+    hold, state ? musicCue(state) : undefined);
   requestAnimationFrame(frame);
 }
 

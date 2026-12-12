@@ -1,4 +1,4 @@
-import { BEAT_SECONDS, CHORD_BEATS, chordAt, degreeHz, motifAt } from './score';
+import { CHORD_BEATS, TRACKS, beatSeconds, trackChordAt, trackHz, trackMotifAt, type MusicCue, type Track } from './score';
 import { tensionParameters, type Tension } from './tension';
 
 const impulses = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -33,10 +33,15 @@ export class Ambience {
   private lastCutoff = NaN;
   private stopped = false;
   private duck = 1;
+  private readonly track: Track;
+  private readonly beatLength: number;
 
   constructor(private ctx: BaseAudioContext, output: AudioNode, private noise: AudioBuffer,
+    readonly cue: MusicCue = { chapterId: 'meadow', stage: 1, boss: false },
     private seed = Math.floor(Math.random() * 65536)) {
     const t = ctx.currentTime;
+    this.track = TRACKS[cue.chapterId];
+    this.beatLength = beatSeconds(this.track, cue.boss);
     this.start = t;
     this.nextWhisper = t + 22 + Math.random() * 12;
     this.bus = ctx.createGain();
@@ -69,7 +74,7 @@ export class Ambience {
     type: OscillatorType, level: number, target: AudioNode, cents = 0): void {
     const osc = this.ctx.createOscillator();
     osc.type = type;
-    osc.frequency.value = degreeHz(degree);
+    osc.frequency.value = trackHz(this.track, degree);
     osc.detune.value = cents;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, t);
@@ -85,22 +90,27 @@ export class Ambience {
   }
 
   private playBeat(beat: number, t: number): void {
-    const { bass, voices } = chordAt(beat);
+    const { track } = this;
+    const { bass, voices } = trackChordAt(track, beat);
     const chordIndex = Math.floor(beat / CHORD_BEATS);
     if (chordIndex !== this.chordIndex) {
       this.chordIndex = chordIndex;
-      const duration = BEAT_SECONDS * (CHORD_BEATS - beat % CHORD_BEATS) + 0.7;
+      const duration = this.beatLength * (CHORD_BEATS - beat % CHORD_BEATS) + 0.7;
       for (const degree of voices) {
-        this.note(t, duration, 0.85, 1.2, degree, 'triangle', 0.026, this.pad, -3);
+        this.note(t, duration, 0.85, 1.2, degree, track.pad, track.pad === 'sawtooth' ? 0.016 : 0.026, this.pad, -3);
         this.note(t, duration, 1.1, 1.4, degree, 'sawtooth', 0.009, this.pad, 4);
       }
       this.note(t, duration, 0.8, 1.3, bass, 'triangle', 0.9, this.low);
     }
-    if (beat % 2 === 0) this.note(t, 1.65, 0.16, 1.45, bass, 'sine', 0.026, this.pad);
-    const melody = motifAt(beat, this.seed);
+    // В бою с боссом бас отбивает каждую долю, вне боя — через одну.
+    if (this.cue.boss) this.note(t, 0.5, 0.02, 0.45, bass, 'triangle', 0.05, this.pad);
+    else if (beat % 2 === 0) this.note(t, 1.65, 0.16, 1.45, bass, 'sine', 0.026, this.pad);
+    const melody = trackMotifAt(track, this.cue.stage, beat, this.seed);
     if (melody !== null) {
-      this.note(t, 2.8, 0.045, 2.74, melody, 'sine', 0.062, this.bus);
-      this.note(t, 0.93, 0.035, 0.88, melody + 7, 'sine', 0.012, this.bus);
+      const octave = track.scale.length;
+      this.note(t, 2.8, 0.045, 2.74, melody, track.lead, track.lead === 'triangle' ? 0.05 : 0.062, this.bus);
+      this.note(t, 0.93, 0.035, 0.88, melody + octave, 'sine', 0.012, this.bus);
+      if (track.shimmer) this.note(t, 1.6, 0.02, 1.55, melody + 2 * octave, 'sine', 0.006, this.bus, 6);
     }
   }
 
@@ -132,9 +142,9 @@ export class Ambience {
       this.low.gain.setTargetAtTime(lowGain, t, 0.6);
     }
     // После задержки кадра пропускаем старые доли, сохраняя фазу фразы.
-    this.beat = Math.max(this.beat, Math.ceil((t - this.start - 0.12) / BEAT_SECONDS));
-    while (this.start + this.beat * BEAT_SECONDS <= t + 0.12) {
-      this.playBeat(this.beat, Math.max(t, this.start + this.beat * BEAT_SECONDS));
+    this.beat = Math.max(this.beat, Math.ceil((t - this.start - 0.12) / this.beatLength));
+    while (this.start + this.beat * this.beatLength <= t + 0.12) {
+      this.playBeat(this.beat, Math.max(t, this.start + this.beat * this.beatLength));
       this.beat++;
     }
     if (!beatInterval) this.nextHeart = 0;
@@ -156,15 +166,18 @@ export class Ambience {
     this.bus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.3);
   }
 
-  stop(): void {
+  /** `fade` — постоянная затухания в секундах: короткая при выключении, длинная при смене темы. */
+  stop(fade = 0.065): void {
     if (this.stopped) return;
     this.stopped = true;
     const t = this.ctx.currentTime;
-    this.bus.gain.setTargetAtTime(0, t, 0.065);
-    for (const source of this.voices) source.stop(t + 0.5);
+    this.bus.gain.cancelScheduledValues(t);
+    this.bus.gain.setTargetAtTime(0, t, fade);
+    const end = t + Math.max(0.5, fade * 6);
+    for (const source of this.voices) source.stop(end);
     this.drift.onended = () => {
       for (const node of [this.drift, this.depth, this.pad, this.low, this.room, this.wet, this.bus]) node.disconnect();
     };
-    this.drift.stop(t + 0.5);
+    this.drift.stop(end);
   }
 }

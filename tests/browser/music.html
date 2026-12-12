@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<pre id="result">running</pre>
+<script type='module'>
+/*
+  Музыка локаций: каждая тема рендерится в OfflineAudioContext и проверяется на слух «по цифрам».
+  Тема звучит (не тишина), её самые громкие ноты лежат в ладу темы, темы разных локаций различаются,
+  а смена темы с плавным переходом не обрывает звук.
+*/
+import { reportBrowserResult } from './report-result.ts';
+import { Ambience } from '/src/audio/ambience.ts';
+import { TRACKS } from '/src/audio/score.ts';
+
+const RATE = 22050;
+const SECONDS = 9;
+const result = document.querySelector('#result');
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+
+// Рендерит последовательность тем: [{ at, cue }]. Ambience.update вызывается каждые 50 мс.
+async function render(plan) {
+  const ctx = new OfflineAudioContext(1, RATE * SECONDS, RATE);
+  const noise = ctx.createBuffer(1, RATE, RATE);
+  let current = null;
+  const tick = (t) => {
+    const next = plan.find(p => Math.abs(p.at - t) < 1e-6);
+    if (next) {
+      current?.stop(0.9);
+      current = new Ambience(ctx, ctx.destination, noise, next.cue, 1);
+    }
+    current?.update({ hpFraction: 1, danger: 0 }, () => {}, () => {});
+  };
+  for (let t = 0.05; t < SECONDS - 0.1; t += 0.05) {
+    const at = Math.round(t * 100) / 100;
+    ctx.suspend(at).then(() => { tick(at); ctx.resume(); });
+  }
+  const done = ctx.startRendering();
+  tick(0);
+  return (await done).getChannelData(0);
+}
+
+const rms = (data, from, to) => {
+  let sum = 0;
+  for (let i = from; i < to; i++) sum += data[i] * data[i];
+  return Math.sqrt(sum / (to - from));
+};
+
+// Энергия 12 классов высоты (Гёрцель по трём октавам).
+function chroma(data) {
+  const out = new Array(12).fill(0);
+  for (let pc = 0; pc < 12; pc++) {
+    for (const octave of [3, 4, 5]) {
+      const hz = 440 * 2 ** ((12 * (octave + 1) + pc - 69) / 12);
+      const k = 2 * Math.cos(2 * Math.PI * hz / RATE);
+      let s1 = 0, s2 = 0;
+      for (let i = 0; i < data.length; i++) { const s0 = data[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+      out[pc] += s1 * s1 + s2 * s2 - k * s1 * s2;
+    }
+  }
+  return out;
+}
+const cosine = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0) / Math.hypot(...a) / Math.hypot(...b);
+
+try {
+  const chromas = {};
+  for (const id of Object.keys(TRACKS)) {
+    const data = await render([{ at: 0, cue: { chapterId: id, stage: 1, boss: false } }]);
+    check(rms(data, RATE * 2, data.length) > 0.003, `Тема ${id} почти не слышна`);
+    const c = chroma(data.subarray(RATE));
+    const track = TRACKS[id];
+    const scale = track.scale.map(s => (track.root + s) % 12);
+    const loudest = c.map((e, pc) => [e, pc]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, pc]) => pc);
+    check(loudest.every(pc => scale.includes(pc)), `Громкие ноты темы ${id} вне её лада: ${loudest}`);
+    chromas[id] = c;
+  }
+  const ids = Object.keys(chromas);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const similarity = cosine(chromas[ids[i]], chromas[ids[j]]);
+      check(similarity < 0.97, `Темы ${ids[i]} и ${ids[j]} звучат почти одинаково: ${similarity.toFixed(3)}`);
+    }
+  }
+  // Переход Поляна → бой с боссом в Руинах: звук не обрывается, к концу звучит уже новая тема.
+  const switched = await render([
+    { at: 0, cue: { chapterId: 'meadow', stage: 1, boss: false } },
+    { at: 4, cue: { chapterId: 'ruins', stage: 3, boss: true } },
+  ]);
+  for (let s = 1; s < SECONDS - 1; s += 0.5) {
+    check(rms(switched, Math.floor(s * RATE), Math.floor((s + 0.5) * RATE)) > 0.001, `Тишина в переходе на ${s} с`);
+  }
+  const tail = chroma(switched.subarray(RATE * 6));
+  check(cosine(tail, chromas.ruins) > cosine(tail, chromas.meadow), 'После перехода должна звучать тема Руин');
+  result.textContent = 'ok';
+  result.id = 'browser-test-passed';
+  await reportBrowserResult();
+} catch (error) {
+  result.id = 'browser-test-failed';
+  result.textContent = error.stack || String(error);
+  await reportBrowserResult(error);
+}
+</script>
