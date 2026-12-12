@@ -66,7 +66,7 @@ export const BOSS = {
 export const BOSS_BY_CHAPTER = {
   meadow: { hp: 55, cooldown: 2.6, angles: [0], speed: 150 },
   marsh: { hp: 70, cooldown: 3.2, angles: [-0.18, 0.18], speed: 135 },
-  ruins: { hp: 85, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
+  ruins: { hp: 75, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
   peaks: { hp: 100, cooldown: 3.4, angles: [-0.24, -0.08, 0.08, 0.24], speed: 175 },
 } as const;
 
