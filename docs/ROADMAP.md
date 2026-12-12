@@ -69,7 +69,7 @@
 Общий контракт: `src/core/levels.ts` (12 уровней: 4 локации × 3 этапа), поля `GameState.levelId` и `objective`,
 событие `levelComplete`, `CHAPTER_ENEMIES` в `config.ts`, четвёртая локация `peaks` (Frost Peaks).
 
-- [x] Цели уровней, боссы локаций, сложность этапов (`feat/level-objectives`)
-- [ ] Карта мира, заставки уровней, экран итогов уровня, переход между локациями (`feat/world-map`)
+- [x] Цели уровней, боссы локаций, сложность этапов (`feat/level-objectives`, Codex GPT-6.2 Astra)
+- [x] Карта мира, заставки уровней, экран итогов уровня, переход между локациями (`feat/world-map`, Claude Code Opus 5.5)
 - [ ] Свой облик и свои враги у каждой локации, Frost Peaks (`feat/location-art`)
 - [ ] Прокачка героев между уровнями: опыт героя и таланты (`feat/hero-talents`)
