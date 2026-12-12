@@ -42,13 +42,13 @@ export const LEVELS: readonly LevelDef[] = [
   level('meadow', 2, 'Bat Hunt', { type: 'kills', count: 250 }, 40),
   level('meadow', 3, 'The Meadow Warden', { type: 'boss', spawnAt: 126 }, 80),
   level('marsh', 1, 'Into the Fog', { type: 'survive', seconds: 180 }, 90),
-  level('marsh', 2, 'Drowned Lights', { type: 'kills', count: 350 }, 120),
+  level('marsh', 2, 'Drowned Lights', { type: 'kills', count: 185 }, 120),
   level('marsh', 3, 'Mother of the Bog', { type: 'boss', spawnAt: 132 }, 150),
   level('ruins', 1, 'Fallen Gate', { type: 'survive', seconds: 180 }, 160),
-  level('ruins', 2, 'Hall of Statues', { type: 'kills', count: 235 }, 190),
+  level('ruins', 2, 'Hall of Statues', { type: 'kills', count: 165 }, 190),
   level('ruins', 3, 'The Stone King', { type: 'boss', spawnAt: 138 }, 220),
   level('peaks', 1, 'High Pass', { type: 'survive', seconds: 210 }, 230),
-  level('peaks', 2, 'Whiteout', { type: 'kills', count: 265 }, 260),
+  level('peaks', 2, 'Whiteout', { type: 'kills', count: 220 }, 260),
   level('peaks', 3, 'Heart of Winter', { type: 'boss', spawnAt: 144 }, 290),
 ];
 
