@@ -24,7 +24,7 @@ import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
 import { Weather } from './weather';
 import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import { getLevel } from '../core/levels';
-import { heroGear } from './hero-tiers';
+import { HERO_TIERS, heroGear } from './hero-tiers';
 import { Meadow } from './meadow';
 import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
 import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
@@ -32,6 +32,12 @@ import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
 import { drawFireRing } from './fire-ring';
 
 interface FloatText { x: number; y: number; text: string; life: number }
+/** Момент, когда герой в забеге перешёл на новую ступень облика. Время — игровое. */
+interface Ascension { start: number; name: string }
+/** Длительность вспышки нового облика, секунды игрового времени. */
+const ASCENSION_LIFE = 1.8;
+/** На сколько крупнее герой с каждой ступенью облика: легенда на четверть больше ученика. */
+const HERO_TIER_SCALE = 0.06;
 /** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
@@ -66,6 +72,8 @@ export class Renderer {
   private shake = 0;
   private bossAnnouncement = 0;
   private texts: FloatText[] = [];
+  private heroTierShown = -1;
+  private ascension: Ascension | null = null;
   private bolts: Bolt[] = [];
   private effects = new Effects();
   private glow!: GlowCache;
@@ -127,6 +135,9 @@ export class Renderer {
     this.shake = 0;
     this.bossAnnouncement = 0;
     this.hero = { x: state.player.x, y: state.player.y, time: state.time, walk: 0, run: 0 };
+    // Стартовый облик забега показываем без вспышки.
+    this.heroTierShown = heroGear(state).tier;
+    this.ascension = null;
   }
 
   handleEvents(events: GameEvent[]): void {
@@ -422,9 +433,77 @@ export class Renderer {
     const look = heroLook(state.heroId);
     // Ступень облика из лагеря и разгорание по прокачке в забеге.
     const gear = heroGear(state);
+    if (this.heroTierShown >= 0 && gear.tier > this.heroTierShown) {
+      this.ascension = { start: state.time, name: HERO_TIERS[gear.tier]!.name };
+      this.effects.death(p.x, p.y, '#ffd98a', 34);
+      this.effects.death(p.x, p.y, '#cfe6ff', 26);
+    }
+    this.heroTierShown = gear.tier;
+    this.drawAscension(state, x, y);
     // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
-    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing, gear.tier);
-    return drawHero(this.g, x, y, pose, look, gear);
+    // С каждой ступенью герой чуть крупнее: рост облика заметен и в толпе. Только отрисовка, хитбокс тот же.
+    const k = 1 + HERO_TIER_SCALE * gear.tier;
+    const scaled = (light: HeroLight): HeroLight => ({ ...light, x: x + (light.x - x) * k, y: y + (light.y - y) * k });
+    if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return scaled(heroLightAt(look, x, y, p.facing, gear.tier));
+    const g = this.g;
+    g.save();
+    g.translate(x, y);
+    g.scale(k, k);
+    const light = drawHero(g, 0, 0, pose, look, gear);
+    g.restore();
+    return scaled({ ...light, x: x + light.x, y: y + light.y });
+  }
+
+  /**
+   * Новый облик в забеге: столб света, расходящееся кольцо и надпись ступени над героем.
+   * Идёт по игровому времени: пока открыт выбор улучшения, вспышка ждёт и играет после него.
+   */
+  private drawAscension(state: GameState, x: number, y: number): void {
+    const a = this.ascension;
+    if (!a) return;
+    const age = state.time - a.start;
+    if (age > ASCENSION_LIFE || age < 0) { this.ascension = null; return; }
+    const g = this.g;
+    const k = age / ASCENSION_LIFE;
+    const fade = 1 - k;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    // Столб света сверху.
+    const beam = g.createLinearGradient(x, y - 260, x, y + 20);
+    beam.addColorStop(0, 'rgba(255, 230, 160, 0)');
+    beam.addColorStop(0.7, `rgba(255, 230, 160, ${0.45 * fade})`);
+    beam.addColorStop(1, 'rgba(255, 230, 160, 0)');
+    g.fillStyle = beam;
+    const width = 26 + 30 * Math.sin(Math.min(1, k * 3) * Math.PI / 2);
+    g.fillRect(x - width / 2, y - 260, width, 280);
+    // Два расходящихся кольца.
+    for (const delay of [0, 0.18]) {
+      const t = Math.max(0, k - delay);
+      if (t <= 0) continue;
+      g.strokeStyle = `rgba(255, 217, 138, ${0.85 * (1 - t)})`;
+      g.lineWidth = 3 * (1 - t) + 1;
+      g.beginPath();
+      g.ellipse(x, y + 10, 20 + 110 * t, (20 + 110 * t) * 0.45, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+    // Надпись ступени: вылетает вверх и гаснет.
+    const rise = Math.min(1, k * 4);
+    g.save();
+    g.globalAlpha = Math.min(1, fade * 2.5) * rise;
+    g.font = 'italic 700 30px "Cormorant Garamond", Georgia, serif';
+    g.textAlign = 'center';
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(5, 6, 10, 0.85)';
+    g.fillStyle = '#ffd98a';
+    const ty = y - 58 - 18 * rise;
+    g.strokeText(`${a.name}!`, x, ty);
+    g.fillText(`${a.name}!`, x, ty);
+    g.font = '600 12px Inter, system-ui, sans-serif';
+    g.fillStyle = '#e8e2d2';
+    g.strokeText('NEW LOOK', x, ty - 28);
+    g.fillText('NEW LOOK', x, ty - 28);
+    g.restore();
   }
 
   private drawBossAura(state: GameState, ox: number, oy: number, t: number, look: BossLook): void {

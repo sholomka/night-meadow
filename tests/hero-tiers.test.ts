@@ -5,7 +5,7 @@ import { UPGRADES } from '../src/core/upgrades';
 import { FIRE_RING } from '../src/core/config';
 import { drawHero, heroLightAt } from '../src/render/hero';
 import {
-  auraStrength, BASE_GEAR, HERO_TIERS, heroGear, heroTier, moteCount, newLookText, nextHeroTier, runPower,
+  auraStrength, BASE_GEAR, HERO_TIERS, RUN_TIER_LEVELS, heroGear, heroTier, runTier, runTierBonus, moteCount, newLookText, nextHeroTier, runPower,
   tierReached, type HeroGear,
 } from '../src/render/hero-tiers';
 import { heroLookLabel, LookTracker } from '../src/ui/hero-camp';
@@ -155,5 +155,23 @@ describe('рисунок ступеней', () => {
     drawHero(base.ctx, 0, 0, pose, 'seer', gearAt(1));
     drawHero(evolved.ctx, 0, 0, pose, 'seer', gearAt(1, { lunar: true, solar: true }));
     expect(evolved.calls.length).toBeGreaterThan(base.calls.length + 10);
+  });
+
+  it('уровень забега поднимает облик на ступень на каждом пороге, не выше легенды', () => {
+    expect(runTierBonus(1)).toBe(0);
+    expect(RUN_TIER_LEVELS.map(runTierBonus)).toEqual([1, 2, 3, 4]);
+    expect(RUN_TIER_LEVELS.map(l => runTierBonus(l - 1))).toEqual([0, 1, 2, 3]);
+    expect(runTier(1, 1).id).toBe('apprentice');
+    expect(runTier(1, 4).id).toBe('adept');
+    expect(runTier(1, 9).id).toBe('master');
+    expect(runTier(3, 9).id).toBe('archmage');
+    expect(runTier(9, 30).id).toBe('legend');
+    expect(runTier(undefined, NaN).id).toBe('apprentice');
+  });
+
+  it('новичок в забеге меняет облик уже к 4-му уровню', () => {
+    const state = createGame({ seed: 3 });
+    const tiers = [1, 4, 7, 10, 14].map(level => { state.player.level = level; return heroGear(state).tier; });
+    expect(tiers).toEqual([0, 1, 2, 3, 4]);
   });
 });
