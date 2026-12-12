@@ -1,17 +1,19 @@
-import { BALANCE, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval } from '../config';
+import { BALANCE, CHAPTER_ENEMIES, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval } from '../config';
+import { difficultyTime } from '../levels';
 import { rollElite } from './elites';
 import type { Enemy, EnemyKind, GameEvent, GameState, Vec } from '../types';
 
 /** Создаёт врага. Без координат — на окружности чуть за краем экрана. */
 export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy {
-  const k = kind ?? state.rng.pick(enemyPool(state.time));
+  const time = difficultyTime(state);
+  const k = kind ?? state.rng.pick([...enemyPool(time), ...CHAPTER_ENEMIES[state.chapterId]]);
   let pos = at;
   if (!pos) {
     const angle = state.rng.range(0, Math.PI * 2);
     const dist = Math.hypot(state.view.w, state.view.h) / 2 + BALANCE.enemySpawnPadding;
     pos = { x: state.player.x + Math.cos(angle) * dist, y: state.player.y + Math.sin(angle) * dist };
   }
-  const hp = ENEMIES[k].hp * enemyHpMultiplier(state.time);
+  const hp = ENEMIES[k].hp * enemyHpMultiplier(time);
   const enemy: Enemy = {
     id: state.nextId++,
     kind: k,
@@ -33,9 +35,10 @@ export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy 
 export function updateSpawning(state: GameState, dt: number, events?: GameEvent[]): void {
   state.spawnTimer -= dt;
   while (state.spawnTimer <= 0) {
-    state.spawnTimer += spawnInterval(state.time);
+    const time = difficultyTime(state);
+    state.spawnTimer += spawnInterval(time);
     announceElite(spawnEnemy(state), events);
-    if (state.rng.next() < extraSpawnChance(state.time)) announceElite(spawnEnemy(state), events);
+    if (state.rng.next() < extraSpawnChance(time)) announceElite(spawnEnemy(state), events);
   }
 }
 

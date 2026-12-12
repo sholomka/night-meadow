@@ -1,3 +1,4 @@
+import { difficultyTime } from '../levels';
 import { ELITE, ENEMIES, SWARM, eliteChance } from '../config';
 import { rollUpgradeChoices } from '../upgrades';
 import type { Enemy, GameEvent, GameState } from '../types';
@@ -25,7 +26,7 @@ export function makeElite(e: Enemy): void {
 
 /** Бросает кубик элитности; вызывать только для врагов из обычного пула. */
 export function rollElite(state: GameState, e: Enemy): void {
-  const chance = eliteChance(state.time);
+  const chance = eliteChance(difficultyTime(state));
   if (chance <= 0 || e.kind === 'boss') return;
   if (state.rng.next() >= chance) return;
   makeElite(e);

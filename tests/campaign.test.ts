@@ -88,6 +88,16 @@ describe('Волны глав', () => {
     expect(encounter('marsh', interval).enemies).toEqual(enemies);
   });
 
+  it('в горах големы наступают с одной стороны, следующая волна меняет сторону', () => {
+    const { count, interval } = CHAPTER_WAVES.peaks;
+    for (const wave of [1, 2]) {
+      const { enemies, player, view } = encounter('peaks', wave * interval);
+      expect(enemies).toHaveLength(count);
+      const side = wave === 1 ? -1 : 1;
+      expect(enemies.every(e => e.kind === 'golem' && side * (e.x - player.x) > view.w / 2)).toBe(true);
+    }
+  });
+
   it('в Руинах големы наступают двумя рядами, чередуя оси', () => {
     const { golemsPerSide, interval } = CHAPTER_WAVES.ruins;
     for (const wave of [1, 2]) {

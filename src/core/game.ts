@@ -2,7 +2,7 @@
  * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
  * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
  */
-import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, RUN_LENGTH, SWARM, PLAYER_START, STATS_START } from './config';
+import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, SWARM, PLAYER_START, STATS_START } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
@@ -15,7 +15,7 @@ import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
-import { updateDawn } from './systems/dawn';
+import { createObjective, updateObjective } from './systems/objective';
 import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
@@ -46,8 +46,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const state: GameState = {
     chapterId: level.chapterId,
     levelId: level.id,
-    // Пока цель — прежний рассвет; задача уровней переводит её на level.goal.
-    objective: { type: 'survive', current: 0, target: RUN_LENGTH },
+    objective: createObjective(level.goal),
     heroId: options.heroId ?? 'mage',
     time: 0,
     phase: 'playing',
@@ -110,7 +109,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateBossShooting(state, d, events);
   updateBossProjectiles(state, d, events);
   if (state.phase !== 'playing') return events;
-  updateDawn(state, events);
+  updateObjective(state, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
   updateChests(state, d, events);

@@ -40,22 +40,26 @@ const level = (chapterId: ChapterId, stage: Stage, name: string, goal: LevelGoal
 export const LEVELS: readonly LevelDef[] = [
   level('meadow', 1, 'First Night', { type: 'survive', seconds: 150 }, 0),
   level('meadow', 2, 'Bat Hunt', { type: 'kills', count: 250 }, 40),
-  level('meadow', 3, 'The Meadow Warden', { type: 'boss', spawnAt: 60 }, 80),
+  level('meadow', 3, 'The Meadow Warden', { type: 'boss', spawnAt: 126 }, 80),
   level('marsh', 1, 'Into the Fog', { type: 'survive', seconds: 180 }, 90),
   level('marsh', 2, 'Drowned Lights', { type: 'kills', count: 350 }, 120),
-  level('marsh', 3, 'Mother of the Bog', { type: 'boss', spawnAt: 75 }, 150),
+  level('marsh', 3, 'Mother of the Bog', { type: 'boss', spawnAt: 132 }, 150),
   level('ruins', 1, 'Fallen Gate', { type: 'survive', seconds: 180 }, 160),
-  level('ruins', 2, 'Hall of Statues', { type: 'kills', count: 450 }, 190),
-  level('ruins', 3, 'The Stone King', { type: 'boss', spawnAt: 90 }, 220),
+  level('ruins', 2, 'Hall of Statues', { type: 'kills', count: 235 }, 190),
+  level('ruins', 3, 'The Stone King', { type: 'boss', spawnAt: 138 }, 220),
   level('peaks', 1, 'High Pass', { type: 'survive', seconds: 210 }, 230),
-  level('peaks', 2, 'Whiteout', { type: 'kills', count: 550 }, 260),
-  level('peaks', 3, 'Heart of Winter', { type: 'boss', spawnAt: 100 }, 290),
+  level('peaks', 2, 'Whiteout', { type: 'kills', count: 265 }, 260),
+  level('peaks', 3, 'Heart of Winter', { type: 'boss', spawnAt: 144 }, 290),
 ];
 
 export function getLevel(id: LevelId): LevelDef {
   const found = LEVELS.find(l => l.id === id);
   if (!found) throw new Error(`Unknown level ${id}`);
   return found;
+}
+
+export function difficultyTime(state: { levelId: LevelId; time: number }): number {
+  return state.time + getLevel(state.levelId).startDifficulty;
 }
 
 export function levelsOf(chapterId: ChapterId): LevelDef[] {

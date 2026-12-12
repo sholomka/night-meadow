@@ -14,7 +14,7 @@ function check(ok: boolean, message: string): void {
 
 async function reachDawn(): Promise<void> {
   game.gems = [];
-  game.time = RUN_LENGTH;
+  game.time = game.objective.target;
   for (let frame = 0; frame < 5 && game.phase === 'playing'; frame++) {
     await new Promise<number>(requestAnimationFrame);
   }
@@ -48,7 +48,10 @@ try {
     button('#startB').click();
     check(game.chapterId === 'ruins' && game.heroId === 'seer', 'Руины и Провидица доступны');
     await reachDawn();
-    check(button('#nextB').hidden, 'Руины завершают кампанию');
+    button('#nextB').click();
+    check(game.chapterId === 'peaks', 'Из Руин переход ведёт в горы');
+    await reachDawn();
+    check(button('#nextB').hidden, 'Горы завершают кампанию');
     sessionStorage.setItem('campaign-test-reload', '1');
     location.reload();
   } else {

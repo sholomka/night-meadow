@@ -26,30 +26,26 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ignoresCrowd: true,
   },
   boss: {
-    name: 'Meadow Warden', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
+    name: 'Meadow Warden', hp: 220, speed: 128, radius: 32, damage: 22, xp: 30, color: '#caa23e',
     ignoresCrowd: true,
     persistsOffscreen: true,
   },
 };
 
-/**
- * Страж поляны: появляется три раза за забег, стреляет медленным снарядом.
- * Своё здоровье и выстрел не используют обычный спавн и автооружие героя.
- */
 export const BOSS = {
-  /** Секунды забега, на которых появляется страж: 3-я, 6-я и 9-я минута. */
-  spawnTimes: [180, 360, 540] as const,
   spawnOffset: 80,
-  /** Множитель к базовому `ENEMIES.boss.hp` для каждого появления по порядку. */
-  hpMultiplier: [1, 1.7, 2.4] as const,
-  /** Пауза между выстрелами, секунды. */
-  shotCooldown: 2.6,
   /** Задержка перед первым выстрелом после появления. */
   firstShotDelay: 1.2,
-  projectileSpeed: 150,
   projectileLife: 4,
   projectileRadius: 8,
-  projectileDamage: 16,
+  projectileDamage: 12,
+} as const;
+
+export const BOSS_BY_CHAPTER = {
+  meadow: { hp: 55, cooldown: 2.6, angles: [0], speed: 150 },
+  marsh: { hp: 70, cooldown: 3.2, angles: [-0.18, 0.18], speed: 135 },
+  ruins: { hp: 85, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
+  peaks: { hp: 100, cooldown: 3.4, angles: [-0.24, -0.08, 0.08, 0.24], speed: 175 },
 } as const;
 
 export const GHOST_MOVEMENT = {
@@ -108,13 +104,13 @@ export const LUNAR_EVOLUTION = {
 } as const;
 
 /** Пауза между появлениями врагов: со временем короче. */
-export const spawnInterval = (t: number): number => Math.max(0.12, 0.65 - t / 150);
+export const spawnInterval = (t: number): number => Math.max(0.25, 0.85 - t / 500);
 
 /** Вероятность, что вместе с врагом появится ещё один. */
 export const extraSpawnChance = (t: number): number => (t > 30 ? 0.3 : 0);
 
 /** Враги со временем становятся крепче. */
-export const enemyHpMultiplier = (t: number): number => 1 + t / 70;
+export const enemyHpMultiplier = (t: number): number => 1 + t / 900;
 
 /** Кто может появиться в момент t. Повтор в массиве увеличивает шанс. */
 export function enemyPool(t: number): EnemyKind[] {
@@ -173,6 +169,7 @@ export const CHAPTER_ENEMIES: Record<ChapterId, readonly EnemyKind[]> = {
 };
 
 export const CHAPTER_WAVES = {
+  peaks: { interval: 32, count: 8, spacing: 48 },
   marsh: { interval: 35, ghosts: 8 },
   ruins: { interval: 45, golemsPerSide: 3, spacing: 55 },
 } as const;
