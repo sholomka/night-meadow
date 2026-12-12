@@ -77,11 +77,28 @@ export function runPower(level: number, picks: number): number {
   return Math.min(1, steps / RUN_POWER_FULL);
 }
 
-/** Облик героя для текущего забега: ступень из лагеря и разгорание по прокачке. */
+/**
+ * Уровни забега, на которых облик поднимается ещё на ступень сверх стартовой из лагеря.
+ * Так герой заметно меняется прямо в забеге, а лагерь задаёт, с какого облика он начинает.
+ */
+export const RUN_TIER_LEVELS: readonly number[] = [4, 7, 10, 14];
+
+/** Сколько ступеней облика добавил уровень забега. */
+export function runTierBonus(level: number): number {
+  const l = Number.isFinite(level) ? level : 1;
+  return RUN_TIER_LEVELS.filter(threshold => l >= threshold).length;
+}
+
+/** Ступень облика в забеге: стартовая из лагеря плюс прибавка за уровень забега, не выше легенды. */
+export function runTier(rank: unknown, level: number): HeroTier {
+  return HERO_TIERS[Math.min(HERO_TIERS.length - 1, heroTier(rank).index + runTierBonus(level))]!;
+}
+
+/** Облик героя для текущего забега: ступень (лагерь + уровень забега) и разгорание по прокачке. */
 export function heroGear(state: GameState): HeroGear {
   const picks = Object.values(state.upgradeLevels).reduce<number>((sum, n) => sum + (n ?? 0), 0);
   return {
-    tier: heroTier(state.heroRank).index,
+    tier: runTier(state.heroRank, state.player.level).index,
     power: runPower(state.player.level, picks),
     lunar: hasLunarEvolution(state),
     solar: hasSolarEvolution(state),
