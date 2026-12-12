@@ -85,12 +85,12 @@ async function checkShop(): Promise<void> {
   expect(document.querySelector('#deadO')?.classList.contains('on') === true, "Забег должен завершиться: " + game.phase + ', HP ' + game.player.hp);
   document.querySelector<HTMLButtonElement>('#menuB')!.click();
   document.querySelector<HTMLButtonElement>('#shopB')!.click();
-  const buyHeart = document.querySelector<HTMLButtonElement>('#buyHeart')!;
+  const buyHeart = document.querySelector<HTMLButtonElement>('#camp [data-meta="heart"]')!;
   expect(!buyHeart.disabled, 'За забег должно хватить золота на покупку.');
   buyHeart.click();
   const saved = JSON.parse(localStorage.getItem('night-meadow-meta') ?? '{}');
   expect(saved.levels?.heart === 1 && saved.gold < 20, 'Покупка и остаток золота должны сохраниться.');
-  document.querySelector<HTMLDialogElement>('#shop')!.close();
+  document.querySelector<HTMLDialogElement>('#camp')!.close();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
   skipIntro();
   expect(game.player.maxHp > maxHp, 'В новом забеге должно вырасти максимальное здоровье.');

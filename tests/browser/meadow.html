@@ -32,6 +32,8 @@ function buildState(kind) {
   if (params.get('chapter')) state.chapterId = params.get('chapter');
   if (params.get('hero')) state.heroId = params.get('hero');
   state.time = kind === 'boss' ? 185 : 150;
+  // Стенд отрисовки, а не уровень: цель не должна завершить сцену и остановить симуляцию.
+  state.objective.target = Infinity;
   state.player.invuln = 0;
   state.spawnTimer = Infinity;
   state.stats.projectiles = 3;
