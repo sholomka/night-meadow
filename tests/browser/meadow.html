@@ -7,7 +7,7 @@
 <!--
   Сцена графики поляны: большая толпа всех видов врагов, снаряды, клинки, молния и смерти.
   Проверяет, что кадр рисуется, свет мага теплее и ярче краёв, а 600 врагов не тормозят кадр.
-  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета; ?chapter=marsh|ruins|peaks&hero=warden|seer — глава и герой) — сцена рисуется без отчёта раннеру.
+  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета; ?chapter=marsh|ruins|peaks&hero=warden|seer — глава и герой; &rank=1..12 — уровень героя из лагеря, то есть ступень облика; &level=N — уровень забега для разгорания) — сцена рисуется без отчёта раннеру.
 -->
 <script type='module'>
 import { reportBrowserResult } from './report-result.ts';
@@ -31,6 +31,8 @@ function buildState(kind) {
   // Облик главы и героя: рендер читает поля, даже если ядро их ещё не заполнило.
   if (params.get('chapter')) state.chapterId = params.get('chapter');
   if (params.get('hero')) state.heroId = params.get('hero');
+  if (params.get('rank')) state.heroRank = Number(params.get('rank'));
+  if (params.get('level')) state.player.level = Number(params.get('level'));
   state.time = kind === 'boss' ? 185 : 150;
   // Стенд отрисовки, а не уровень: цель не должна завершить сцену и остановить симуляцию.
   state.objective.target = Infinity;

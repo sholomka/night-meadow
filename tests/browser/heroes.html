@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html, body { margin: 0; background: #07090f; } canvas { display: block; }</style>
+<canvas id="scene"></canvas>
+<!--
+  Витрина ступеней облика: три героя × пять ступеней крупным планом. Только для скриншотов.
+  Параметры: ?w=…&h=… — размер; ?run=1 — поза бега (шлейф); ?power=0..1 — разгорание в забеге;
+  ?evo=lunar,solar — знаки эволюций; ?hero=mage|warden|seer — один герой.
+-->
+<script type='module'>
+import { drawHero } from '/src/render/hero.ts';
+import { HERO_TIERS } from '/src/render/hero-tiers.ts';
+
+const params = new URLSearchParams(location.search);
+const W = Number(params.get('w')) || 960, H = Number(params.get('h')) || 600;
+const run = params.get('run') ? 1 : 0;
+const power = Number(params.get('power')) || 0;
+const evo = (params.get('evo') || '').split(',');
+const heroes = params.get('hero') ? [params.get('hero')] : ['mage', 'warden', 'seer'];
+const canvas = document.querySelector('#scene');
+const dpr = window.devicePixelRatio || 1;
+canvas.width = W * dpr; canvas.height = H * dpr;
+canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+const g = canvas.getContext('2d');
+g.scale(dpr, dpr);
+
+// Портрет: столбцы — ступени, строки — герои; на узком экране наоборот.
+const portrait = H > W;
+const cols = portrait ? heroes.length : HERO_TIERS.length;
+const rows = portrait ? HERO_TIERS.length : heroes.length;
+const cw = W / cols, ch = H / rows;
+const scale = Math.min(cw / 36, ch / 72);
+g.font = `600 ${Math.max(11, Math.round(scale * 4.5))}px Georgia, serif`;
+g.textAlign = 'center';
+for (let hi = 0; hi < heroes.length; hi++) {
+  for (const tier of HERO_TIERS) {
+    const col = portrait ? hi : tier.index, row = portrait ? tier.index : hi;
+    const cx = col * cw + cw / 2, cy = row * ch + ch * 0.64;
+    const bg = g.createRadialGradient(cx, cy + 8 * scale, 0, cx, cy, Math.min(cw, ch) * 0.6);
+    bg.addColorStop(0, '#1c2433'); bg.addColorStop(1, '#07090f');
+    g.fillStyle = bg; g.fillRect(col * cw, row * ch, cw, ch);
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    drawHero(g, 0, 0, { walk: 1.2, run, time: 1.7 + tier.index * 0.3, facing: 1 }, heroes[hi],
+      { tier: tier.index, power, lunar: evo.includes('lunar'), solar: evo.includes('solar') });
+    g.restore();
+    g.fillStyle = '#d9d3c3';
+    g.fillText(`${tier.name} (${tier.minRank}+)`, cx, row * ch + ch - 8);
+  }
+}
+</script>

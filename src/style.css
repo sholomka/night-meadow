@@ -493,3 +493,33 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 /* Пауза не нужна, пока идёт заставка или открыты итоги. */
 .view:has(#introO.on, #wonO.on, #endO.on, #deadO.on) #pauseB { display: none; }
+
+/* Ступень облика героя в лагере и вспышка «New look» при её росте. */
+.camp-look { color: var(--moon); }
+.camp-portrait[data-tier="master"] { box-shadow: 0 0 12px #e0b85a44; }
+.camp-portrait[data-tier="archmage"] { box-shadow: 0 0 16px #b080ff66; border-color: #b080ff; }
+.camp-portrait[data-tier="legend"] { box-shadow: 0 0 22px #ffd06088; border-color: #ffd060; }
+.camp-portrait.camp-new-look { animation: camp-look-pulse 1.1s ease-in-out 3; }
+.camp-reveal {
+  position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 6px; text-align: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 40%, #fff6d8ee 0%, #ffd06066 22%, #0000 60%);
+  animation: camp-reveal 2.6s ease-out forwards;
+}
+.camp-reveal b { font: italic 700 34px "Cormorant Garamond", Georgia, serif; color: #fff4d0; text-shadow: 0 0 12px #ffb040, 0 2px 0 #0008; }
+.camp-reveal small { color: #fff; font-size: 15px; text-shadow: 0 1px 2px #000; }
+@keyframes camp-reveal {
+  0% { opacity: 0; transform: scale(0.7); }
+  12% { opacity: 1; transform: scale(1.06); }
+  25% { transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes camp-look-pulse {
+  50% { box-shadow: 0 0 28px #ffd060cc; border-color: #fff0b0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camp-reveal { animation-duration: 2.6s; animation-name: camp-reveal-calm; }
+  .camp-portrait.camp-new-look { animation: none; }
+  @keyframes camp-reveal-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+}

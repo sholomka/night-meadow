@@ -209,6 +209,7 @@ export function resetTalents(progress: HeroProgress, heroId: HeroId): HeroProgre
 export function applyHeroProgress(state: GameState, progress: HeroProgress): void {
   const record = progress[state.heroId];
   if (!record) return;
+  state.heroRank = heroLevel(record);
   const t = record.talents;
   const per = HERO_PROGRESS.perLevel;
   const { player, stats } = state;

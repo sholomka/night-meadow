@@ -74,3 +74,9 @@
 - [x] Свой облик и свои враги у каждой локации, Frost Peaks (`feat/location-art`, Claude Code Opus 5.5)
 - [x] Прокачка героев между уровнями: опыт героя и таланты (`feat/hero-talents`, Claude Code Sonnet 5.5)
 - [x] Своя музыка у каждой локации и этапа, боевая версия темы с боссом, плавная смена тем (`feat/level-music`, Claude Code Opus 5.5)
+
+## Этап 7 — прохождение ощущается
+
+Общий контракт: `GameState.heroRank` (уровень героя из лагеря, 1–12) заполняет `applyHeroProgress`.
+
+- [x] Облик героя растёт с уровнем: пять ступеней (Apprentice, Adept, Master, Archmage, Legend), разгорание в забеге, знаки эволюций, вспышка «New look» в лагере (`feat/hero-tiers`, Claude Code Opus 5.5)
