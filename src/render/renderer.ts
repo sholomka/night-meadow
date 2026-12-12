@@ -23,6 +23,7 @@ import { BIOMES, chapterLook } from './biomes';
 import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
 import { Weather } from './weather';
 import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
+import { heroGear } from './hero-tiers';
 import { Meadow } from './meadow';
 import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
 import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
@@ -419,7 +420,7 @@ export class Renderer {
     const look = heroLook(state.heroId);
     // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
     if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return heroLightAt(look, x, y, p.facing);
-    return drawHero(this.g, x, y, pose, look);
+    return drawHero(this.g, x, y, pose, look, heroGear(state));
   }
 
   private drawBossAura(state: GameState, ox: number, oy: number, t: number, look: BossLook): void {

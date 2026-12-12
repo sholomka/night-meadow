@@ -58,7 +58,7 @@ const scenarios = [
     name: 'Появление и выстрел Стража на Canvas и в Web Audio',
     flags: ['--autoplay-policy=no-user-gesture-required'],
   },
-  { path: '/tests/browser/meadow.html', name: 'Ночная поляна: свет мага и толпа из 600 врагов', flags: [] },
+  { path: '/tests/browser/meadow.html?rank=12', name: 'Ночная поляна: свет мага-легенды и толпа из 600 врагов', flags: [] },
   { path: '/tests/browser/meadow.html?chapter=peaks', name: 'Ледяные пики: метель, свет мага и толпа из 600 врагов', flags: [] },
 ];
 const tempRoot = resolve(tmpdir());

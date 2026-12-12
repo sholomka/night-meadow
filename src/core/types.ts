@@ -144,6 +144,8 @@ export interface GameState {
   view: { w: number; h: number };
   fireRingTimer: number;
   fireRing?: FireRingWave;
+  /** Уровень героя из лагеря (1–12): по нему рендер выбирает ступень облика. Нет поля — значит 1. */
+  heroRank?: number;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */

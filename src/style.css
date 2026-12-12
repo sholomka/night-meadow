@@ -335,6 +335,14 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .camp-head { display: flex; gap: 14px; align-items: center; }
 .camp-portrait { position: static; inset: auto; flex: none; width: 96px; height: 104px; border: 1px solid var(--edge); border-radius: 10px; background: radial-gradient(circle at 50% 70%, #1b2230, #090b11); }
 .camp-info { display: grid; gap: 4px; flex: 1; }
+.camp-look { color: var(--moon); }
+.camp-look[role="status"] { color: var(--flame); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .camp-unlock { animation: camp-unlock 950ms ease-out; }
+  @keyframes camp-unlock {
+    20% { filter: brightness(1.7); box-shadow: 0 0 22px #ffd78c; }
+  }
+}
 .camp-level { font: italic 700 22px "Cormorant Garamond", Georgia, serif; }
 .camp-xp { width: 100%; }
 .camp-xp i { width: 0; background: linear-gradient(#cfdbe6, var(--cyan)); }

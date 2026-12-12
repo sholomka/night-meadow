@@ -31,6 +31,7 @@ function buildState(kind) {
   // Облик главы и героя: рендер читает поля, даже если ядро их ещё не заполнило.
   if (params.get('chapter')) state.chapterId = params.get('chapter');
   if (params.get('hero')) state.heroId = params.get('hero');
+  if (params.has('rank')) state.heroRank = Number(params.get('rank'));
   state.time = kind === 'boss' ? 185 : 150;
   // Стенд отрисовки, а не уровень: цель не должна завершить сцену и остановить симуляцию.
   state.objective.target = Infinity;

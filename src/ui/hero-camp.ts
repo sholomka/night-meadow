@@ -9,12 +9,14 @@ import {
 } from '../core/hero-progress';
 import { metaUpgradeCost, type MetaProgress, type MetaUpgradeId } from '../core/systems/meta';
 import { drawHero } from '../render/hero';
+import { BASE_GEAR, heroTier, newLookText, type HeroTier } from '../render/hero-tiers';
 
 export interface CampData {
   heroes: HeroProgress;
   meta: MetaProgress;
   campaign: CampaignProgress;
   heroId: HeroId;
+  newLook: boolean;
 }
 
 export interface CampHandlers {
@@ -31,14 +33,14 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): 
   return node;
 }
 
-function drawPortrait(canvas: HTMLCanvasElement, heroId: HeroId): void {
+function drawPortrait(canvas: HTMLCanvasElement, heroId: HeroId, tier: HeroTier): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.save();
-  g.translate(canvas.width / 2, canvas.height * 0.72);
-  g.scale(2.4, 2.4);
-  drawHero(g, 0, 0, { walk: 0, run: 0, time: 0, facing: 1 }, heroId);
+  g.translate(canvas.width / 2, canvas.height * 0.68);
+  g.scale(1.95, 1.95);
+  drawHero(g, 0, 0, { walk: 0, run: 0, time: 0, facing: 1 }, heroId, { ...BASE_GEAR, tier: tier.index });
   g.restore();
 }
 
@@ -97,7 +99,8 @@ export class HeroCamp {
     portrait.width = 120;
     portrait.height = 130;
     portrait.setAttribute('aria-hidden', 'true');
-    drawPortrait(portrait, heroId);
+    const tier = heroTier(xp.level);
+    drawPortrait(portrait, heroId, tier);
 
     const info = h('div', 'camp-info');
     const name = HEROES.find((x) => x.id === heroId)!;
@@ -112,7 +115,12 @@ export class HeroCamp {
     const pointsText = h('div', 'camp-points', `Talent points: ${points}`);
     pointsText.id = 'campPoints';
     pointsText.dataset.points = String(points);
-    info.append(level, bar, xpText, pointsText, h('small', '', name.description));
+    const look = h('div', 'camp-look', data.newLook ? newLookText(tier) : tier.name);
+    if (data.newLook) {
+      portrait.classList.add('camp-unlock');
+      look.setAttribute('role', 'status');
+    }
+    info.append(level, look, bar, xpText, pointsText, h('small', '', name.description));
     const head = h('div', 'camp-head');
     head.append(portrait, info);
 

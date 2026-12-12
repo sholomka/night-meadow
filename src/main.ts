@@ -9,6 +9,7 @@ import {
   serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
 } from './core/hero-progress';
 import { HeroCamp } from './ui/hero-camp';
+import { tierReached } from './render/hero-tiers';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { nearbyDanger } from './audio/tension';
@@ -107,6 +108,7 @@ function saveMeta(): void {
 let heroProgressRaw: string | null = null;
 try { heroProgressRaw = localStorage.getItem(HERO_PROGRESS_KEY); } catch { /* хранилище недоступно */ }
 let heroProgress = parseHeroProgress(heroProgressRaw);
+const pendingLooks = new Set<HeroId>();
 
 function saveHeroProgress(): void {
   try { localStorage.setItem(HERO_PROGRESS_KEY, serializeHeroProgress(heroProgress)); } catch { /* хранилище недоступно */ }
@@ -137,12 +139,12 @@ const heroCamp = new HeroCamp($('campBody'), {
 });
 
 /** Обновляет кнопку лагеря и, если он нужен, содержимое экрана. */
-function updateShop(): void {
+function updateShop(campVisible = camp.open): void {
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId });
+  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId, newLook: campVisible && pendingLooks.delete(heroId) });
 }
-shopButton.addEventListener('click', () => { updateShop(); camp.showModal(); });
+shopButton.addEventListener('click', () => { updateShop(true); camp.showModal(); });
 updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
@@ -207,6 +209,7 @@ function awardHero(events: GameEvent[]): void {
   const stars = done && done.type === 'levelComplete' ? done.stars : 1;
   lastHeroAward = awardHeroXp(heroProgress, state.heroId, { stars, kills: state.kills, levelId: state.levelId });
   heroProgress = lastHeroAward.progress;
+  if (tierReached(lastHeroAward.levelBefore, lastHeroAward.levelAfter)) pendingLooks.add(state.heroId);
   saveHeroProgress();
   updateShop();
   const notice = heroLevelUpNotice(lastHeroAward);
