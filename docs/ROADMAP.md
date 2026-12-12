@@ -71,5 +71,5 @@
 
 - [x] Цели уровней, боссы локаций, сложность этапов (`feat/level-objectives`, Codex GPT-6.2 Astra)
 - [x] Карта мира, заставки уровней, экран итогов уровня, переход между локациями (`feat/world-map`, Claude Code Opus 5.5)
-- [ ] Свой облик и свои враги у каждой локации, Frost Peaks (`feat/location-art`)
-- [ ] Прокачка героев между уровнями: опыт героя и таланты (`feat/hero-talents`)
+- [x] Свой облик и свои враги у каждой локации, Frost Peaks (`feat/location-art`, Claude Code Opus 5.5)
+- [x] Прокачка героев между уровнями: опыт героя и таланты (`feat/hero-talents`, Claude Code Sonnet 5.5)
