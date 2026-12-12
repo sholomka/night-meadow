@@ -2,8 +2,13 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, META_BALANCE } from './core/config';
-import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES } from './core/config';
+import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
+import {
+  awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
+  serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
+} from './core/hero-progress';
+import { HeroCamp } from './ui/hero-camp';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { nearbyDanger } from './audio/tension';
@@ -64,46 +69,53 @@ const META_KEY = 'night-meadow-meta';
 let metaPref: string | null = null;
 try { metaPref = localStorage.getItem(META_KEY); } catch { /* хранилище недоступно */ }
 let meta = parseMetaProgress(metaPref);
-const shop = $<HTMLDialogElement>('shop');
+const camp = $<HTMLDialogElement>('camp');
 const shopButton = $<HTMLButtonElement>('shopB');
-const shopUpgrades = [
-  { id: 'heart', button: $<HTMLButtonElement>('buyHeart') },
-  { id: 'speed', button: $<HTMLButtonElement>('buySpeed') },
-] satisfies { id: MetaUpgradeId; button: HTMLButtonElement }[];
 
 function saveMeta(): void {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* хранилище недоступно */ }
 }
 
-function updateShop(): void {
-  shopButton.textContent = `Shop · ${meta.gold} gold`;
-  $('gold').textContent = `Gold: ${meta.gold}`;
-  for (const { id, button } of shopUpgrades) {
-    const upgrade = META_BALANCE.upgrades[id];
-    const level = meta.levels[id];
-    const cost = metaUpgradeCost(meta, id);
-    const atMax = level >= upgrade.maxLevel;
-    const bonus = id === 'heart'
-      ? `+${META_BALANCE.upgrades.heart.hpPerLevel} health`
-      : `+${100 * META_BALANCE.upgrades.speed.speedPerLevel}% speed`;
-    button.textContent = atMax
-      ? `${upgrade.name} · max`
-      : `${upgrade.name} ${level}/${upgrade.maxLevel} · ${bonus} · ${cost} gold`;
-    button.disabled = atMax || meta.gold < cost;
-  }
+// Прогресс героев (опыт и таланты) живёт в своём ключе.
+let heroProgressRaw: string | null = null;
+try { heroProgressRaw = localStorage.getItem(HERO_PROGRESS_KEY); } catch { /* хранилище недоступно */ }
+let heroProgress = parseHeroProgress(heroProgressRaw);
+
+function saveHeroProgress(): void {
+  try { localStorage.setItem(HERO_PROGRESS_KEY, serializeHeroProgress(heroProgress)); } catch { /* хранилище недоступно */ }
 }
 
-for (const { id, button } of shopUpgrades) {
-  button.addEventListener('click', () => {
+const heroCamp = new HeroCamp($('campBody'), {
+  onSelectHero(id) { heroId = id; renderCampaign(); updateShop(); },
+  onSpendTalent(id, talent) {
+    const next = spendTalent(heroProgress, id, talent);
+    if (next === heroProgress) return;
+    heroProgress = next;
+    saveHeroProgress();
+    updateShop();
+  },
+  onResetTalents(id) {
+    heroProgress = resetTalents(heroProgress, id);
+    saveHeroProgress();
+    updateShop();
+  },
+  onBuyMeta(id) {
     const next = buyMetaUpgrade(meta, id);
     if (next === meta) return;
     meta = next;
     saveMeta();
     updateShop();
     renderCampaign();
-  });
+  },
+});
+
+/** Обновляет кнопку лагеря и, если он нужен, содержимое экрана. */
+function updateShop(): void {
+  const points = talentPoints(heroProgress[heroId]);
+  shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
+  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId });
 }
-shopButton.addEventListener('click', () => shop.showModal());
+shopButton.addEventListener('click', () => { updateShop(); camp.showModal(); });
 updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
@@ -152,7 +164,30 @@ function toggleSound(): void {
 }
 
 /** События шага получают и рендерер, и звук. */
+/**
+ * Опыт герою за пройденный уровень. Новое событие levelComplete несёт звёзды; старая победа по
+ * рассвету (только victory) засчитывается как одна звезда — запасной путь.
+ */
+let lastHeroAward: HeroAward | null = null;
+/** Тексты наград героя за последний уровень: для карточки итогов. Пусто, если уровень не пройден. */
+export function heroRewardLines(): string[] {
+  return lastHeroAward ? heroAwardLines(lastHeroAward) : [];
+}
+function awardHero(events: GameEvent[]): void {
+  if (!state) return;
+  const done = events.find((e) => e.type === 'levelComplete');
+  if (!done && !events.some((e) => e.type === 'victory')) return;
+  const stars = done && done.type === 'levelComplete' ? done.stars : 1;
+  lastHeroAward = awardHeroXp(heroProgress, state.heroId, { stars, kills: state.kills, levelId: state.levelId });
+  heroProgress = lastHeroAward.progress;
+  saveHeroProgress();
+  updateShop();
+  const notice = heroLevelUpNotice(lastHeroAward);
+  if (notice) showBanner(notice);
+}
+
 function dispatch(events: GameEvent[]): void {
+  awardHero(events);
   runStats.record(events);
   announce(events);
   renderer.handleEvents(events);
@@ -233,7 +268,7 @@ function startRun(chapter: ChapterId = chapterId): void {
   runChapter = chapter;
   lastPhase = null;
   shownChoices = null;
-  state = createGame({ view: size, meta, chapterId: chapter, heroId, campaign });
+  state = createGame({ view: size, meta, heroProgress, chapterId: chapter, heroId, campaign });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
@@ -354,6 +389,7 @@ function finishRun(s: GameState): void {
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
   }
   nextStage = null;
+  if (s.phase !== 'won') lastHeroAward = null;
   const unlockSum = $('unlockSum');
   unlockSum.hidden = true;
   if (s.phase === 'won') {
@@ -365,6 +401,7 @@ function finishRun(s: GameState): void {
       ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `chapter ${c.name}`),
     ];
     if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} health forever`);
+    found.push(...heroRewardLines());
     if (found.length) { unlockSum.textContent = `Reward: ${found.join(', ')}.`; unlockSum.hidden = false; }
     nextStage = nextChapter(s.chapterId);
     const done = nextStage === null;
@@ -466,7 +503,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soun
 document.addEventListener('visibilitychange', () => { if (document.hidden) sound.setTension(null); });
 
 addEventListener('keydown', (e) => {
-  if (settings.open || shop.open) return;
+  if (settings.open || camp.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.

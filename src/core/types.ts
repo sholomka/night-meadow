@@ -41,6 +41,8 @@ export interface Stats {
   /** Уровень цепной молнии; 0 — оружия нет. */
   lightningLevel: number;
   fireRingLevel: number;
+  /** Шанс критического удара (двойной урон), 0..1. */
+  critChance: number;
 }
 
 export interface Enemy extends Vec {

@@ -325,3 +325,33 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .boosts { color: var(--dim); font-size: 13px; }
 .unlock { color: #ffe2a3; font-weight: 600; }
 @media (pointer: coarse) { .choice { min-height: 44px; } }
+
+/* Лагерь: прокачка героев и общие улучшения. */
+.camp { width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.camp-heroes { display: flex; gap: 6px; flex-wrap: wrap; }
+.camp-hero { flex: 1; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel-glass); color: var(--ink); font: inherit; cursor: pointer; }
+.camp-hero[aria-selected="true"] { border-color: var(--blood); box-shadow: 0 0 10px #8f1d2466; }
+.camp-hero:disabled { opacity: 0.45; cursor: default; }
+.camp-head { display: flex; gap: 14px; align-items: center; }
+.camp-portrait { position: static; inset: auto; flex: none; width: 96px; height: 104px; border: 1px solid var(--edge); border-radius: 10px; background: radial-gradient(circle at 50% 70%, #1b2230, #090b11); }
+.camp-info { display: grid; gap: 4px; flex: 1; }
+.camp-level { font: italic 700 22px "Cormorant Garamond", Georgia, serif; }
+.camp-xp { width: 100%; }
+.camp-xp i { width: 0; background: linear-gradient(#cfdbe6, var(--cyan)); }
+.camp-points { color: var(--flame); font-weight: 600; }
+.camp-info small, .camp-talent small { color: var(--dim); font-size: 13px; }
+.camp-tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: start; }
+.camp-branch { display: grid; gap: 6px; }
+.camp-talent { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; text-align: left; padding: 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel-glass); color: var(--ink); font: inherit; cursor: pointer; }
+.camp-talent small { grid-column: 1 / -1; }
+.camp-talent .lv { color: var(--cyan); font-size: 13px; }
+.camp-talent:not(:disabled):hover { border-color: var(--cyan); }
+.camp-talent:disabled { opacity: 0.6; cursor: default; }
+.camp-talent[data-level]:not([data-level="0"]) { border-color: var(--moon); }
+.camp-shop { display: grid; gap: 8px; }
+@media (max-width: 560px) {
+  .camp { padding: 14px; }
+  .camp-tree { grid-template-columns: 1fr; }
+  .camp-branch { grid-template-columns: 1fr 1fr; }
+  .camp-branch .sec { grid-column: 1 / -1; }
+}

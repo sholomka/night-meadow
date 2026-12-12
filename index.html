@@ -58,7 +58,7 @@
           <button class="go" id="startB">Start</button>
           <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
           <div class="menu-actions">
-            <button class="snd" id="shopB" type="button">Shop</button>
+            <button class="snd" id="shopB" type="button">Camp</button>
             <button class="snd" id="settingsB" type="button">Settings</button>
           </div>
         </div>
@@ -110,14 +110,8 @@
       <button class="go">Done</button>
     </form>
   </dialog>
-  <dialog id="shop" class="settings" aria-labelledby="shopTitle">
-    <form method="dialog">
-      <h2 id="shopTitle">Shop</h2>
-      <output id="gold"></output>
-      <button class="snd" id="buyHeart" type="button"></button>
-      <button class="snd" id="buySpeed" type="button"></button>
-      <button class="go">Done</button>
-    </form>
+  <dialog id="camp" class="settings camp" aria-labelledby="campTitle">
+    <form method="dialog" id="campBody"></form>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
