@@ -8,7 +8,10 @@ export interface Vec {
   y: number;
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'golem' | 'ghost' | 'boss';
+export type EnemyKind =
+  | 'slime' | 'bat' | 'golem' | 'ghost' | 'boss'
+  // Враги своих локаций: см. CHAPTER_ENEMIES в config.ts.
+  | 'rotcap' | 'lurker' | 'gargoyle' | 'wraith' | 'iceGolem';
 
 export interface Player extends Vec {
   hp: number;

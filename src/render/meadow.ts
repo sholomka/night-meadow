@@ -1,5 +1,5 @@
 /**
- * Земля главы. Поляна, Топь и Руины делят чанки, туман, огоньки и наблюдателей,
+ * Земля главы. Поляна, Топь, Руины и Ледяные пики делят чанки, туман, огоньки и наблюдателей,
  * а отличаются палитрой (biomes.ts) и декором, который запекается в чанк.
  *
  * Ночная поляна: холодная мёртвая трава, могильные камни, блуждающие огоньки,
@@ -179,6 +179,7 @@ export class Meadow {
     g.fillRect(0, 0, CHUNK, CHUNK);
     if (this.biome.id === 'marsh') this.bakeMarsh(g, cx, cy, glows);
     else if (this.biome.id === 'ruins') this.bakeRuins(g, cx, cy, glows);
+    else if (this.biome.id === 'peaks') this.bakePeaks(g, cx, cy, glows);
     else this.bakeMeadow(g, cx, cy, glows);
     return { canvas, glows };
   }
@@ -321,8 +322,176 @@ export class Meadow {
         else if (roll < 19) this.runeStone(g, dx, dy, h, wx, wy, glows);
         else if (roll < 21) this.mushrooms(g, dx, dy, h, wx, wy, glows);
         else if (roll < 23) this.twigs(g, dx, dy, h);
+        else if (roll < 25) this.brazier(g, dx, dy, h, wx, wy, glows);
       }
     }
+  }
+
+  /**
+   * Ледяные пики: синеватый наст с сугробами, лёд с трещинами, тёмные проталины скал,
+   * заснеженные ели, валуны в снежных шапках и голубые кристаллы, что светятся во тьме.
+   */
+  private bakePeaks(g: CanvasRenderingContext2D, cx: number, cy: number, glows: GlowPoint[]): void {
+    // Сугробы, лёд и проталины; соседние тайлы за краем — чтобы пятна не обрывались на стыке.
+    for (let ty = -1; ty <= CHUNK_TILES; ty++) {
+      for (let tx = -1; tx <= CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx - 1409, cy * CHUNK_TILES + ty + 6113);
+        const px = tx * TILE + (h % TILE), py = ty * TILE + ((h >>> 6) % TILE);
+        const rx = 28 + (h >>> 12) % 34, ry = 13 + (h >>> 16) % 14, rot = ((h >>> 3) % 6) * 0.5;
+        const kind = h % 7;
+        if (kind === 0) {
+          // Лёд: гладкое бледно-голубое окно с бликом и трещиной.
+          g.fillStyle = 'rgba(96, 140, 180, 0.2)';
+          g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, TAU); g.fill();
+          g.strokeStyle = 'rgba(200, 230, 255, 0.16)'; g.lineWidth = 1.4;
+          g.beginPath(); g.ellipse(px, py, rx * 0.8, ry * 0.7, rot, Math.PI * 1.1, Math.PI * 1.6); g.stroke();
+          g.strokeStyle = 'rgba(210, 236, 255, 0.14)'; g.lineWidth = 0.8;
+          g.beginPath();
+          g.moveTo(px - rx * 0.5, py - 2); g.lineTo(px - 3, py + 3); g.lineTo(px + rx * 0.3, py - 4);
+          g.moveTo(px - 3, py + 3); g.lineTo(px + 2, py + ry * 0.6);
+          g.stroke();
+        } else if (kind === 1 || kind === 2) {
+          // Сугроб: мягкое светлое пятно наста без резкого края и светлый гребень, на который ложится луна.
+          this.softBlob(g, px, py, rx * 1.3, ry * 1.3, rot, '170, 192, 220', 0.26);
+          this.softBlob(g, px - rx * 0.15, py - ry * 0.25, rx * 0.7, ry * 0.45, rot, '220, 232, 246', 0.2);
+        } else if (kind === 3 || kind === 4) {
+          // Проталина: тёмная каменистая земля.
+          g.fillStyle = 'rgba(4, 6, 12, 0.3)';
+          g.beginPath(); g.ellipse(px, py, rx * 0.7, ry * 0.8, rot, 0, TAU); g.fill();
+        }
+      }
+    }
+
+    for (let ty = 0; ty < CHUNK_TILES; ty++) {
+      for (let tx = 0; tx < CHUNK_TILES; tx++) {
+        const h = hash(cx * CHUNK_TILES + tx - 1409, cy * CHUNK_TILES + ty + 6113);
+        const bx = tx * TILE, by = ty * TILE;
+        const at = (shift: number) => 8 + ((h >>> shift) % (TILE - 16));
+        // Снежная крупа и заструги почти везде.
+        for (let n = 0; n < 1 + (h % 3); n++) this.sastrugi(g, bx + at(n * 4 + 1), by + at(n * 4 + 3), h >>> (n * 3));
+        const roll = (h >>> 20) % 100;
+        const dx = bx + at(10), dy = by + at(14);
+        const wx = cx * CHUNK + dx, wy = cy * CHUNK + dy;
+        // Ель высокая: ставим основание в нижнюю часть тайла, чтобы макушка не резалась краем чанка.
+        if (roll < 9) this.pine(g, dx, by + 40 + ((h >>> 14) % 6), h);
+        else if (roll < 15) this.snowRock(g, dx, dy, h);
+        else if (roll < 18) this.iceCrystals(g, dx, dy, h, wx, wy, glows);
+        else if (roll < 22) this.frozenShrub(g, dx, dy, h);
+        else if (roll < 24) this.stone(g, dx, dy, 2 + (h % 4));
+      }
+    }
+  }
+
+  /** Мягкое пятно без резкого края: радиальный градиент, растянутый в эллипс. rgb — «r, g, b». */
+  private softBlob(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot: number, rgb: string, alpha: number): void {
+    g.save();
+    g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    grad.addColorStop(0.6, `rgba(${rgb}, ${alpha * 0.6})`);
+    grad.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  /** Заструги: короткие светлые штрихи наста, наметённые ветром в одну сторону. */
+  private sastrugi(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.strokeStyle = h % 2 ? 'rgba(200, 218, 238, 0.22)' : 'rgba(160, 186, 214, 0.2)';
+    g.lineWidth = 1.2; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 2; i++) {
+      const len = 5 + ((h >>> (i + 4)) % 6);
+      g.moveTo(x - len + i * 3, y + i * 3); g.lineTo(x + len + i * 3, y + i * 3 - 1.5);
+    }
+    g.stroke();
+  }
+
+  /** Заснеженная ель: тёмные ярусы хвои, на каждом снежная полоса. */
+  private pine(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const height = 24 + (h % 9), width = 10 + ((h >>> 3) % 4);
+    g.fillStyle = 'rgba(2, 4, 10, 0.5)';
+    g.beginPath(); g.ellipse(x + 4, y + 1, width + 4, 3.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#2a2018';
+    g.fillRect(x - 1.2, y - 4, 2.4, 5);
+    const tiers = 3;
+    for (let i = 0; i < tiers; i++) {
+      const top = y - 4 - height * (i + 1) / tiers - 3;
+      const base = y - 4 - height * i / tiers;
+      const w = width * (1 - i * 0.26);
+      g.fillStyle = i % 2 ? '#1a2a2a' : '#152424';
+      g.beginPath(); g.moveTo(x - w, base); g.lineTo(x, top); g.lineTo(x + w, base); g.closePath(); g.fill();
+      // Снег на ярусе: светлая кромка по верхней грани.
+      g.fillStyle = 'rgba(214, 228, 244, 0.75)';
+      g.beginPath();
+      g.moveTo(x - w * 0.75, base - 1); g.lineTo(x, top + 1.5); g.lineTo(x + w * 0.4, base - 2.5);
+      g.lineTo(x - w * 0.1, base - 3.5);
+      g.closePath(); g.fill();
+    }
+  }
+
+  /** Валун со снежной шапкой. */
+  private snowRock(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    const r = 5 + (h % 5);
+    g.fillStyle = 'rgba(2, 4, 10, 0.5)';
+    g.beginPath(); g.ellipse(x + 2, y + r * 0.5, r * 1.4, r * 0.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#323844';
+    g.beginPath();
+    g.moveTo(x - r * 1.2, y + r * 0.4); g.lineTo(x - r, y - r * 0.5); g.lineTo(x - r * 0.2, y - r * 0.9);
+    g.lineTo(x + r * 0.8, y - r * 0.6); g.lineTo(x + r * 1.2, y + r * 0.4);
+    g.closePath(); g.fill();
+    g.fillStyle = '#4a5262';
+    g.beginPath(); g.moveTo(x + r * 0.2, y - r * 0.8); g.lineTo(x + r * 0.8, y - r * 0.6); g.lineTo(x + r * 1.1, y + r * 0.3); g.lineTo(x + r * 0.3, y); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(222, 234, 248, 0.85)';
+    g.beginPath();
+    g.moveTo(x - r * 1.05, y - r * 0.35); g.lineTo(x - r * 0.2, y - r * 0.95); g.lineTo(x + r * 0.8, y - r * 0.62);
+    g.quadraticCurveTo(x, y - r * 0.35, x - r * 1.05, y - r * 0.35);
+    g.fill();
+  }
+
+  /** Голубые кристаллы льда: светятся холодным светом поверх темноты. */
+  private iceCrystals(g: CanvasRenderingContext2D, x: number, y: number, h: number, wx: number, wy: number, glows: GlowPoint[]): void {
+    g.fillStyle = 'rgba(2, 4, 10, 0.45)';
+    g.beginPath(); g.ellipse(x + 1, y + 1, 8, 2.5, 0, 0, TAU); g.fill();
+    const count = 2 + (h % 3);
+    for (let i = 0; i < count; i++) {
+      const px = x + (i - count / 2) * 3.5 + ((h >>> i) % 3);
+      const height = 6 + ((h >>> (i + 3)) % 8);
+      const lean = (((h >>> (i + 7)) % 5) - 2) * 0.8;
+      g.fillStyle = i % 2 ? '#7fb8de' : '#a8d8f4';
+      g.beginPath(); g.moveTo(px - 2, y); g.lineTo(px + lean, y - height); g.lineTo(px + 2, y); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(240, 250, 255, 0.7)';
+      g.beginPath(); g.moveTo(px - 0.6, y - 1); g.lineTo(px + lean * 0.9, y - height + 1); g.lineTo(px, y - 1); g.closePath(); g.fill();
+    }
+    glows.push({ x: wx, y: wy - 5, r: 15, color: '#7fc8ff', seed: h % 100 });
+  }
+
+  /** Обмёрзший куст: голые ветки в инее. */
+  private frozenShrub(g: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+    g.strokeStyle = '#3a3a44'; g.lineWidth = 1.2; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      const tx = x + i * 3 + ((h >>> (i + 4)) % 3) - 1, ty = y - 7 - ((h >>> (i + 6)) % 5);
+      g.moveTo(x + i * 0.8, y); g.lineTo(tx, ty);
+      g.moveTo((x + tx) / 2, (y + ty) / 2); g.lineTo((x + tx) / 2 + i * 1.5, (y + ty) / 2 - 3);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(214, 232, 250, 0.5)'; g.lineWidth = 0.7; g.stroke();
+  }
+
+  /** Жаровня руин: каменная чаша на ножках, в ней тлеют угли, вокруг тёплый отсвет. */
+  private brazier(g: CanvasRenderingContext2D, x: number, y: number, h: number, wx: number, wy: number, glows: GlowPoint[]): void {
+    g.fillStyle = 'rgba(2, 2, 5, 0.55)';
+    g.beginPath(); g.ellipse(x + 2, y + 1, 9, 3, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#2b2830'; g.lineWidth = 1.6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 3, y - 6); g.moveTo(x + 5, y); g.lineTo(x + 3, y - 6); g.moveTo(x, y + 1); g.lineTo(x, y - 6); g.stroke();
+    g.fillStyle = '#3c3946';
+    g.beginPath(); g.moveTo(x - 8, y - 9); g.lineTo(x + 8, y - 9); g.lineTo(x + 5, y - 5); g.lineTo(x - 5, y - 5); g.closePath(); g.fill();
+    g.fillStyle = '#6a2a14';
+    g.beginPath(); g.ellipse(x, y - 9, 7, 2, 0, 0, TAU); g.fill();
+    g.fillStyle = '#ff8a3a';
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x - 4 + i * 2.6, y - 9.3 + (i % 2) * 0.6, 0.9, 0, TAU); g.fill(); }
+    glows.push({ x: wx, y: wy - 11, r: 22, color: h % 3 ? '#ff7a2a' : '#ffa040', seed: h % 100 });
   }
 
   /** Низкая осока на кочках. */

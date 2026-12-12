@@ -7,12 +7,13 @@
 <!--
   Сцена графики поляны: большая толпа всех видов врагов, снаряды, клинки, молния и смерти.
   Проверяет, что кадр рисуется, свет мага теплее и ярче краёв, а 600 врагов не тормозят кадр.
-  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета; ?chapter=marsh|ruins&hero=warden|seer — глава и герой) — сцена рисуется без отчёта раннеру.
+  Для скриншотов: ?shot=crowd|boss|quiet|bats|lowhp (и ?w=428&h=926 для портрета; ?chapter=marsh|ruins|peaks&hero=warden|seer — глава и герой) — сцена рисуется без отчёта раннеру.
 -->
 <script type='module'>
 import { reportBrowserResult } from './report-result.ts';
 import { createGame, step } from '/src/core/game.ts';
 import { spawnEnemy } from '/src/core/systems/spawning.ts';
+import { CHAPTER_ENEMIES } from '/src/core/config.ts';
 import { Renderer } from '/src/render/renderer.ts';
 
 const params = new URLSearchParams(location.search);
@@ -42,7 +43,9 @@ function buildState(kind) {
   const count = kind === 'quiet' ? 14 : kind === 'boss' ? 60 : kind === 'bats' ? 120 : 600;
   // Враги из обычного пула — по кольцу; затем подтягиваем их ближе, чтобы толпа была в кадре.
   for (let i = 0; i < count; i++) spawnEnemy(state);
-  const kinds = kind === 'bats' ? ['bat'] : ['slime', 'bat', 'golem', 'ghost'];
+  // В толпе и враги своей локации: их рисунок тоже должен укладываться в бюджет кадра.
+  const local = CHAPTER_ENEMIES[state.chapterId] ?? [];
+  const kinds = kind === 'bats' ? ['bat'] : ['slime', 'bat', 'golem', 'ghost', ...local, ...local];
   state.enemies.forEach((enemy, i) => {
     enemy.kind = kinds[i % kinds.length];
     const a = (i * 2.399) % (Math.PI * 2);
