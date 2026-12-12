@@ -62,9 +62,21 @@ export const BIOMES: Record<ChapterId, Biome> = {
     wispRarity: 29,
     night: '7, 5, 11',
   },
+  // Заготовка облика Frost Peaks: настоящую палитру и декор задаёт задача графики локаций.
+  peaks: {
+    id: 'peaks',
+    ground: '#161a20',
+    fog: '#c8d8ea',
+    fogDensity: 1.1,
+    fogDrift: 14,
+    wisp: '#9fd0ff',
+    wispCore: '#f2f8ff',
+    wispRarity: 21,
+    night: '6, 8, 12',
+  },
 };
 
 /** Приводит произвольное значение chapterId к известному облику; по умолчанию — поляна. */
 export function chapterLook(id: unknown): ChapterId {
-  return id === 'marsh' || id === 'ruins' ? id : 'meadow';
+  return id === 'marsh' || id === 'ruins' || id === 'peaks' ? id : 'meadow';
 }

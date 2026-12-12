@@ -13,7 +13,7 @@ describe('Кампания', () => {
   it('открывает главы и героев парами после победы в предыдущей главе', () => {
     let progress = parseCampaign(null, 0);
     expect(completeChapter(progress, 'ruins')).toBe(progress);
-    expect(CHAPTERS.map(c => nextChapter(c.id))).toEqual(['marsh', 'ruins', null]);
+    expect(CHAPTERS.map(c => nextChapter(c.id))).toEqual(['marsh', 'ruins', 'peaks', null]);
     for (const [index, chapter] of CHAPTERS.entries()) {
       expect(CHAPTERS.filter(c => isChapterUnlocked(progress, c.id))).toEqual(CHAPTERS.slice(0, index + 1));
       expect(HEROES.filter(h => isHeroUnlocked(progress, h.id))).toEqual(HEROES.slice(0, index + 1));
@@ -23,7 +23,7 @@ describe('Кампания', () => {
       expect(completeChapter(progress, chapter.id)).toBe(progress);
       expect(parseCampaign(JSON.stringify(progress), 0)).toEqual(progress);
     }
-    expect(progress.completed).toEqual(['meadow', 'marsh', 'ruins']);
+    expect(progress.completed).toEqual(['meadow', 'marsh', 'ruins', 'peaks']);
   });
 
   it('восстанавливает победу старой версии и нормализует сохранение', () => {

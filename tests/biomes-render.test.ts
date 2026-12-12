@@ -23,8 +23,8 @@ describe('облик глав и героев', () => {
   it('у каждой главы своя палитра, а земля не темнее и не светлее поляны заметно', () => {
     const grounds = new Set(Object.values(BIOMES).map((b) => b.ground));
     const wisps = new Set(Object.values(BIOMES).map((b) => b.wisp));
-    expect(grounds.size).toBe(3);
-    expect(wisps.size).toBe(3);
+    expect(grounds.size).toBe(Object.keys(BIOMES).length);
+    expect(wisps.size).toBe(Object.keys(BIOMES).length);
     for (const b of Object.values(BIOMES)) {
       expect(Math.abs(luma(b.ground) - luma(GROUND))).toBeLessThan(4);
       // Враг средней яркости на краю света всё ещё отличим от земли главы.

@@ -2,6 +2,7 @@
  * Все числа баланса живут здесь. Меняете сложность — меняйте этот файл,
  * а не системы.
  */
+import type { ChapterId } from './campaign';
 import type { EnemyKind, Stats } from './types';
 
 export interface EnemyDef {
@@ -159,6 +160,17 @@ export const META_BALANCE = {
 export const RUN_LENGTH = 600;
 
 export const CAMPAIGN_HP_PER_CHAPTER = 5;
+
+/**
+ * Враги, которые встречаются только в своей локации: подмешиваются к общему пулу.
+ * Задача графики локаций добавляет сюда новых врагов, задача уровней — подмешивает их в спавн.
+ */
+export const CHAPTER_ENEMIES: Record<ChapterId, readonly EnemyKind[]> = {
+  meadow: [],
+  marsh: [],
+  ruins: [],
+  peaks: [],
+};
 
 export const CHAPTER_WAVES = {
   marsh: { interval: 35, ghosts: 8 },

@@ -5,6 +5,8 @@ import { updateSwarm } from './swarm';
 
 export function updateChapterEncounters(state: GameState, previousTime: number, events: GameEvent[]): void {
   if (state.chapterId === 'meadow') return updateSwarm(state, events);
+  // Своих волн у Frost Peaks пока нет: их добавит задача уровней.
+  if (state.chapterId === 'peaks') return;
   const { interval } = CHAPTER_WAVES[state.chapterId];
   if (state.time >= RUN_LENGTH || Math.floor(previousTime / interval) === Math.floor(state.time / interval)) return;
 

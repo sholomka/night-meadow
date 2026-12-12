@@ -2,9 +2,10 @@
  * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
  * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
  */
-import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, SWARM, PLAYER_START, STATS_START } from './config';
+import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, RUN_LENGTH, SWARM, PLAYER_START, STATS_START } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
+import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
 import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
 import type { GameEvent, GameState, Input } from './types';
@@ -27,6 +28,8 @@ export { timeToDawn } from './systems/dawn';
 const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning' } as const;
 
 export interface CreateGameOptions {
+  /** Уровень кампании. Если задан, локация берётся из него, а chapterId игнорируется. */
+  levelId?: LevelId;
   chapterId?: ChapterId;
   heroId?: HeroId;
   campaign?: CampaignProgress;
@@ -38,8 +41,13 @@ export interface CreateGameOptions {
 export function createGame(options: CreateGameOptions = {}): GameState {
   const wins = CHAPTERS.filter(chapter => options.campaign?.completed.includes(chapter.id)).length;
   const startingHp = PLAYER_START.hp + wins * CAMPAIGN_HP_PER_CHAPTER;
+  const level = options.levelId ? getLevel(options.levelId)
+    : LEVELS.find(l => l.chapterId === (options.chapterId ?? 'meadow'))!;
   const state: GameState = {
-    chapterId: options.chapterId ?? 'meadow',
+    chapterId: level.chapterId,
+    levelId: level.id,
+    // Пока цель — прежний рассвет; задача уровней переводит её на level.goal.
+    objective: { type: 'survive', current: 0, target: RUN_LENGTH },
     heroId: options.heroId ?? 'mage',
     time: 0,
     phase: 'playing',
