@@ -1,59 +1,153 @@
 import '../../src/main';
 import { RUN_LENGTH } from '../../src/core/config';
+import { LEVEL_PROGRESS_KEY, LEVELS } from '../../src/core/levels';
 import { game } from './upgrade-cards-fixture';
 import { reportBrowserResult } from './report-result';
 
-const button = (selector: string) => {
-  const element = document.querySelector<HTMLButtonElement>(selector);
-  if (!element) throw new Error('Нет кнопки ' + selector);
+const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error('Нет элемента ' + selector);
   return element;
 };
+const button = (selector: string) => $<HTMLButtonElement>(selector);
+const node = (id: string) => button(`#worldMap [data-level="${id}"]`);
+const isOn = (selector: string) => $(selector).classList.contains('on');
+const frame = () => new Promise<number>(requestAnimationFrame);
+
 function check(ok: boolean, message: string): void {
   if (!ok) throw new Error(message);
 }
 
-async function reachDawn(): Promise<void> {
+/** Нажимает Play на карте: появляется заставка, время уровня стоит. */
+async function play(levelId: string, transition: boolean): Promise<void> {
+  check(isOn('#introO'), `Перед уровнем ${levelId} должна идти заставка`);
+  check(game.levelId === levelId, `Ожидался уровень ${levelId}, запущен ${game.levelId}`);
+  check($('#introO').classList.contains('transition') === transition,
+    `Переход между локациями перед ${levelId}: ожидалось ${transition}`);
+  // Кристалл из фикстуры не нужен: проверяем поток кампании, а не выбор улучшений.
   game.gems = [];
-  game.time = RUN_LENGTH;
-  for (let frame = 0; frame < 5 && game.phase === 'playing'; frame++) {
-    await new Promise<number>(requestAnimationFrame);
-  }
-  check(game.phase === 'won', 'Рассвет должен завершить главу');
+  await frame();
+  await frame();
+  check(game.time === 0, 'Во время заставки время уровня не идёт');
 }
+
+/** Победа на уровне. Пока цели уровней в другой ветке, фазу выставляем вручную. */
+async function win(hpShare: number): Promise<void> {
+  game.player.hp = game.player.maxHp * hpShare;
+  game.phase = 'won';
+  for (let i = 0; i < 5 && !isOn('#wonO'); i++) await frame();
+  check(isOn('#wonO'), 'После победы должен открыться экран итогов уровня');
+}
+
+const litStars = () => document.querySelectorAll('#wonStars .lit').length;
+const saved = () => JSON.parse(localStorage.getItem(LEVEL_PROGRESS_KEY) ?? '{}').stars ?? {};
 
 try {
   if (location.search.includes('legacy')) {
     if (!sessionStorage.getItem('legacy-seeded')) {
       localStorage.removeItem('night-meadow-campaign');
+      localStorage.removeItem(LEVEL_PROGRESS_KEY);
       localStorage.setItem('night-meadow-best', String(RUN_LENGTH));
       sessionStorage.setItem('legacy-seeded', '1');
       location.reload();
     } else {
       check(!button('#heroes [data-id=warden]').disabled, 'Старая победа открывает Стражницу');
+      check(node('meadow-3').classList.contains('cleared'), 'Старая глава засчитывается на карте');
+      check(node('marsh-1').classList.contains('current'), 'Победитель старой версии стоит у входа в Топь');
       button('#startB').click();
-      check(game.chapterId === 'marsh', 'Победитель старой версии продолжает в Топи');
+      check(game.chapterId === 'marsh' && game.levelId === 'marsh-1', 'Победитель старой версии продолжает в Топи');
+      check(saved()['meadow-1'] === 1, 'Перенесённый прогресс сохраняется в новом ключе');
+      await reportBrowserResult();
+    }
+  } else if (location.search.includes('finale')) {
+    if (!sessionStorage.getItem('finale-seeded')) {
+      const stars = Object.fromEntries(LEVELS.slice(0, -1).map(l => [l.id, 2]));
+      localStorage.setItem(LEVEL_PROGRESS_KEY, JSON.stringify({ stars }));
+      sessionStorage.setItem('finale-seeded', '1');
+      location.reload();
+    } else {
+      check(node('peaks-3').classList.contains('current'), 'Последний уровень открыт и текущий');
+      check(button('#heroes [data-id=seer]').disabled === false, 'Все герои открыты');
+      button('#startB').click();
+      await play('peaks-3', true);
+      $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+      await win(1);
+      check(button('#nextB').textContent === 'Epilogue', 'После последнего уровня Next ведёт к финалу');
+      button('#nextB').click();
+      check(isOn('#endO'), 'Финальный экран кампании');
+      check($('#endStars').textContent === '★ 25 / 36', 'Финал показывает все звёзды: ' + $('#endStars').textContent);
+      button('#endMapB').click();
+      check(isOn('#startO') && node('peaks-3').classList.contains('cleared'), 'Из финала возвращаемся на карту');
       await reportBrowserResult();
     }
   } else if (!sessionStorage.getItem('campaign-test-reload')) {
-    check(button('#chapters [data-id="marsh"]').disabled, 'Топь закрыта в новой кампании');
+    // Новая кампания: открыт только первый уровень.
+    check(node('marsh-1').disabled && node('meadow-2').disabled, 'Дальние уровни закрыты');
+    check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
+    check($('#levelCard .lc-goal').textContent === 'Survive 2:30', 'Карточка показывает цель первого уровня');
+    check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
+
     button('#startB').click();
-    await reachDawn();
-    check(!button('#nextB').hidden, 'На Поляне должен открыться переход');
+    await play('meadow-1', true);
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    check(!isOn('#introO'), 'Клик пропускает заставку');
+    await frame();
+    await frame();
+    check(game.time > 0, 'После заставки уровень идёт');
+    await win(1);
+    check(litStars() === 3, 'Полное здоровье даёт три звезды');
+    check(saved()['meadow-1'] === 3, 'Звёзды уровня сохраняются');
+    check(button('#nextB').textContent === 'Next level', 'Next ведёт к следующему этапу');
+
     button('#nextB').click();
-    check(game.chapterId === 'marsh', 'Переход ведёт в Топь');
-    await reachDawn();
+    await play('meadow-2', false);
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+    check(!isOn('#introO'), 'Клавиша пропускает заставку');
+    await win(0.5);
+    check(litStars() === 2, 'Половина здоровья — две звезды');
+
+    button('#againWonB').click();
+    await play('meadow-2', false);
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    await win(1);
+    check(saved()['meadow-2'] === 3, 'Повтор улучшает лучший результат');
+    check([...document.querySelectorAll('#rewards li')].some(li => li.textContent === 'New best: 3 stars'), 'Награда за новый рекорд');
+
+    button('#nextB').click();
+    await play('meadow-3', false);
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    await win(0.2);
+    const rewards = [...document.querySelectorAll('#rewards li')].map(li => li.textContent);
+    check(rewards.includes('New hero: Warden') && rewards.includes('New location: Marsh'),
+      'Пройденная локация открывает героя и новую локацию: ' + rewards.join(', '));
+    check(button('#nextB').textContent === 'Next · Marsh', 'Next ведёт в новую локацию');
+
+    button('#nextB').click();
+    await play('marsh-1', true);
+    check(game.chapterId === 'marsh' && $('#introO').dataset.chapter === 'marsh', 'Переход ведёт в Топь');
+    check($('.intro-chapter').textContent === 'Chapter 2 — Marsh', 'Крупная надпись главы при переходе');
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    await win(1);
+
     button('#menuWonB').click();
-    button('#chapters [data-id="ruins"]').click();
-    button('#heroes [data-id="seer"]').click();
+    check(isOn('#startO'), 'Map возвращает на карту');
+    check(node('marsh-2').classList.contains('current') && node('marsh-2').getAttribute('aria-pressed') === 'true',
+      'На карте выбран следующий уровень');
+    node('meadow-2').click();
+    check($('#levelCard .lc-name').textContent === 'Bat Hunt' && button('#startB').textContent === 'Replay',
+      'Карточка пройденного уровня предлагает повтор');
+    button('#heroes [data-id="warden"]').click();
     button('#startB').click();
-    check(game.chapterId === 'ruins' && game.heroId === 'seer', 'Руины и Провидица доступны');
-    await reachDawn();
-    check(button('#nextB').hidden, 'Руины завершают кампанию');
+    check(game.levelId === 'meadow-2' && game.heroId === 'warden', 'Выбранные уровень и герой запускаются');
     sessionStorage.setItem('campaign-test-reload', '1');
     location.reload();
   } else {
-    check(!button('#chapters [data-id="ruins"]').disabled, 'Пройденные главы доступны после перезагрузки');
-    check(!button('#heroes [data-id="seer"]').disabled, 'Открытые герои сохраняются');
+    check(node('meadow-3').classList.contains('cleared') && node('marsh-1').classList.contains('cleared'),
+      'Пройденные уровни сохраняются после перезагрузки');
+    check(node('meadow-1').querySelector('.wm-stars')?.textContent === '★★★', 'Звёзды видны на узле');
+    check(node('marsh-2').classList.contains('current') && node('marsh-3').disabled, 'Текущий уровень после перезагрузки');
+    check(!button('#heroes [data-id="warden"]').disabled, 'Открытые герои сохраняются');
+    check($('#starTotal').textContent === '★ 10 / 36', 'Общий счёт звёзд: ' + $('#starTotal').textContent);
     await reportBrowserResult();
   }
 } catch (error) {

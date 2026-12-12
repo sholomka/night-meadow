@@ -5,8 +5,10 @@
 import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, SWARM, PLAYER_START, STATS_START } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
+import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
 import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
+import { applyHeroProgress, type HeroProgress } from './hero-progress';
 import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
@@ -14,7 +16,7 @@ import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
-import { updateDawn } from './systems/dawn';
+import { createObjective, updateObjective } from './systems/objective';
 import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
@@ -27,19 +29,27 @@ export { timeToDawn } from './systems/dawn';
 const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning' } as const;
 
 export interface CreateGameOptions {
+  /** Уровень кампании. Если задан, локация берётся из него, а chapterId игнорируется. */
+  levelId?: LevelId;
   chapterId?: ChapterId;
   heroId?: HeroId;
   campaign?: CampaignProgress;
   seed?: number;
   meta?: MetaProgress;
+  /** Таланты героев: применяются к новому забегу после мета-улучшений. */
+  heroProgress?: HeroProgress;
   view?: { w: number; h: number };
 }
 
 export function createGame(options: CreateGameOptions = {}): GameState {
   const wins = CHAPTERS.filter(chapter => options.campaign?.completed.includes(chapter.id)).length;
   const startingHp = PLAYER_START.hp + wins * CAMPAIGN_HP_PER_CHAPTER;
+  const level = options.levelId ? getLevel(options.levelId)
+    : LEVELS.find(l => l.chapterId === (options.chapterId ?? 'meadow'))!;
   const state: GameState = {
-    chapterId: options.chapterId ?? 'meadow',
+    chapterId: level.chapterId,
+    levelId: level.id,
+    objective: createObjective(level.goal),
     heroId: options.heroId ?? 'mage',
     time: 0,
     phase: 'playing',
@@ -80,6 +90,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     state.upgradeLevels[weapon] = 1;
   }
   if (options.meta) applyMetaUpgrades(state, options.meta);
+  if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   return state;
 }
 
@@ -102,7 +113,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateBossShooting(state, d, events);
   updateBossProjectiles(state, d, events);
   if (state.phase !== 'playing') return events;
-  updateDawn(state, events);
+  updateObjective(state, events);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
   updateChests(state, d, events);

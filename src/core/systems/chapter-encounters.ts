@@ -1,4 +1,4 @@
-import { BALANCE, CHAPTER_WAVES, RUN_LENGTH } from '../config';
+import { BALANCE, CHAPTER_WAVES } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { spawnEnemy } from './spawning';
 import { updateSwarm } from './swarm';
@@ -6,9 +6,18 @@ import { updateSwarm } from './swarm';
 export function updateChapterEncounters(state: GameState, previousTime: number, events: GameEvent[]): void {
   if (state.chapterId === 'meadow') return updateSwarm(state, events);
   const { interval } = CHAPTER_WAVES[state.chapterId];
-  if (state.time >= RUN_LENGTH || Math.floor(previousTime / interval) === Math.floor(state.time / interval)) return;
+  if (Math.floor(previousTime / interval) === Math.floor(state.time / interval)) return;
 
   const { x, y } = state.player;
+  if (state.chapterId === 'peaks') {
+    const { count, spacing } = CHAPTER_WAVES.peaks;
+    const side = Math.floor(state.time / interval) % 2 === 1 ? -1 : 1;
+    const edge = x + side * (state.view.w / 2 + BALANCE.enemySpawnPadding);
+    for (let i = 0; i < count; i++) {
+      spawnEnemy(state, 'golem', { x: edge, y: y + (i - (count - 1) / 2) * spacing });
+    }
+    return;
+  }
   if (state.chapterId === 'marsh') {
     const radius = Math.hypot(state.view.w, state.view.h) / 2 + BALANCE.enemySpawnPadding;
     const rotation = state.rng.range(0, 2 * Math.PI);

@@ -19,6 +19,13 @@ function expectCards(choices: UpgradeId[], round: string): void {
     `${round}: ожидалось «${expected.join(' / ')}», показано «${actual.join(' / ')}».`);
 }
 
+/** Заставка уровня держит время на месте: пропускаем её кликом. */
+function skipIntro(): void {
+  const intro = document.querySelector<HTMLElement>('#introO')!;
+  expect(intro.classList.contains('on'), 'Перед уровнем должна идти заставка.');
+  intro.dispatchEvent(new PointerEvent('pointerdown'));
+}
+
 function checkSettings(): void {
   const settings = document.querySelector<HTMLDialogElement>('#settings')!;
   const volume = document.querySelector<HTMLInputElement>('#volume')!;
@@ -34,6 +41,7 @@ function checkSettings(): void {
 async function checkUpgradeCards(): Promise<void> {
   checkSettings();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
+  skipIntro();
   await new Promise<number>(requestAnimationFrame);
 
   expect(overlay.classList.contains('on') && game.player.level === 2, 'Ожидался первый выбор на 2-м уровне.');
@@ -77,13 +85,14 @@ async function checkShop(): Promise<void> {
   expect(document.querySelector('#deadO')?.classList.contains('on') === true, "Забег должен завершиться: " + game.phase + ', HP ' + game.player.hp);
   document.querySelector<HTMLButtonElement>('#menuB')!.click();
   document.querySelector<HTMLButtonElement>('#shopB')!.click();
-  const buyHeart = document.querySelector<HTMLButtonElement>('#buyHeart')!;
+  const buyHeart = document.querySelector<HTMLButtonElement>('#camp [data-meta="heart"]')!;
   expect(!buyHeart.disabled, 'За забег должно хватить золота на покупку.');
   buyHeart.click();
   const saved = JSON.parse(localStorage.getItem('night-meadow-meta') ?? '{}');
   expect(saved.levels?.heart === 1 && saved.gold < 20, 'Покупка и остаток золота должны сохраниться.');
-  document.querySelector<HTMLDialogElement>('#shop')!.close();
+  document.querySelector<HTMLDialogElement>('#camp')!.close();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
+  skipIntro();
   expect(game.player.maxHp > maxHp, 'В новом забеге должно вырасти максимальное здоровье.');
 }
 

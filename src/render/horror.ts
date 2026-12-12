@@ -139,6 +139,16 @@ export const CREATURE_TONES = {
   ghost: { body: '#a3c0dc', rim: '#d6e8fa', opacity: 0.6 },
   /** Страж: тёмный, но не чёрный, с кровавыми трещинами. */
   boss: { body: '#5a4a4e', rim: '#c9c2d6', opacity: 1 },
+  /** Поляна: красно-бурая шляпка ходячей поганки. */
+  rotcap: { body: '#8a5040', rim: '#e8c0a8', opacity: 1 },
+  /** Топь: тинно-зелёная шкура болотного хищника. */
+  lurker: { body: '#2f5a5c', rim: '#9fdcd0', opacity: 1 },
+  /** Руины: тёплый песчаник горгульи. */
+  gargoyle: { body: '#7a7060', rim: '#e4dccb', opacity: 1 },
+  /** Горы: ледяной полупрозрачный дух. */
+  wraith: { body: '#8ad8ea', rim: '#e4f6ff', opacity: 0.65 },
+  /** Горы: синеватый лёд голема. */
+  iceGolem: { body: '#6a90a8', rim: '#cfeaff', opacity: 1 },
 } as const;
 
 /** Цвет земли поляны: основа чанка и пятна травы. */

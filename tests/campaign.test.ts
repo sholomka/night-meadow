@@ -13,7 +13,7 @@ describe('Кампания', () => {
   it('открывает главы и героев парами после победы в предыдущей главе', () => {
     let progress = parseCampaign(null, 0);
     expect(completeChapter(progress, 'ruins')).toBe(progress);
-    expect(CHAPTERS.map(c => nextChapter(c.id))).toEqual(['marsh', 'ruins', null]);
+    expect(CHAPTERS.map(c => nextChapter(c.id))).toEqual(['marsh', 'ruins', 'peaks', null]);
     for (const [index, chapter] of CHAPTERS.entries()) {
       expect(CHAPTERS.filter(c => isChapterUnlocked(progress, c.id))).toEqual(CHAPTERS.slice(0, index + 1));
       expect(HEROES.filter(h => isHeroUnlocked(progress, h.id))).toEqual(HEROES.slice(0, index + 1));
@@ -23,7 +23,7 @@ describe('Кампания', () => {
       expect(completeChapter(progress, chapter.id)).toBe(progress);
       expect(parseCampaign(JSON.stringify(progress), 0)).toEqual(progress);
     }
-    expect(progress.completed).toEqual(['meadow', 'marsh', 'ruins']);
+    expect(progress.completed).toEqual(['meadow', 'marsh', 'ruins', 'peaks']);
   });
 
   it('восстанавливает победу старой версии и нормализует сохранение', () => {
@@ -86,6 +86,16 @@ describe('Волны глав', () => {
     const quadrants = new Set(enemies.map(e => [e.x > player.x, e.y > player.y].join(',')));
     expect(quadrants.size).toBe(4);
     expect(encounter('marsh', interval).enemies).toEqual(enemies);
+  });
+
+  it('в горах големы наступают с одной стороны, следующая волна меняет сторону', () => {
+    const { count, interval } = CHAPTER_WAVES.peaks;
+    for (const wave of [1, 2]) {
+      const { enemies, player, view } = encounter('peaks', wave * interval);
+      expect(enemies).toHaveLength(count);
+      const side = wave === 1 ? -1 : 1;
+      expect(enemies.every(e => e.kind === 'golem' && side * (e.x - player.x) > view.w / 2)).toBe(true);
+    }
   });
 
   it('в Руинах големы наступают двумя рядами, чередуя оси', () => {

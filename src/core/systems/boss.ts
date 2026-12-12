@@ -1,53 +1,52 @@
-import { BALANCE, BOSS, ENEMIES, PLAYER_START } from '../config';
+import { BALANCE, BOSS, BOSS_BY_CHAPTER, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
+import { getLevel } from '../levels';
 import { spawnEnemy } from './spawning';
 
 /** Создаёт стража поляны за краем экрана и отправляет событие появления. */
-function spawnBoss(state: GameState, index: number): Enemy {
+function spawnBoss(state: GameState): Enemy {
   const angle = state.rng.range(0, Math.PI * 2);
   const dist = Math.hypot(state.view.w, state.view.h) / 2 + BOSS.spawnOffset;
   const boss = spawnEnemy(state, 'boss', {
     x: state.player.x + Math.cos(angle) * dist,
     y: state.player.y + Math.sin(angle) * dist,
   });
-  const hp = ENEMIES.boss.hp * BOSS.hpMultiplier[index]!;
+  const hp = BOSS_BY_CHAPTER[state.chapterId].hp;
   boss.hp = hp;
   boss.maxHp = hp;
   boss.shotTimer = BOSS.firstShotDelay;
   return boss;
 }
 
-/** На 3-й, 6-й и 9-й минуте забега появляется страж поляны — один раз на отметку. */
 export function updateBossSpawning(state: GameState, events: GameEvent[]): void {
-  while (
-    state.bossSpawnIndex < BOSS.spawnTimes.length
-    && state.time >= BOSS.spawnTimes[state.bossSpawnIndex]!
-  ) {
-    const boss = spawnBoss(state, state.bossSpawnIndex);
-    state.bossSpawnIndex += 1;
-    events.push({ type: 'bossSpawn', x: boss.x, y: boss.y });
-  }
+  if (state.objective.type !== 'boss' || state.bossSpawnIndex > 0) return;
+  const { goal } = getLevel(state.levelId);
+  if (goal.type !== 'boss' || state.time < goal.spawnAt) return;
+  const boss = spawnBoss(state);
+  state.bossSpawnIndex++;
+  events.push({ type: 'bossSpawn', x: boss.x, y: boss.y });
 }
 
 /** Страж поляны периодически стреляет медленным снарядом в сторону героя. */
 export function updateBossShooting(state: GameState, dt: number, events: GameEvent[]): void {
+  const pattern = BOSS_BY_CHAPTER[state.chapterId];
   const p = state.player;
   for (const e of state.enemies) {
     if (e.dead || e.kind !== 'boss') continue;
-    e.shotTimer = (e.shotTimer ?? BOSS.shotCooldown) - dt;
+    e.shotTimer = (e.shotTimer ?? pattern.cooldown) - dt;
     if (e.shotTimer > 0) continue;
-    e.shotTimer += BOSS.shotCooldown;
+    e.shotTimer += pattern.cooldown;
 
-    const dx = p.x - e.x;
-    const dy = p.y - e.y;
-    const d = Math.hypot(dx, dy) || 1;
-    state.bossProjectiles.push({
-      x: e.x,
-      y: e.y,
-      vx: (dx / d) * BOSS.projectileSpeed,
-      vy: (dy / d) * BOSS.projectileSpeed,
-      life: BOSS.projectileLife,
-    });
+    const aim = Math.atan2(p.y - e.y, p.x - e.x);
+    for (const offset of pattern.angles) {
+      state.bossProjectiles.push({
+        x: e.x,
+        y: e.y,
+        vx: Math.cos(aim + offset) * pattern.speed,
+        vy: Math.sin(aim + offset) * pattern.speed,
+        life: BOSS.projectileLife,
+      });
+    }
     events.push({ type: 'bossShot', x: e.x, y: e.y });
   }
 }

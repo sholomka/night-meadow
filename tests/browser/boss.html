@@ -5,6 +5,7 @@
 <script type='module'>
 import { reportBrowserResult } from './report-result.ts';
 import { createGame, step } from '/src/core/game.ts';
+import { getLevel } from '/src/core/levels.ts';
 import { Renderer } from '/src/render/renderer.ts';
 import { SoundPlayer } from '/src/audio/sound.ts';
 
@@ -13,8 +14,8 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 try {
-  const state = createGame({ seed: 42, view: { w: 800, h: 500 } });
-  state.time = 179.99;
+  const state = createGame({ levelId: 'meadow-3', seed: 42, view: { w: 800, h: 500 } });
+  state.time = getLevel(state.levelId).goal.spawnAt - 0.01;
   state.player.invuln = 30;
   state.spawnTimer = Infinity;
   state.fireTimer = Infinity;
@@ -49,7 +50,7 @@ try {
 
   const beforeSpawn = audioNodes;
   const spawn = advance();
-  check(spawn.some((event) => event.type === 'bossSpawn'), 'Страж не появился на 3:00');
+  check(spawn.some((event) => event.type === 'bossSpawn'), 'Страж не появился в срок');
   const boss = state.enemies.find((enemy) => enemy.kind === 'boss');
   check(boss, 'У события нет живого босса');
   check(audioNodes > beforeSpawn, 'Событие появления не запускает звук');

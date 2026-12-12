@@ -2,6 +2,7 @@
  * Все числа баланса живут здесь. Меняете сложность — меняйте этот файл,
  * а не системы.
  */
+import type { ChapterId } from './campaign';
 import type { EnemyKind, Stats } from './types';
 
 export interface EnemyDef {
@@ -25,30 +26,48 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ignoresCrowd: true,
   },
   boss: {
-    name: 'Meadow Warden', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
+    name: 'Meadow Warden', hp: 220, speed: 128, radius: 32, damage: 22, xp: 30, color: '#caa23e',
     ignoresCrowd: true,
     persistsOffscreen: true,
   },
+  // Враги своих локаций. Обходятся общими правилами движения: отличаются только характеристиками.
+  /** Поляна: ходячая поганка, чуть быстрее слизня. */
+  rotcap: { name: 'Rotcap', hp: 4, speed: 64, radius: 12, damage: 8, xp: 2, color: '#c0604a' },
+  /** Топь: приземистый болотный хищник, крепкий и медленный. */
+  lurker: { name: 'Bog Lurker', hp: 10, speed: 46, radius: 16, damage: 12, xp: 3, color: '#4f8a62' },
+  /** Руины: каменная горгулья, крепкая и быстрая. */
+  gargoyle: { name: 'Stone Gargoyle', hp: 12, speed: 82, radius: 14, damage: 12, xp: 4, color: '#a89c84' },
+  /** Горы: ледяной дух, проходит сквозь толпу, как призрак. */
+  wraith: {
+    name: 'Frost Wraith', hp: 6, speed: 94, radius: 12, damage: 10, xp: 3, color: '#a8e0ff',
+    ignoresCrowd: true,
+  },
+  /** Горы: ледяной голем, самый крепкий из обычных врагов. */
+  iceGolem: { name: 'Ice Golem', hp: 30, speed: 34, radius: 24, damage: 20, xp: 8, color: '#8fc4e0' },
 };
 
-/**
- * Страж поляны: появляется три раза за забег, стреляет медленным снарядом.
- * Своё здоровье и выстрел не используют обычный спавн и автооружие героя.
- */
+/** Имя босса на баннере появления и в итогах: у каждой локации свой хозяин. */
+export const BOSS_NAMES: Record<ChapterId, string> = {
+  meadow: 'Meadow Warden',
+  marsh: 'Mother of the Bog',
+  ruins: 'The Stone King',
+  peaks: 'Heart of Winter',
+};
+
 export const BOSS = {
-  /** Секунды забега, на которых появляется страж: 3-я, 6-я и 9-я минута. */
-  spawnTimes: [180, 360, 540] as const,
   spawnOffset: 80,
-  /** Множитель к базовому `ENEMIES.boss.hp` для каждого появления по порядку. */
-  hpMultiplier: [1, 1.7, 2.4] as const,
-  /** Пауза между выстрелами, секунды. */
-  shotCooldown: 2.6,
   /** Задержка перед первым выстрелом после появления. */
   firstShotDelay: 1.2,
-  projectileSpeed: 150,
   projectileLife: 4,
   projectileRadius: 8,
-  projectileDamage: 16,
+  projectileDamage: 12,
+} as const;
+
+export const BOSS_BY_CHAPTER = {
+  meadow: { hp: 55, cooldown: 2.6, angles: [0], speed: 150 },
+  marsh: { hp: 70, cooldown: 3.2, angles: [-0.18, 0.18], speed: 135 },
+  ruins: { hp: 75, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
+  peaks: { hp: 100, cooldown: 3.4, angles: [-0.24, -0.08, 0.08, 0.24], speed: 175 },
 } as const;
 
 export const GHOST_MOVEMENT = {
@@ -75,6 +94,7 @@ export const STATS_START: Readonly<Stats> = {
   regen: 0,
   lightningLevel: 0,
   fireRingLevel: 0,
+  critChance: 0,
 };
 
 export const BALANCE = {
@@ -107,13 +127,13 @@ export const LUNAR_EVOLUTION = {
 } as const;
 
 /** Пауза между появлениями врагов: со временем короче. */
-export const spawnInterval = (t: number): number => Math.max(0.12, 0.65 - t / 150);
+export const spawnInterval = (t: number): number => Math.max(0.25, 0.85 - t / 500);
 
 /** Вероятность, что вместе с врагом появится ещё один. */
 export const extraSpawnChance = (t: number): number => (t > 30 ? 0.3 : 0);
 
 /** Враги со временем становятся крепче. */
-export const enemyHpMultiplier = (t: number): number => 1 + t / 70;
+export const enemyHpMultiplier = (t: number): number => 1 + t / 900;
 
 /** Кто может появиться в момент t. Повтор в массиве увеличивает шанс. */
 export function enemyPool(t: number): EnemyKind[] {
@@ -160,7 +180,19 @@ export const RUN_LENGTH = 600;
 
 export const CAMPAIGN_HP_PER_CHAPTER = 5;
 
+/**
+ * Враги, которые встречаются только в своей локации: подмешиваются к общему пулу.
+ * Задача графики локаций добавляет сюда новых врагов, задача уровней — подмешивает их в спавн.
+ */
+export const CHAPTER_ENEMIES: Record<ChapterId, readonly EnemyKind[]> = {
+  meadow: ['rotcap'],
+  marsh: ['lurker'],
+  ruins: ['gargoyle'],
+  peaks: ['wraith', 'iceGolem'],
+};
+
 export const CHAPTER_WAVES = {
+  peaks: { interval: 32, count: 8, spacing: 48 },
   marsh: { interval: 35, ghosts: 8 },
   ruins: { interval: 45, golemsPerSide: 3, spacing: 55 },
 } as const;
@@ -242,3 +274,50 @@ export const eliteChance = (t: number): number =>
   t < ELITE.startTime
     ? 0
     : Math.min(ELITE.maxChance, ELITE.baseChance + (t - ELITE.startTime) * ELITE.chancePerSecond);
+
+/** Прокачка героев между уровнями: опыт героя, очки талантов и дерево талантов. */
+export const HERO_PROGRESS = {
+  maxLevel: 12,
+  /** Опыт, нужный для перехода с уровня `level` на следующий. */
+  xpBase: 80,
+  xpPerLevel: 40,
+  /** Опыт за пройденный уровень: основа, за каждую звезду и за каждые `killsPerXp` убийств. */
+  clearXp: 50,
+  starXp: 25,
+  killsPerXp: 8,
+  /** Повторное прохождение даёт эту долю опыта. */
+  repeatMultiplier: 0.35,
+  /** Шанс критического удара умножает урон на это число. */
+  critMultiplier: 2,
+  /** Прирост за один уровень таланта. */
+  perLevel: {
+    damage: 0.08,
+    crit: 0.04,
+    cooldown: 0.04,
+    hp: 10,
+    speed: 0.03,
+    regen: 0.2,
+    magnet: 30,
+  },
+  branches: {
+    power: 'Power',
+    vitality: 'Vitality',
+    arcana: 'Arcana',
+  },
+  talents: [
+    { id: 'might', branch: 'power', name: 'Might', maxLevel: 5, description: '+8% damage per level' },
+    { id: 'precision', branch: 'power', name: 'Precision', maxLevel: 5, description: '+4% chance to deal double damage per level' },
+    { id: 'quickcast', branch: 'power', name: 'Quick Cast', maxLevel: 3, description: '-4% pause between shots per level' },
+    { id: 'vigor', branch: 'vitality', name: 'Vigor', maxLevel: 5, description: '+10 health per level' },
+    { id: 'stride', branch: 'vitality', name: 'Stride', maxLevel: 4, description: '+3% speed per level' },
+    { id: 'mending', branch: 'vitality', name: 'Mending', maxLevel: 3, description: '+0.2 health regenerated per second per level' },
+    { id: 'gatherer', branch: 'arcana', name: 'Gatherer', maxLevel: 3, description: '+30 crystal pull radius per level' },
+    { id: 'signature', branch: 'arcana', name: 'Signature', maxLevel: 2, description: '' },
+  ],
+  /** Усиление фирменного оружия героя: талант `signature`. */
+  signature: {
+    mage: { name: 'Piercing Sparks', description: 'Sparks pierce +1 enemy per level' },
+    warden: { name: 'Lunar Blades', description: '+1 lunar blade per level' },
+    seer: { name: 'Storm Conduit', description: '+1 chain lightning level per level' },
+  },
+} as const;

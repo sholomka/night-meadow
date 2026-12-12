@@ -1,5 +1,6 @@
 import type { Rng } from './rng';
 import type { ChapterId, HeroId } from './campaign';
+import type { LevelGoal, LevelId, Stars } from './levels';
 import type { UpgradeId } from './upgrades';
 
 export interface Vec {
@@ -7,7 +8,10 @@ export interface Vec {
   y: number;
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'golem' | 'ghost' | 'boss';
+export type EnemyKind =
+  | 'slime' | 'bat' | 'golem' | 'ghost' | 'boss'
+  // Враги своих локаций: см. CHAPTER_ENEMIES в config.ts.
+  | 'rotcap' | 'lurker' | 'gargoyle' | 'wraith' | 'iceGolem';
 
 export interface Player extends Vec {
   hp: number;
@@ -37,6 +41,8 @@ export interface Stats {
   /** Уровень цепной молнии; 0 — оружия нет. */
   lightningLevel: number;
   fireRingLevel: number;
+  /** Шанс критического удара (двойной урон), 0..1. */
+  critChance: number;
 }
 
 export interface Enemy extends Vec {
@@ -100,8 +106,18 @@ export interface Gem extends Vec {
 
 export type Phase = 'playing' | 'levelUp' | 'paused' | 'dead' | 'won';
 
+/** Ход цели уровня для HUD: current из target (секунды, победы или 0/1 за босса). */
+export interface Objective {
+  type: LevelGoal['type'];
+  current: number;
+  target: number;
+}
+
 export interface GameState {
   chapterId: ChapterId;
+  /** Уровень кампании; chapterId всегда совпадает с локацией этого уровня. */
+  levelId: LevelId;
+  objective: Objective;
   heroId: HeroId;
   time: number;
   phase: Phase;
@@ -147,6 +163,8 @@ export type GameEvent =
   | { type: 'lightning'; points: { x: number; y: number }[] }
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
+  /** Цель уровня выполнена; приходит вместе с victory. */
+  | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */
   | { type: 'bossSpawn'; x: number; y: number }
   /** Страж поляны выстрелил медленным снарядом. */

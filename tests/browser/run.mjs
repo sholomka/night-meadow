@@ -41,14 +41,16 @@ const server = await createServer({
     },
     transformIndexHtml(_html, { path, originalUrl }) {
       if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html') return;
-      return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
+      return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('camp-test') ? '/tests/browser/camp.ts' : originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
   }],
 });
 
 const scenarios = [
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
-  { path: '/?campaign-test', name: 'Переходы между главами кампании и сохранение героев', flags: [] },
+  { path: '/?camp-test', name: 'Лагерь: трата очка таланта сохраняется после перезагрузки', flags: [] },
+  { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
+  { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
   {
     path: '/tests/browser/boss.html',
@@ -56,6 +58,7 @@ const scenarios = [
     flags: ['--autoplay-policy=no-user-gesture-required'],
   },
   { path: '/tests/browser/meadow.html', name: 'Ночная поляна: свет мага и толпа из 600 врагов', flags: [] },
+  { path: '/tests/browser/meadow.html?chapter=peaks', name: 'Ледяные пики: метель, свет мага и толпа из 600 врагов', flags: [] },
 ];
 const tempRoot = resolve(tmpdir());
 const profilePrefix = 'night-meadow-browser-';
@@ -64,6 +67,7 @@ try {
   await server.listen();
   const { port } = server.httpServer.address();
   for (const { path, name, flags } of scenarios) {
+    if (process.env.SCENARIO && !path.includes(process.env.SCENARIO)) continue;
     const profile = await mkdtemp(join(tempRoot, profilePrefix));
     try {
       const controller = new AbortController();

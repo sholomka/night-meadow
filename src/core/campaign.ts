@@ -4,6 +4,7 @@ export const CHAPTERS = [
   { id: 'meadow', name: 'Meadow', description: 'Out in the open meadow, beware of night bat raids.' },
   { id: 'marsh', name: 'Marsh', description: 'Ghosts drift out of the fog and surround the hero.' },
   { id: 'ruins', name: 'Ruins', description: 'Two lines of golems advance from opposite sides.' },
+  { id: 'peaks', name: 'Frost Peaks', description: 'Blizzards hide the creatures of the high pass.' },
 ] as const;
 
 export const HEROES = [

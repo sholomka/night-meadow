@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, RUN_LENGTH } from '../src/core/config';
+import { RUN_LENGTH } from '../src/core/config';
 import { createGame, step, timeToDawn } from '../src/core/game';
 import { spawnEnemy } from '../src/core/systems/spawning';
 import type { GameState } from '../src/core/types';
@@ -10,7 +10,7 @@ const idle = { moveX: 0, moveY: 0 };
 function quietGame(seed = 1): GameState {
   const s = createGame({ seed });
   s.spawnTimer = Infinity;
-  s.bossSpawnIndex = BOSS.spawnTimes.length;
+  s.swarm.nextAt = Infinity;
   return s;
 }
 
@@ -19,75 +19,38 @@ describe('цель забега: дожить до рассвета', () => {
     expect(RUN_LENGTH).toBe(600);
   });
 
-  it('до RUN_LENGTH игра продолжается, ровно на RUN_LENGTH — победа', () => {
+  it.each([[100, 3], [50, 2], [15, 1]])('начисляет звёзды при %i здоровья', (hp, stars) => {
     const s = quietGame();
-    s.time = RUN_LENGTH - 0.1;
+    s.player.hp = hp;
+    s.time = s.objective.target - 0.1;
     expect(step(s, idle, 0.05)).not.toContainEqual({ type: 'victory' });
-    expect(s.phase).toBe('playing');
-
-    s.time = RUN_LENGTH - 0.05;
+    expect(s.objective.current).toBe(s.time);
+    s.time = s.objective.target - 0.01;
     const events = step(s, idle, 0.05);
     expect(s.phase).toBe('won');
-    expect(s.time).toBe(RUN_LENGTH);
+    expect(s.objective.current).toBe(s.objective.target);
     expect(events).toContainEqual({ type: 'victory' });
-    expect(events.filter((e) => e.type === 'victory')).toHaveLength(1);
-  });
-
-  it('время не уходит дальше RUN_LENGTH, даже если шаг перескочил его', () => {
-    const s = quietGame();
-    s.time = RUN_LENGTH - 0.01;
-    step(s, idle, 0.05);
-    expect(s.phase).toBe('won');
-    expect(s.time).toBe(RUN_LENGTH);
-  });
-
-  it('обычный забег шагами по 1/60 тоже приходит к победе', () => {
-    const s = quietGame();
-      let won = 0;
-    for (let i = 0; i < RUN_LENGTH * 60 + 10; i++) {
-      won += step(s, idle, 1 / 60).filter((e) => e.type === 'victory').length;
-      s.phase = s.phase === 'levelUp' ? 'playing' : s.phase;
-    }
-    expect(won).toBe(1);
-    expect(s.phase).toBe('won');
-  });
-
-  it('после победы step() ничего не меняет', () => {
-    const s = quietGame();
-    s.time = RUN_LENGTH;
-    step(s, idle, 0.05);
-    expect(s.phase).toBe('won');
-    spawnEnemy(s);
-    const before = JSON.stringify({ ...s, rng: undefined });
-    for (let i = 0; i < 10; i++) expect(step(s, { moveX: 1, moveY: 1 }, 0.05)).toEqual([]);
-    expect(JSON.stringify({ ...s, rng: undefined })).toBe(before);
-  });
-
-  it('смерть раньше RUN_LENGTH — поражение, а не победа', () => {
-    const s = quietGame();
-    s.time = RUN_LENGTH - 5;
-    spawnEnemy(s);
-    const e = s.enemies[0]!;
-    e.x = s.player.x; e.y = s.player.y;
-    s.player.hp = 1;
-    const events = step(s, idle, 0.05);
-    expect(s.phase).toBe('dead');
-    expect(events).toContainEqual({ type: 'gameOver' });
-    expect(events).not.toContainEqual({ type: 'victory' });
-    // и мёртвый герой не «доживает» до рассвета
-    s.time = RUN_LENGTH;
+    expect(events).toContainEqual({ type: 'levelComplete', levelId: s.levelId, stars });
     expect(step(s, idle, 0.05)).toEqual([]);
-    expect(s.phase).toBe('dead');
   });
 
-  it('смерть на последнем шаге важнее рассвета', () => {
+  it('охота продолжается после старого рассвета до последнего убийства', () => {
+    const s = createGame({ levelId: 'marsh-2', seed: 1 });
+    s.time = RUN_LENGTH;
+    s.kills = s.objective.target - 1;
+    step(s, idle, 0);
+    expect(s.phase).toBe('playing');
+    expect(s.objective.current).toBe(s.kills);
+    s.kills++;
+    expect(step(s, idle, 0)).toContainEqual({ type: 'levelComplete', levelId: s.levelId, stars: 3 });
+  });
+
+  it('смерть на последнем шаге важнее победы', () => {
     const s = quietGame();
-    s.time = RUN_LENGTH - 0.01;
-    spawnEnemy(s);
-    const e = s.enemies[0]!;
-    e.x = s.player.x; e.y = s.player.y;
+    s.time = s.objective.target - 0.01;
+    spawnEnemy(s, 'bat', s.player);
     s.player.hp = 1;
-    step(s, idle, 0.05);
+    expect(step(s, idle, 0.05)).toContainEqual({ type: 'gameOver' });
     expect(s.phase).toBe('dead');
   });
 

@@ -2,12 +2,17 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, META_BALANCE } from './core/config';
-import { buyMetaUpgrade, goldForRun, metaUpgradeCost, parseMetaProgress, type MetaUpgradeId } from './core/systems/meta';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES } from './core/config';
+import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
+import {
+  awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
+  serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
+} from './core/hero-progress';
+import { HeroCamp } from './ui/hero-camp';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { nearbyDanger } from './audio/tension';
-import { chooseUpgrade, createGame, step, timeToDawn, togglePause } from './core/game';
+import { chooseUpgrade, createGame, step, togglePause } from './core/game';
 import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
 import { UPGRADES, type UpgradeId } from './core/upgrades';
@@ -18,10 +23,19 @@ import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
 import { RunStats } from './ui/stats';
 import {
-  CHAPTERS, HEROES, completeChapter, isChapterUnlocked, isHeroUnlocked, nextChapter, parseCampaign,
+  CHAPTERS, HEROES, isHeroUnlocked, parseCampaign,
   type CampaignProgress, type ChapterId, type HeroId,
 } from './core/campaign';
-import { choiceViews, newlyUnlocked, validSelection } from './ui/campaign-ui';
+import { choiceViews, validSelection } from './ui/campaign-ui';
+import {
+  LEVEL_PROGRESS_KEY, getLevel, parseLevelProgress, recordLevel, toCampaign,
+  type LevelId, type LevelProgress,
+} from './core/levels';
+import { levelCard, renderLevelCard, renderWorldMap, selectNode, starTotal } from './ui/world-map';
+import { introFor, LevelIntro } from './ui/level-intro';
+import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
+import { objectiveHud } from './ui/level-hud';
+import { levelPlace } from './ui/level-text';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -35,27 +49,44 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 const view = $('view');
 const renderer = new Renderer($<HTMLCanvasElement>('c'));
 const input = new InputController(view);
-const overlays = { start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO') };
+const overlays = {
+  start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO'),
+  intro: $('introO'), end: $('endO'),
+};
 
 const BEST_KEY = 'night-meadow-best';
 let best = 0;
 try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* хранилище недоступно */ }
 
-// Прогресс кампании живёт в своём ключе. Старый рекорд переносим только при первой миграции.
+// Прогресс кампании — звёзды по уровням в LEVEL_PROGRESS_KEY. При первом запуске новой версии
+// переносим прежний прогресс глав (а он, в свою очередь, — самый старый рекорд).
 const CAMPAIGN_KEY = 'night-meadow-campaign';
+let levelRaw: string | null = null;
 let campaignRaw: string | null = null;
-try { campaignRaw = localStorage.getItem(CAMPAIGN_KEY); } catch { /* хранилище недоступно */ }
-let campaign: CampaignProgress = parseCampaign(campaignRaw, campaignRaw === null ? best : 0);
-function saveCampaign(): void {
-  try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* хранилище недоступно */ }
+try {
+  levelRaw = localStorage.getItem(LEVEL_PROGRESS_KEY);
+  campaignRaw = localStorage.getItem(CAMPAIGN_KEY);
+} catch { /* хранилище недоступно */ }
+let levels: LevelProgress = levelRaw !== null ? parseLevelProgress(levelRaw)
+  : parseLevelProgress(null, parseCampaign(campaignRaw, campaignRaw === null ? best : 0));
+function saveLevels(): void {
+  try { localStorage.setItem(LEVEL_PROGRESS_KEY, JSON.stringify(levels)); } catch { /* хранилище недоступно */ }
 }
-if (campaignRaw === null) saveCampaign();
-let chapterId: ChapterId = CHAPTERS.find(c => !campaign.completed.includes(c.id))?.id ?? 'ruins';
+if (levelRaw === null) saveLevels();
+/** Прогресс по главам выводится из уровней: открытие героев и награды за главы. */
+let campaign: CampaignProgress = toCampaign(levels);
 let heroId: HeroId = validSelection(HEROES, null, (id) => isHeroUnlocked(campaign, id));
-/** Глава текущего забега: «Ещё раз» повторяет именно её. */
-let runChapter: ChapterId = chapterId;
-/** Следующая глава после победы (null — кампания пройдена или забег не выигран). */
-let nextStage: ChapterId | null = null;
+/** Узел, выбранный на карте. */
+let selectedLevel: LevelId = selectNode(levels, null);
+/** Уровень текущего забега: Replay повторяет именно его. */
+let runLevel: LevelId = selectedLevel;
+/** Локация предыдущего забега: при смене показываем переход между локациями. */
+let lastChapter: ChapterId | null = null;
+/** Итоги последней победы: куда ведёт Next. */
+let lastResult: LevelResult | null = null;
+/** Событие levelComplete текущего забега: звёзды за уровень. */
+let completion: Extract<GameEvent, { type: 'levelComplete' }> | null = null;
+const intro = new LevelIntro($('introO'));
 
 const SOUND_KEY = 'night-meadow-sound';
 let soundPref: string | null = null;
@@ -64,46 +95,53 @@ const META_KEY = 'night-meadow-meta';
 let metaPref: string | null = null;
 try { metaPref = localStorage.getItem(META_KEY); } catch { /* хранилище недоступно */ }
 let meta = parseMetaProgress(metaPref);
-const shop = $<HTMLDialogElement>('shop');
+const camp = $<HTMLDialogElement>('camp');
 const shopButton = $<HTMLButtonElement>('shopB');
-const shopUpgrades = [
-  { id: 'heart', button: $<HTMLButtonElement>('buyHeart') },
-  { id: 'speed', button: $<HTMLButtonElement>('buySpeed') },
-] satisfies { id: MetaUpgradeId; button: HTMLButtonElement }[];
 
 function saveMeta(): void {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* хранилище недоступно */ }
 }
 
-function updateShop(): void {
-  shopButton.textContent = `Shop · ${meta.gold} gold`;
-  $('gold').textContent = `Gold: ${meta.gold}`;
-  for (const { id, button } of shopUpgrades) {
-    const upgrade = META_BALANCE.upgrades[id];
-    const level = meta.levels[id];
-    const cost = metaUpgradeCost(meta, id);
-    const atMax = level >= upgrade.maxLevel;
-    const bonus = id === 'heart'
-      ? `+${META_BALANCE.upgrades.heart.hpPerLevel} health`
-      : `+${100 * META_BALANCE.upgrades.speed.speedPerLevel}% speed`;
-    button.textContent = atMax
-      ? `${upgrade.name} · max`
-      : `${upgrade.name} ${level}/${upgrade.maxLevel} · ${bonus} · ${cost} gold`;
-    button.disabled = atMax || meta.gold < cost;
-  }
+// Прогресс героев (опыт и таланты) живёт в своём ключе.
+let heroProgressRaw: string | null = null;
+try { heroProgressRaw = localStorage.getItem(HERO_PROGRESS_KEY); } catch { /* хранилище недоступно */ }
+let heroProgress = parseHeroProgress(heroProgressRaw);
+
+function saveHeroProgress(): void {
+  try { localStorage.setItem(HERO_PROGRESS_KEY, serializeHeroProgress(heroProgress)); } catch { /* хранилище недоступно */ }
 }
 
-for (const { id, button } of shopUpgrades) {
-  button.addEventListener('click', () => {
+const heroCamp = new HeroCamp($('campBody'), {
+  onSelectHero(id) { heroId = id; renderCampaign(); updateShop(); },
+  onSpendTalent(id, talent) {
+    const next = spendTalent(heroProgress, id, talent);
+    if (next === heroProgress) return;
+    heroProgress = next;
+    saveHeroProgress();
+    updateShop();
+  },
+  onResetTalents(id) {
+    heroProgress = resetTalents(heroProgress, id);
+    saveHeroProgress();
+    updateShop();
+  },
+  onBuyMeta(id) {
     const next = buyMetaUpgrade(meta, id);
     if (next === meta) return;
     meta = next;
     saveMeta();
     updateShop();
     renderCampaign();
-  });
+  },
+});
+
+/** Обновляет кнопку лагеря и, если он нужен, содержимое экрана. */
+function updateShop(): void {
+  const points = talentPoints(heroProgress[heroId]);
+  shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
+  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId });
 }
-shopButton.addEventListener('click', () => shop.showModal());
+shopButton.addEventListener('click', () => { updateShop(); camp.showModal(); });
 updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
@@ -152,7 +190,31 @@ function toggleSound(): void {
 }
 
 /** События шага получают и рендерер, и звук. */
+/**
+ * Опыт герою за пройденный уровень. Новое событие levelComplete несёт звёзды; старая победа по
+ * рассвету (только victory) засчитывается как одна звезда — запасной путь.
+ */
+let lastHeroAward: HeroAward | null = null;
+/** Тексты наград героя за последний уровень: для карточки итогов. Пусто, если уровень не пройден. */
+export function heroRewardLines(): string[] {
+  return lastHeroAward ? heroAwardLines(lastHeroAward) : [];
+}
+function awardHero(events: GameEvent[]): void {
+  if (!state) return;
+  const done = events.find((e) => e.type === 'levelComplete');
+  if (!done && !events.some((e) => e.type === 'victory')) return;
+  const stars = done && done.type === 'levelComplete' ? done.stars : 1;
+  lastHeroAward = awardHeroXp(heroProgress, state.heroId, { stars, kills: state.kills, levelId: state.levelId });
+  heroProgress = lastHeroAward.progress;
+  saveHeroProgress();
+  updateShop();
+  const notice = heroLevelUpNotice(lastHeroAward);
+  if (notice) showBanner(notice);
+}
+
 function dispatch(events: GameEvent[]): void {
+  awardHero(events);
+  for (const e of events) if (e.type === 'levelComplete') completion = e;
   runStats.record(events);
   announce(events);
   renderer.handleEvents(events);
@@ -203,25 +265,40 @@ function renderChoices<T extends string>(
     const name = document.createElement('b');
     name.textContent = c.locked ? `\u{1F512} ${c.name}` : c.name;
     const desc = document.createElement('small');
-    desc.textContent = c.locked ? `After the ${CHAPTERS[index - 1]!.name} chapter` : c.description;
+    desc.textContent = c.locked ? `Clear ${CHAPTERS[index - 1]!.name} to unlock` : c.description;
     btn.append(name, desc);
     btn.addEventListener('click', () => onPick(c.id));
     box.appendChild(btn);
   }
 }
 
+/** Телефон в портрете: карта раскладывается сверху вниз. */
+const tallMap = matchMedia('(max-width: 600px)');
+tallMap.addEventListener('change', () => renderCampaign());
+
 function renderCampaign(): void {
-  chapterId = validSelection(CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id));
+  selectedLevel = selectNode(levels, selectedLevel);
   heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
-  renderChoices('chapters', CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id), (id) => { chapterId = id; renderCampaign(); });
+  renderWorldMap($('worldMap'), {
+    progress: levels, selected: selectedLevel, heroId, orientation: tallMap.matches ? 'tall' : 'wide',
+    onSelect: (id) => {
+      selectedLevel = id;
+      renderCampaign();
+      $('levelCard').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    },
+  });
+  const card = levelCard(levels, selectedLevel);
+  renderLevelCard($('levelCard'), card);
+  $('startB').textContent = card.playLabel;
+  const total = starTotal(levels);
+  $('starTotal').textContent = `\u2605 ${total.stars} / ${total.max}`;
   renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), (id) => { heroId = id; renderCampaign(); });
-  $('chapterLbl').textContent = `Chapters · ${campaign.completed.length} of ${CHAPTERS.length} cleared`;
   const boosts = [
     campaign.completed.length ? `Chapter reward: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} health` : '',
     meta.levels.heart ? `Heart ${meta.levels.heart}` : '',
     meta.levels.speed ? `Speed ${meta.levels.speed}` : '',
   ].filter(Boolean);
-  $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `First win in each chapter: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
+  $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `Clear all three stages of a land: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
 }
 renderCampaign();
 
@@ -229,24 +306,85 @@ function showOverlay(which: keyof typeof overlays | null): void {
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
-function startRun(chapter: ChapterId = chapterId): void {
-  runChapter = chapter;
+/**
+ * Запуск уровня: сразу создаём забег (за заставкой видна новая локация), но шаги симуляции
+ * начинаются только после заставки.
+ */
+function startRun(levelId: LevelId = selectedLevel): void {
+  runLevel = levelId;
+  selectedLevel = levelId;
   lastPhase = null;
   shownChoices = null;
-  state = createGame({ view: size, meta, chapterId: chapter, heroId, campaign });
+  completion = null;
+  state = createGame({ view: size, meta, heroProgress, levelId, heroId, campaign });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
-  showOverlay(null);
-  showBanner(CHAPTERS.find(c => c.id === chapter)!.name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
+  const view = introFor(levelId, lastChapter);
+  lastChapter = view.chapterId;
+  showOverlay('intro');
+  updateHud(state);
+  intro.show(view, () => {
+    showOverlay(null);
+    last = performance.now();
+    showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
+  });
 }
 
 function returnToMenu(): void {
+  intro.cancel();
   state = null;
   lastPhase = null;
   renderCampaign();
   showOverlay('start');
+}
+
+/** Next на экране итогов: заставка следующего уровня или финал кампании. */
+function goNext(): void {
+  if (lastResult?.next) startRun(lastResult.next);
+  else showCampaignEnd();
+}
+
+function showCampaignEnd(): void {
+  intro.cancel();
+  state = null;
+  lastPhase = null;
+  const total = starTotal(levels);
+  $('endStars').textContent = `\u2605 ${total.stars} / ${total.max}`;
+  $('endText').textContent = total.stars >= total.max
+    ? 'Every star is yours. The night will not come back.'
+    : 'The night is over. Return to the map to earn every star.';
+  renderCampaign();
+  showOverlay('end');
+}
+
+/** Экран итогов уровня: место, звёзды с анимацией, награды, подпись Next. */
+function renderLevelResult(result: LevelResult): void {
+  $('wonPlace').textContent = levelPlace(result.levelId);
+  $('wonTitle').textContent = getLevel(result.levelId).name;
+  const starsBox = $('wonStars');
+  starsBox.setAttribute('aria-label', `${result.stars} of 3 stars`);
+  [...starsBox.children].forEach((star, i) => {
+    star.classList.remove('on');
+    star.classList.toggle('lit', i < result.stars);
+  });
+  void starsBox.offsetWidth;
+  for (const star of starsBox.children) star.classList.add('on');
+  $('wonText').textContent = result.campaignComplete
+    ? 'The last night is over. Dawn rises over every land.'
+    : result.nextIsNewChapter
+      ? `${CHAPTERS.find(c => c.id === getLevel(result.levelId).chapterId)!.name} is safe. A new land awaits.`
+      : 'Shadows melt in the first light. The path goes on.';
+  const rewards = $('rewards');
+  const lines = [...result.rewards, ...heroRewardLines()];
+  rewards.replaceChildren(...lines.map((text) => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    return li;
+  }));
+  rewards.hidden = lines.length === 0;
+  $('nextB').textContent = nextLabel(result);
 }
 
 /**
@@ -353,37 +491,27 @@ function finishRun(s: GameState): void {
     best = s.time;
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
   }
-  nextStage = null;
-  const unlockSum = $('unlockSum');
-  unlockSum.hidden = true;
-  if (s.phase === 'won') {
-    const before = campaign;
-    campaign = completeChapter(campaign, s.chapterId);
-    saveCampaign();
-    const found = [
-      ...newlyUnlocked(HEROES, (id) => isHeroUnlocked(before, id), (id) => isHeroUnlocked(campaign, id)).map((h) => `hero ${h.name}`),
-      ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `chapter ${c.name}`),
-    ];
-    if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} health forever`);
-    if (found.length) { unlockSum.textContent = `Reward: ${found.join(', ')}.`; unlockSum.hidden = false; }
-    nextStage = nextChapter(s.chapterId);
-    const done = nextStage === null;
-    $('wonText').textContent = done
-      ? 'All three nights are behind you. Meadow, Marsh and Ruins saw the dawn — campaign complete!'
-      : 'Shadows melt in the first light. But another night lies ahead.';
-    $('nextB').hidden = done;
-    if (nextStage) {
-      chapterId = nextStage;
-      $('nextB').textContent = `Next · ${CHAPTERS.find(c => c.id === nextStage)!.name}`;
-    }
-    heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
-  }
+  lastResult = null;
+  if (s.phase !== 'won') lastHeroAward = null;
   const gold = goldForRun(s);
+  if (s.phase === 'won') {
+    const stars = outcomeStars(completion, s.levelId, s.player.hp, s.player.maxHp);
+    const before = levels;
+    levels = recordLevel(levels, s.levelId, stars);
+    saveLevels();
+    campaign = toCampaign(levels);
+    lastResult = levelResult(before, levels, s.levelId, stars, gold);
+    selectedLevel = lastResult.next ?? s.levelId;
+    heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
+    renderLevelResult(lastResult);
+  }
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
   $('sum').textContent = `You held out for ${fmt(s.time)}. The dark will remember.`;
-  $('wonSum').textContent = `You stood your ground for ${fmt(s.time)}.`;
+  $('wonSum').textContent = lastResult
+    ? `You stood your ground for ${fmt(s.time)}. Campaign stars: \u2605 ${lastResult.totalStars} / ${lastResult.maxStars}.`
+    : '';
   renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
 }
@@ -413,7 +541,9 @@ function updateHud(s: GameState): void {
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  $('dn').textContent = fmt(Math.ceil(timeToDawn(s)));
+  const goal = objectiveHud(s.objective, getLevel(s.levelId).goal, s.time);
+  $('objT').textContent = goal.text;
+  $('objB').style.width = `${100 * goal.fraction}%`;
   $('bt').textContent = fmt(best);
 }
 
@@ -443,10 +573,13 @@ function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (state) {
-    dispatch(step(state, input.read(), dt));
-    if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
+    // Пока идёт заставка, поле видно, но время уровня стоит.
+    if (!intro.active) {
+      dispatch(step(state, input.read(), dt));
+      if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
+      syncOverlay(state);
+    }
     renderer.updateEffects(dt);
-    syncOverlay(state);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
   }
@@ -466,34 +599,41 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soun
 document.addEventListener('visibilitychange', () => { if (document.hidden) sound.setTension(null); });
 
 addEventListener('keydown', (e) => {
-  if (settings.open || shop.open) return;
+  if (settings.open || camp.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
+  if (intro.active) {
+    // Любая клавиша пропускает заставку.
+    if (!e.repeat) { e.preventDefault(); intro.skip(); }
+    return;
+  }
+  if (overlays.end.classList.contains('on')) return;
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.
     if ((e.target as Element | null)?.closest?.('button')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
-      if (state?.phase === 'won' && nextStage) startRun(nextStage);
-      else if (state) startRun(runChapter);
-      else startRun();
+      if (state?.phase === 'won') goNext();
+      else if (state) startRun(runLevel);
+      else startRun(selectedLevel);
     }
     return;
   }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
   if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
 });
-addEventListener('blur', () => { if (state?.phase === 'playing') togglePause(state); });
+addEventListener('blur', () => { if (state?.phase === 'playing' && !intro.active) togglePause(state); });
 view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
 $('startB').addEventListener('click', () => {
   // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
-  startRun(chapterId);
+  startRun(selectedLevel);
 });
-$('againB').addEventListener('click', () => startRun(runChapter));
-$('againWonB').addEventListener('click', () => startRun(runChapter));
-$('nextB').addEventListener('click', () => startRun(nextStage ?? runChapter));
+$('againB').addEventListener('click', () => startRun(runLevel));
+$('againWonB').addEventListener('click', () => startRun(runLevel));
+$('nextB').addEventListener('click', goNext);
 $('menuB').addEventListener('click', returnToMenu);
 $('menuWonB').addEventListener('click', returnToMenu);
+$('endMapB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 soundTouch.addEventListener('click', () => { toggleSound(); soundTouch.blur(); });
 // Полный экран: Android и планшеты — через Fullscreen API; iPhone его не даёт, там работает установка на экран «Домой».
