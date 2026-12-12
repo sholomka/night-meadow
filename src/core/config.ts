@@ -76,6 +76,7 @@ export const STATS_START: Readonly<Stats> = {
   regen: 0,
   lightningLevel: 0,
   fireRingLevel: 0,
+  critChance: 0,
 };
 
 export const BALANCE = {
@@ -254,3 +255,50 @@ export const eliteChance = (t: number): number =>
   t < ELITE.startTime
     ? 0
     : Math.min(ELITE.maxChance, ELITE.baseChance + (t - ELITE.startTime) * ELITE.chancePerSecond);
+
+/** Прокачка героев между уровнями: опыт героя, очки талантов и дерево талантов. */
+export const HERO_PROGRESS = {
+  maxLevel: 12,
+  /** Опыт, нужный для перехода с уровня `level` на следующий. */
+  xpBase: 80,
+  xpPerLevel: 40,
+  /** Опыт за пройденный уровень: основа, за каждую звезду и за каждые `killsPerXp` убийств. */
+  clearXp: 50,
+  starXp: 25,
+  killsPerXp: 8,
+  /** Повторное прохождение даёт эту долю опыта. */
+  repeatMultiplier: 0.35,
+  /** Шанс критического удара умножает урон на это число. */
+  critMultiplier: 2,
+  /** Прирост за один уровень таланта. */
+  perLevel: {
+    damage: 0.08,
+    crit: 0.04,
+    cooldown: 0.04,
+    hp: 10,
+    speed: 0.03,
+    regen: 0.2,
+    magnet: 30,
+  },
+  branches: {
+    power: 'Power',
+    vitality: 'Vitality',
+    arcana: 'Arcana',
+  },
+  talents: [
+    { id: 'might', branch: 'power', name: 'Might', maxLevel: 5, description: '+8% damage per level' },
+    { id: 'precision', branch: 'power', name: 'Precision', maxLevel: 5, description: '+4% chance to deal double damage per level' },
+    { id: 'quickcast', branch: 'power', name: 'Quick Cast', maxLevel: 3, description: '-4% pause between shots per level' },
+    { id: 'vigor', branch: 'vitality', name: 'Vigor', maxLevel: 5, description: '+10 health per level' },
+    { id: 'stride', branch: 'vitality', name: 'Stride', maxLevel: 4, description: '+3% speed per level' },
+    { id: 'mending', branch: 'vitality', name: 'Mending', maxLevel: 3, description: '+0.2 health regenerated per second per level' },
+    { id: 'gatherer', branch: 'arcana', name: 'Gatherer', maxLevel: 3, description: '+30 crystal pull radius per level' },
+    { id: 'signature', branch: 'arcana', name: 'Signature', maxLevel: 2, description: '' },
+  ],
+  /** Усиление фирменного оружия героя: талант `signature`. */
+  signature: {
+    mage: { name: 'Piercing Sparks', description: 'Sparks pierce +1 enemy per level' },
+    warden: { name: 'Lunar Blades', description: '+1 lunar blade per level' },
+    seer: { name: 'Storm Conduit', description: '+1 chain lightning level per level' },
+  },
+} as const;

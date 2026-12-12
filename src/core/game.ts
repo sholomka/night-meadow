@@ -8,6 +8,7 @@ import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
 import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
+import { applyHeroProgress, type HeroProgress } from './hero-progress';
 import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
@@ -35,6 +36,8 @@ export interface CreateGameOptions {
   campaign?: CampaignProgress;
   seed?: number;
   meta?: MetaProgress;
+  /** Таланты героев: применяются к новому забегу после мета-улучшений. */
+  heroProgress?: HeroProgress;
   view?: { w: number; h: number };
 }
 
@@ -88,6 +91,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     state.upgradeLevels[weapon] = 1;
   }
   if (options.meta) applyMetaUpgrades(state, options.meta);
+  if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   return state;
 }
 
