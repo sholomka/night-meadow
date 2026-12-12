@@ -28,7 +28,7 @@ export { showBanner };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
-  if (!el) throw new Error(`Нет элемента #${id}`);
+  if (!el) throw new Error(`Missing element #${id}`);
   return el as T;
 };
 
@@ -76,19 +76,19 @@ function saveMeta(): void {
 }
 
 function updateShop(): void {
-  shopButton.textContent = `Лавка · ${meta.gold} зол.`;
-  $('gold').textContent = `Золото: ${meta.gold}`;
+  shopButton.textContent = `Shop · ${meta.gold} gold`;
+  $('gold').textContent = `Gold: ${meta.gold}`;
   for (const { id, button } of shopUpgrades) {
     const upgrade = META_BALANCE.upgrades[id];
     const level = meta.levels[id];
     const cost = metaUpgradeCost(meta, id);
     const atMax = level >= upgrade.maxLevel;
     const bonus = id === 'heart'
-      ? `+${META_BALANCE.upgrades.heart.hpPerLevel} здоровья`
-      : `+${100 * META_BALANCE.upgrades.speed.speedPerLevel}% скорости`;
+      ? `+${META_BALANCE.upgrades.heart.hpPerLevel} health`
+      : `+${100 * META_BALANCE.upgrades.speed.speedPerLevel}% speed`;
     button.textContent = atMax
-      ? `${upgrade.name} · максимум`
-      : `${upgrade.name} ${level}/${upgrade.maxLevel} · ${bonus} · ${cost} зол.`;
+      ? `${upgrade.name} · max`
+      : `${upgrade.name} ${level}/${upgrade.maxLevel} · ${bonus} · ${cost} gold`;
     button.disabled = atMax || meta.gold < cost;
   }
 }
@@ -138,7 +138,7 @@ const soundBtn = $<HTMLButtonElement>('sndB');
 const soundTouch = $<HTMLButtonElement>('sndT');
 
 function updateSoundButton(): void {
-  soundBtn.textContent = `Звук: ${sound.enabled ? 'вкл' : 'выкл'}`;
+  soundBtn.textContent = `Sound: ${sound.enabled ? 'on' : 'off'}`;
   soundBtn.setAttribute('aria-pressed', String(sound.enabled));
   soundTouch.textContent = sound.enabled ? '\u{1F50A}' : '\u{1F507}';
   soundTouch.setAttribute('aria-pressed', String(sound.enabled));
@@ -164,15 +164,15 @@ const runStats = new RunStats();
 /** Выбор улучшения открыт сундуком, а не новым уровнем: так и подписываем экран. */
 let chestChoice = false;
 
-const SWARM_SIDE: Record<string, string> = { left: 'слева', right: 'справа', top: 'сверху', bottom: 'снизу' };
+const SWARM_SIDE: Record<string, string> = { left: 'from the left', right: 'from the right', top: 'from above', bottom: 'from below' };
 
 /** Баннеры для событий поляны. Появление Стража объявляет сам рендерер. */
 function announce(events: GameEvent[]): void {
   for (const e of events) {
-    if (e.type === 'swarmWarning') showBanner(`Рой летучих мышей рвётся ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
-    else if (e.type === 'eliteSpawn') showBanner('Из тьмы вышло нечто — оно хранит сундук');
+    if (e.type === 'swarmWarning') showBanner(`A bat swarm is breaking in ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
+    else if (e.type === 'eliteSpawn') showBanner('Something stepped out of the dark — it guards a chest');
     else if (e.type === 'chestOpened' && e.reward === 'upgrade') chestChoice = true;
-    else if (e.type === 'chestOpened') showBanner('Сундук: силы вернулись');
+    else if (e.type === 'chestOpened') showBanner('Chest: your strength returns');
   }
 }
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -203,7 +203,7 @@ function renderChoices<T extends string>(
     const name = document.createElement('b');
     name.textContent = c.locked ? `\u{1F512} ${c.name}` : c.name;
     const desc = document.createElement('small');
-    desc.textContent = c.locked ? `После главы «${CHAPTERS[index - 1]!.name}»` : c.description;
+    desc.textContent = c.locked ? `After the ${CHAPTERS[index - 1]!.name} chapter` : c.description;
     btn.append(name, desc);
     btn.addEventListener('click', () => onPick(c.id));
     box.appendChild(btn);
@@ -215,13 +215,13 @@ function renderCampaign(): void {
   heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
   renderChoices('chapters', CHAPTERS, chapterId, (id) => isChapterUnlocked(campaign, id), (id) => { chapterId = id; renderCampaign(); });
   renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), (id) => { heroId = id; renderCampaign(); });
-  $('chapterLbl').textContent = `Главы · пройдено ${campaign.completed.length} из ${CHAPTERS.length}`;
+  $('chapterLbl').textContent = `Chapters · ${campaign.completed.length} of ${CHAPTERS.length} cleared`;
   const boosts = [
-    campaign.completed.length ? `Награда глав: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} здоровья` : '',
-    meta.levels.heart ? `Сердце ${meta.levels.heart}` : '',
-    meta.levels.speed ? `Скорость ${meta.levels.speed}` : '',
+    campaign.completed.length ? `Chapter reward: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} health` : '',
+    meta.levels.heart ? `Heart ${meta.levels.heart}` : '',
+    meta.levels.speed ? `Speed ${meta.levels.speed}` : '',
   ].filter(Boolean);
-  $('boosts').textContent = boosts.length ? `Полученные дары: ${boosts.join(', ')}` : `Первая победа в каждой главе: +${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда.`;
+  $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `First win in each chapter: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
 }
 renderCampaign();
 
@@ -268,7 +268,7 @@ function solarHint(s: GameState): string | null {
 function lunarHint(s: GameState): string | null {
   return hasLunarEvolution(s)
     ? null
-    : `${LUNAR_EVOLUTION_NAME}: клинки и Магнит ${s.upgradeLevels.magnet ?? 0}/${LUNAR_MAGNET_LEVEL}`;
+    : `${LUNAR_EVOLUTION_NAME}: blades and Magnet ${s.upgradeLevels.magnet ?? 0}/${LUNAR_MAGNET_LEVEL}`;
 }
 
 function renderUpgradeCards(s: GameState): void {
@@ -291,8 +291,8 @@ function renderUpgradeCards(s: GameState): void {
     if (hint) desc.textContent += ` · ${hint}`;
     const lvl = document.createElement('span');
     lvl.className = level ? 'lv' : 'lv new';
-    lvl.textContent = (level ? `Уровень ${level} → ${level + 1}` : 'Новое · уровень 1')
-      + (u.maxLevel ? ` (макс. ${u.maxLevel})` : '');
+    lvl.textContent = (level ? `Level ${level} → ${level + 1}` : 'New · level 1')
+      + (u.maxLevel ? ` (max ${u.maxLevel})` : '');
     btn.append(ico, title, desc, lvl);
     // Кнопка помнит само улучшение, а не номер: так она не применит чужое из нового набора.
     btn.addEventListener('click', () => pickId(id));
@@ -324,9 +324,9 @@ function el(tag: string, cls: string, html = ''): HTMLElement {
 function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
   const top = el('div', 'row');
   for (const [label, value] of [
-    ['Время', fmt(s.time)], ['Уровень', String(s.player.level)],
-    ['Убито', String(s.kills)], ['Урон', String(Math.round(runStats.damage))],
-    ['Золото', `+${gold} (всего ${meta.gold})`],
+    ['Time', fmt(s.time)], ['Level', String(s.player.level)],
+    ['Kills', String(s.kills)], ['Damage', String(Math.round(runStats.damage))],
+    ['Gold', `+${gold} (total ${meta.gold})`],
   ]) top.append(el('span', 'big', `${label}: <em>${value}</em>`));
 
   const kills = el('div', 'row');
@@ -344,8 +344,8 @@ function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
     ups.append(tag);
   }
   box.replaceChildren(top);
-  if (kinds.length) box.append(el('div', 'sec', 'Побеждённые'), kills);
-  if (taken.length) box.append(el('div', 'sec', 'Улучшения'), ups);
+  if (kinds.length) box.append(el('div', 'sec', 'Defeated'), kills);
+  if (taken.length) box.append(el('div', 'sec', 'Upgrades'), ups);
 }
 
 function finishRun(s: GameState): void {
@@ -361,20 +361,20 @@ function finishRun(s: GameState): void {
     campaign = completeChapter(campaign, s.chapterId);
     saveCampaign();
     const found = [
-      ...newlyUnlocked(HEROES, (id) => isHeroUnlocked(before, id), (id) => isHeroUnlocked(campaign, id)).map((h) => `герой «${h.name}»`),
-      ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `глава «${c.name}»`),
+      ...newlyUnlocked(HEROES, (id) => isHeroUnlocked(before, id), (id) => isHeroUnlocked(campaign, id)).map((h) => `hero ${h.name}`),
+      ...newlyUnlocked(CHAPTERS, (id) => isChapterUnlocked(before, id), (id) => isChapterUnlocked(campaign, id)).map((c) => `chapter ${c.name}`),
     ];
-    if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} здоровья навсегда`);
-    if (found.length) { unlockSum.textContent = `Награда: ${found.join(', ')}.`; unlockSum.hidden = false; }
+    if (campaign !== before) found.push(`+${CAMPAIGN_HP_PER_CHAPTER} health forever`);
+    if (found.length) { unlockSum.textContent = `Reward: ${found.join(', ')}.`; unlockSum.hidden = false; }
     nextStage = nextChapter(s.chapterId);
     const done = nextStage === null;
     $('wonText').textContent = done
-      ? 'Все три ночи позади. Поляна, Топь и Руины дожили до рассвета — кампания пройдена!'
-      : 'Тени тают в первых лучах. Но впереди новая ночь.';
+      ? 'All three nights are behind you. Meadow, Marsh and Ruins saw the dawn — campaign complete!'
+      : 'Shadows melt in the first light. But another night lies ahead.';
     $('nextB').hidden = done;
     if (nextStage) {
       chapterId = nextStage;
-      $('nextB').textContent = `Дальше · ${CHAPTERS.find(c => c.id === nextStage)!.name}`;
+      $('nextB').textContent = `Next · ${CHAPTERS.find(c => c.id === nextStage)!.name}`;
     }
     heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
   }
@@ -382,8 +382,8 @@ function finishRun(s: GameState): void {
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
-  $('sum').textContent = `Вы продержались ${fmt(s.time)}. Тьма запомнила это.`;
-  $('wonSum').textContent = `Вы выстояли ${fmt(s.time)}.`;
+  $('sum').textContent = `You held out for ${fmt(s.time)}. The dark will remember.`;
+  $('wonSum').textContent = `You stood your ground for ${fmt(s.time)}.`;
   renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
 }
@@ -427,7 +427,7 @@ function syncOverlay(s: GameState): void {
   lastPhase = s.phase;
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
-    $('lvlT').textContent = chestChoice ? 'Сундук приоткрылся' : 'Вы стали сильнее';
+    $('lvlT').textContent = chestChoice ? 'The chest creaks open' : 'You grow stronger';
     chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');

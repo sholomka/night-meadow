@@ -17,15 +17,15 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  slime: { name: 'Склизкий', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
-  bat: { name: 'Ночной крылан', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
-  golem: { name: 'Могильный голем', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
+  slime: { name: 'Slimeling', hp: 3, speed: 55, radius: 13, damage: 8, xp: 1, color: '#7bd35b' },
+  bat: { name: 'Night Bat', hp: 2, speed: 105, radius: 10, damage: 6, xp: 1, color: '#a77be0' },
+  golem: { name: 'Grave Golem', hp: 22, speed: 38, radius: 22, damage: 18, xp: 6, color: '#8d9aa3' },
   ghost: {
-    name: 'Безликий', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff',
+    name: 'Faceless', hp: 5, speed: 80, radius: 12, damage: 10, xp: 3, color: '#c9e8ff',
     ignoresCrowd: true,
   },
   boss: {
-    name: 'Страж поляны', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
+    name: 'Meadow Warden', hp: 220, speed: 46, radius: 32, damage: 22, xp: 30, color: '#caa23e',
     ignoresCrowd: true,
     persistsOffscreen: true,
   },
@@ -150,8 +150,8 @@ export const LIGHTNING = {
 export const META_BALANCE = {
   secondsPerGold: 60,
   upgrades: {
-    heart: { name: 'Стойкость', maxLevel: 4, baseCost: 12, hpPerLevel: 10 },
-    speed: { name: 'Проворство', maxLevel: 3, baseCost: 18, speedPerLevel: 0.05 },
+    heart: { name: 'Fortitude', maxLevel: 4, baseCost: 12, hpPerLevel: 10 },
+    speed: { name: 'Agility', maxLevel: 3, baseCost: 18, speedPerLevel: 0.05 },
   },
 } as const;
 

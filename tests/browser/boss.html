@@ -57,7 +57,7 @@ try {
   boss.y = 0;
 
   renderer.draw(state, null, 0);
-  check(textCalls.some((label) => /страж поляны/i.test(label)), 'Нет уведомления о появлении босса');
+  check(textCalls.some((label) => /meadow warden/i.test(label)), 'Нет уведомления о появлении босса');
 
   let shot;
   for (let frame = 0; frame < 480 && !shot; frame++) {

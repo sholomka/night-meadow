@@ -3,7 +3,7 @@ import type { FireRingWave, GameEvent, GameState } from '../types';
 import { UPGRADES } from '../upgrades';
 import { damageEnemy } from './combat';
 
-export const SOLAR_EVOLUTION_NAME = 'Солнечная корона';
+export const SOLAR_EVOLUTION_NAME = 'Solar Crown';
 const handsRequired = UPGRADES.fireRate.maxLevel!;
 
 export function hasSolarEvolution(state: GameState): boolean {
@@ -12,7 +12,7 @@ export function hasSolarEvolution(state: GameState): boolean {
 }
 
 export function solarEvolutionHint(state: GameState): string {
-  return `${SOLAR_EVOLUTION_NAME}: Огненный круг ${state.stats.fireRingLevel}/${FIRE_RING.levels.length} и Быстрые руки ${state.upgradeLevels.fireRate ?? 0}/${handsRequired}`;
+  return `${SOLAR_EVOLUTION_NAME}: Fire Ring ${state.stats.fireRingLevel}/${FIRE_RING.levels.length} and Quick Hands ${state.upgradeLevels.fireRate ?? 0}/${handsRequired}`;
 }
 
 function damageBand(state: GameState, wave: FireRingWave, inner: number, outer: number,

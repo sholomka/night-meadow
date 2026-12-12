@@ -12,7 +12,7 @@ export function makeLayer(w: number, h: number, dpr: number): { canvas: Layer; g
   canvas.width = Math.max(1, Math.ceil(w * dpr));
   canvas.height = Math.max(1, Math.ceil(h * dpr));
   const g = canvas.getContext('2d');
-  if (!g) throw new Error('Canvas 2D недоступен');
+  if (!g) throw new Error('Canvas 2D is unavailable');
   g.scale(dpr, dpr);
   return { canvas, g };
 }

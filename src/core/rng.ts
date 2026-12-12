@@ -28,7 +28,7 @@ export class Rng {
   }
 
   pick<T>(items: readonly T[]): T {
-    if (items.length === 0) throw new Error('Rng.pick: пустой массив');
+    if (items.length === 0) throw new Error('Rng.pick: empty array');
     return items[this.int(items.length)] as T;
   }
 
