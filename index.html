@@ -28,7 +28,8 @@
           <div class="bar xp"><i id="xpB"></i></div>
         </div>
         <div class="chips">
-          <span class="chip" title="Time">&#9201; <span id="tm">0:00</span> <small class="dawn">until dawn <span id="dn">10:00</span></small></span>
+          <span class="chip obj" id="objC" title="Level goal"><span id="objT">Survive 2:30</span><span class="bar objbar"><i id="objB"></i></span></span>
+          <span class="chip" title="Time">&#9201; <span id="tm">0:00</span></span>
           <span class="chip" title="Kills">&#9876; <span id="kl">0</span></span>
           <span class="chip gold" title="Gold this run">&#9733; <span id="gd">0</span></span>
           <span class="chip dim" title="Best">Best <span id="bt">0:00</span></span>
@@ -45,17 +46,26 @@
         </div>
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
         <div class="over on scroll" id="startO">
-          <h2 class="title">Night Meadow</h2>
-          <p class="tagline">Fail to last until dawn, and you stay here forever.</p>
-          <p><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span><br>The hero attacks on their own. Collect crystals and pick boons.<br>Three chapters. Ten minutes until dawn in each.</p>
-          <div class="pick" id="campaignPick">
-            <div class="sec" id="chapterLbl">Chapter</div>
-            <div class="choices" id="chapters" role="radiogroup" aria-labelledby="chapterLbl"></div>
-            <div class="sec" id="heroLbl">Hero</div>
-            <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
-            <p class="boosts" id="boosts"></p>
+          <div class="map-head">
+            <h2 class="title">Night Meadow</h2>
+            <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
           </div>
-          <button class="go" id="startB">Start</button>
+          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> The hero attacks on their own. Pick a level on the map.</p>
+          <div class="world-map" id="worldMap"></div>
+          <div class="map-bottom">
+            <div class="level-card" id="levelCard" aria-live="polite">
+              <div class="lc-place"></div>
+              <b class="lc-name"></b>
+              <div class="lc-goal"></div>
+              <div class="lc-best"></div>
+              <button class="go" id="startB">Play</button>
+            </div>
+            <div class="pick" id="campaignPick">
+              <div class="sec" id="heroLbl">Hero</div>
+              <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
+              <p class="boosts" id="boosts"></p>
+            </div>
+          </div>
           <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
           <div class="menu-actions">
             <button class="snd" id="shopB" type="button">Shop</button>
@@ -78,19 +88,40 @@
           <div class="summary" id="sumD"></div>
           <div class="menu-actions">
             <button class="go" id="againB">Try again</button>
-            <button class="snd" id="menuB" type="button">Menu</button>
+            <button class="snd" id="menuB" type="button">Map</button>
           </div>
         </div>
         <div class="over won scroll" id="wonO">
-          <h2>Dawn</h2>
-          <p id="wonText">Shadows melt in the first light. The mage lived to see morning.</p>
-          <p id="unlockSum" class="unlock" hidden></p>
+          <p class="won-place" id="wonPlace"></p>
+          <h2 id="wonTitle">Level complete</h2>
+          <div class="result-stars" id="wonStars" role="img" aria-label="Stars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div>
+          <p id="wonText">Shadows melt in the first light.</p>
+          <ul id="rewards" class="rewards" hidden></ul>
           <p id="wonSum"></p>
           <div class="summary" id="sumW"></div>
           <div class="menu-actions">
-            <button class="go" id="nextB" hidden>Next</button>
-            <button class="snd" id="againWonB">Play again</button>
-            <button class="snd" id="menuWonB" type="button">Menu</button>
+            <button class="go" id="nextB">Next level</button>
+            <button class="snd" id="againWonB">Replay</button>
+            <button class="snd" id="menuWonB" type="button">Map</button>
+          </div>
+        </div>
+        <div class="over intro" id="introO" aria-live="polite">
+          <div class="intro-veil"></div>
+          <div class="intro-text">
+            <p class="intro-chapter"></p>
+            <p class="intro-desc"></p>
+            <p class="intro-stage"></p>
+            <p class="intro-goal"></p>
+            <p class="intro-skip"><span class="kb">Press any key</span><span class="tc">Tap</span> to begin</p>
+          </div>
+        </div>
+        <div class="over won campaign-end" id="endO">
+          <h2>Campaign complete</h2>
+          <p class="tagline">Dawn breaks over the Meadow, the Marsh, the Ruins and the Frost Peaks.</p>
+          <p class="end-stars" id="endStars"></p>
+          <p id="endText">The night is over. Return to the map to earn every star.</p>
+          <div class="menu-actions">
+            <button class="go" id="endMapB" type="button">World map</button>
           </div>
         </div>
       </div>

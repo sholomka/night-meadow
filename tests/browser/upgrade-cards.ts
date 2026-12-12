@@ -19,6 +19,13 @@ function expectCards(choices: UpgradeId[], round: string): void {
     `${round}: ожидалось «${expected.join(' / ')}», показано «${actual.join(' / ')}».`);
 }
 
+/** Заставка уровня держит время на месте: пропускаем её кликом. */
+function skipIntro(): void {
+  const intro = document.querySelector<HTMLElement>('#introO')!;
+  expect(intro.classList.contains('on'), 'Перед уровнем должна идти заставка.');
+  intro.dispatchEvent(new PointerEvent('pointerdown'));
+}
+
 function checkSettings(): void {
   const settings = document.querySelector<HTMLDialogElement>('#settings')!;
   const volume = document.querySelector<HTMLInputElement>('#volume')!;
@@ -34,6 +41,7 @@ function checkSettings(): void {
 async function checkUpgradeCards(): Promise<void> {
   checkSettings();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
+  skipIntro();
   await new Promise<number>(requestAnimationFrame);
 
   expect(overlay.classList.contains('on') && game.player.level === 2, 'Ожидался первый выбор на 2-м уровне.');
@@ -84,6 +92,7 @@ async function checkShop(): Promise<void> {
   expect(saved.levels?.heart === 1 && saved.gold < 20, 'Покупка и остаток золота должны сохраниться.');
   document.querySelector<HTMLDialogElement>('#shop')!.close();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
+  skipIntro();
   expect(game.player.maxHp > maxHp, 'В новом забеге должно вырасти максимальное здоровье.');
 }
 

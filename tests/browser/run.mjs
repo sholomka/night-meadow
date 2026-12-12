@@ -48,7 +48,8 @@ const server = await createServer({
 
 const scenarios = [
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
-  { path: '/?campaign-test', name: 'Переходы между главами кампании и сохранение героев', flags: [] },
+  { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
+  { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
   {
     path: '/tests/browser/boss.html',
