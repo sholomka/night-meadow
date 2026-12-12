@@ -8,6 +8,7 @@ describe('облик глав и героев', () => {
     expect(chapterLook(undefined)).toBe('meadow');
     expect(chapterLook('marsh')).toBe('marsh');
     expect(chapterLook('ruins')).toBe('ruins');
+    expect(chapterLook('peaks')).toBe('peaks');
     expect(chapterLook('lava')).toBe('meadow');
     expect(heroLook(undefined)).toBe('mage');
     expect(heroLook('warden')).toBe('warden');

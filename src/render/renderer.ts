@@ -5,12 +5,12 @@
  * Жуткая ночь: вокруг мага тёплый круг света, дальше густая (но не чёрная) тьма.
  * Враги читаются цветом тела и холодной лунной обводкой, глаза светятся поверх ночи.
  *
- * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) → мгла поверх тьмы →
- * аддитивный свет (огонёк посоха, грибы, огоньки, обводка и глаза врагов, снаряды, клинки, кристаллы, молния) →
+ * Слои кадра: земля → туман → враги и маг → темнота ночи (светлее у мага) → мгла поверх тьмы → погода и тонировка локации →
+ * аддитивный свет (огонёк посоха, грибы, огоньки, светлячки и искры, обводка и глаза врагов, снаряды, клинки, кристаллы, молния) →
  * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
  * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
-import { BOSS, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
+import { BOSS, BOSS_NAMES, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
 import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
@@ -20,10 +20,12 @@ import type { Joystick } from '../input/input';
 import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
 import { BIOMES, chapterLook } from './biomes';
+import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
+import { Weather } from './weather';
 import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import { Meadow } from './meadow';
-import { CREATURE_TONES, HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
-import { GlowCache, makeLayer, shade, type Layer } from './sprites';
+import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
+import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
 
 import { drawFireRing } from './fire-ring';
 
@@ -32,6 +34,8 @@ interface FloatText { x: number; y: number; text: string; life: number }
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
 const BOLT_LIFE = 0.15;
+/** Крупные крепкие враги: над ними полоса здоровья, когда их ранили. */
+const HEALTH_BAR_KINDS: ReadonlySet<Enemy['kind']> = new Set<Enemy['kind']>(['golem', 'iceGolem', 'lurker', 'gargoyle']);
 const BOSS_ANNOUNCEMENT_LIFE = 2.5;
 /** За сколько секунд до рассвета небо начинает светлеть (чисто визуально). */
 const DAWN_GLOW = 30;
@@ -65,6 +69,8 @@ export class Renderer {
   private glow!: GlowCache;
   private creatures!: CreatureSprites;
   private meadow!: Meadow;
+  /** Погода текущей локации: частицы живут здесь, а не в GameState. */
+  private weather = new Weather(BIOMES.meadow.weather);
   private gemSprites = new Map<string, Layer>();
   /** Анимация бега мага: считаем по смещению между кадрами, логика об этом не знает. */
   private hero = { x: 0, y: 0, time: 0, walk: 0, run: 0 };
@@ -148,6 +154,7 @@ export class Renderer {
     this.bolts = this.bolts.filter((b) => b.life > 0);
     this.shake = Math.max(0, this.shake - dt);
     this.bossAnnouncement = Math.max(0, this.bossAnnouncement - dt);
+    this.weather.update(dt);
   }
 
   draw(state: GameState, joystick: Joystick | null, joyRadius: number): void {
@@ -171,18 +178,23 @@ export class Renderer {
     // Глава может смениться между забегами: земля другой главы запекается заново.
     const biome = BIOMES[chapterLook(state.chapterId)];
     if (this.meadow.biome !== biome) this.meadow = new Meadow(this.dpr, this.glow, biome);
+    if (this.weather.kind !== biome.weather) this.weather = new Weather(biome.weather);
+    const bossLook = BOSS_LOOKS[biome.id];
 
     // Мир: земля, туман, осколки, враги, маг.
     this.meadow.drawGround(g, this.camX, this.camY, ox, oy, W, H);
     this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t);
     this.effects.drawSolid(g, ox, oy);
-    this.drawEnemies(state, ox, oy);
+    this.drawEnemies(state, ox, oy, bossLook);
     const orb = this.drawHero(state, hx, hy);
 
     // Ночь: дальше от мага мир тонет в тьме, но силуэты различимы.
     this.drawNight(hx, hy, lightRadius, dawn);
     // Бледная мгла стелется и по тьме: силуэты угадываются, но не видны.
     this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t, 0.32);
+    // Погода над миром и тонировка света локации: по одному кадру видно, где герой.
+    this.weather.draw(g, this.glow, 'solid', W, H, this.camX, this.camY);
+    this.drawTint(biome.tint, biome.tintAlpha * (1 - dawn * 0.7), hx, hy, lightRadius);
     // Аура элит и стрелка роя поверх ночи, чтобы не тонули в темноте.
     drawEliteEffects(g, state, ox, oy, W, H);
 
@@ -195,9 +207,10 @@ export class Renderer {
     this.glow.draw(g, orb.color, orb.x, orb.y, 15 * flicker);
     g.globalAlpha = 1;
     this.meadow.drawGlows(g, this.camX, this.camY, ox, oy, W, H, t);
+    this.weather.draw(g, this.glow, 'glow', W, H, this.camX, this.camY);
     this.meadow.drawWatchers(g, this.camX, this.camY, ox, oy, W, H, t, hx, hy, lightRadius * 0.5, dawn);
     this.drawEnemyEyes(state, ox, oy);
-    this.drawBossAura(state, ox, oy, t);
+    this.drawBossAura(state, ox, oy, t, bossLook);
     this.drawGemGlows(state, ox, oy, t);
     this.drawBladeGlows(state, ox, oy);
     drawFireRing(g, state.fireRing, ox, oy);
@@ -226,8 +239,8 @@ export class Renderer {
     this.drawDangerFrame(danger, t);
     this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
-    this.drawBossProjectiles(state.bossProjectiles, ox, oy);
-    this.drawBossAnnouncement();
+    this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
+    this.drawBossAnnouncement(BOSS_NAMES[biome.id]);
 
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
@@ -237,6 +250,24 @@ export class Renderer {
       g.fillStyle = 'rgba(217, 211, 195, 0.28)';
       g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
     }
+  }
+
+  /**
+   * Цветной свет локации: мягкое наложение не гасит тьму. У мага окно остаётся тёплым,
+   * цвет локации набирает силу к краю света — холод гор и зелень топи вокруг огонька посоха.
+   */
+  private drawTint(color: string, alpha: number, hx: number, hy: number, radius: number): void {
+    if (alpha <= 0) return;
+    const g = this.g;
+    const [r, gg, b] = rgb(color);
+    const tint = g.createRadialGradient(hx, hy, radius * 0.2, hx, hy, radius);
+    tint.addColorStop(0, `rgba(${r}, ${gg}, ${b}, 0)`);
+    tint.addColorStop(1, `rgba(${r}, ${gg}, ${b}, ${alpha})`);
+    g.globalCompositeOperation = 'soft-light';
+    g.fillStyle = tint;
+    g.fillRect(0, 0, this.w, this.h);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
   }
 
   /** Радиус, за которым тьма самая густая. */
@@ -314,7 +345,7 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  private drawEnemies(state: GameState, ox: number, oy: number): void {
+  private drawEnemies(state: GameState, ox: number, oy: number, bossLook: BossLook): void {
     const g = this.g;
     const t = state.time;
     const minX = -CULL_MARGIN, maxX = this.w + CULL_MARGIN;
@@ -333,7 +364,7 @@ export class Renderer {
         x += tw.x; y += tw.y;
       }
       if (e.kind === 'boss') {
-        this.drawBoss(e, x, y, ENEMIES.boss.radius, e.flash > 0 ? '#fff' : ENEMIES.boss.color, t);
+        this.drawBoss(e, x, y, ENEMIES.boss.radius, e.flash > 0, t, bossLook);
         continue;
       }
       const set = this.creatures.get(e.kind);
@@ -343,7 +374,7 @@ export class Renderer {
       // Элита крупнее обычного врага: тот же спрайт, растянутый под её радиус.
       const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
       g.drawImage(sprite, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
-      if ((e.kind === 'golem' || e.elite) && e.hp < e.maxHp) bars.push(e);
+      if ((HEALTH_BAR_KINDS.has(e.kind) || e.elite) && e.hp < e.maxHp) bars.push(e);
     }
     for (const e of bars) {
       const r = enemyRadius(e);
@@ -391,31 +422,32 @@ export class Renderer {
     return drawHero(this.g, x, y, pose, look);
   }
 
-  private drawBossAura(state: GameState, ox: number, oy: number, t: number): void {
+  private drawBossAura(state: GameState, ox: number, oy: number, t: number, look: BossLook): void {
     const g = this.g;
     for (const e of state.enemies) {
       if (e.kind !== 'boss') continue;
       const r = ENEMIES.boss.radius;
-      // Лунный контур тела и рогов: огромный силуэт виден и в глубокой тьме.
+      // Лунный контур тела: огромный силуэт виден и в глубокой тьме.
       const tw = this.reducedMotion ? { x: 0, y: 0 } : twitchOffset(t, e.phase, 2);
       g.save();
       g.translate(e.x + ox + tw.x, e.y + oy + tw.y);
       bossPose(g, t);
       g.globalAlpha = 0.55;
-      g.strokeStyle = CREATURE_TONES.boss.rim; g.lineWidth = 1.5; g.lineJoin = 'round';
-      bossBodyPath(g, r);
+      g.strokeStyle = look.rim; g.lineWidth = 1.5; g.lineJoin = 'round';
+      look.outline(g, r);
       g.stroke();
       g.restore();
-      // Тяжёлое кровавое зарево вокруг Стража и горящие глаза; медленный пульс.
+      // Тяжёлое зарево цвета локации вокруг босса и горящие глаза; медленный пульс.
       const pulse = 0.8 + Math.sin(t * 2.4) * 0.2;
       g.globalAlpha = 0.55 * pulse;
-      this.glow.draw(g, HORROR.blood, e.x + ox, e.y + oy, r * 3.2);
+      this.glow.draw(g, look.aura, e.x + ox, e.y + oy, r * 3.2);
       g.globalAlpha = 0.95;
-      const ey = e.y + oy - r * 0.18;
-      this.glow.draw(g, HORROR.bloodBright, e.x + ox - r * 0.27, ey, r * 0.42);
-      this.glow.draw(g, HORROR.bloodBright, e.x + ox + r * 0.27, ey, r * 0.42);
-      this.glow.draw(g, '#ffb0a0', e.x + ox - r * 0.27, ey, r * 0.12);
-      this.glow.draw(g, '#ffb0a0', e.x + ox + r * 0.27, ey, r * 0.12);
+      // Глаз много — каждый светит слабее, чтобы россыпь не слилась в пятно.
+      const size = look.eyes.length > 2 ? 0.28 : 0.42;
+      for (const [ex, ey] of look.eyes) {
+        this.glow.draw(g, look.eye, e.x + ox + r * ex, e.y + oy + r * ey, r * size);
+        this.glow.draw(g, look.eyeCore, e.x + ox + r * ex, e.y + oy + r * ey, r * 0.12);
+      }
     }
     g.globalAlpha = 1;
   }
@@ -522,18 +554,18 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  private drawBossProjectiles(projectiles: GameState['bossProjectiles'], ox: number, oy: number): void {
+  private drawBossProjectiles(projectiles: GameState['bossProjectiles'], ox: number, oy: number, look: BossLook): void {
     if (projectiles.length === 0) return;
     const g = this.g;
     const r = BOSS.projectileRadius;
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.7;
-    for (const shot of projectiles) this.glow.draw(g, HORROR.bloodBright, shot.x + ox, shot.y + oy, r * 2.6);
+    for (const shot of projectiles) this.glow.draw(g, look.eye, shot.x + ox, shot.y + oy, r * 2.6);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    g.fillStyle = '#3a0a10';
-    g.strokeStyle = '#ff8a80';
+    g.fillStyle = look.shotFill;
+    g.strokeStyle = look.shotStroke;
     g.lineWidth = 2;
     for (const shot of projectiles) {
       const x = shot.x + ox, y = shot.y + oy;
@@ -544,11 +576,10 @@ export class Renderer {
     g.restore();
   }
 
-  private drawBossAnnouncement(): void {
+  private drawBossAnnouncement(title: string): void {
     if (this.bossAnnouncement <= 0) return;
     const g = this.g;
     const x = this.w / 2, y = Math.max(24, this.h * 0.15);
-    const title = 'Meadow Warden';
     g.save();
     g.globalAlpha = Math.min(1, this.bossAnnouncement / 0.5);
     g.font = `bold 24px ${CANVAS_FONT}`;
@@ -599,74 +630,17 @@ export class Renderer {
   }
 
   /**
-   * Страж поляны: огромный тёмный силуэт с костяными рогами-ветвями, кровавыми
-   * трещинами и пастью. Глаза светятся в проходе света (drawBossAura).
+   * Босс локации: тело по облику главы (bosses.ts), под ним тень, над ним полоса здоровья.
+   * Глаза и зарево светятся в проходе света (drawBossAura).
    */
-  private drawBoss(e: Enemy, x: number, y: number, r: number, color: string, t: number): void {
+  private drawBoss(e: Enemy, x: number, y: number, r: number, flash: boolean, t: number, look: BossLook): void {
     const g = this.g;
-    const flash = color === '#fff';
     g.save();
     g.translate(x, y);
     g.fillStyle = 'rgba(2, 3, 6, 0.6)';
     g.beginPath(); g.ellipse(0, r * 0.85, r * 1.1, r * 0.34, 0, 0, Math.PI * 2); g.fill();
     bossPose(g, t);
-
-    // Ветвистые костяные рога.
-    g.strokeStyle = flash ? '#fff' : '#a59d90';
-    g.lineWidth = r * 0.1;
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    g.beginPath();
-    for (const side of [-1, 1]) {
-      g.moveTo(side * r * 0.4, -r * 0.5);
-      g.lineTo(side * r * 0.8, -r * 0.98);
-      g.lineTo(side * r * 0.92, -r * 1.38);
-      g.moveTo(side * r * 0.8, -r * 0.98);
-      g.lineTo(side * r * 0.48, -r * 1.22);
-      g.moveTo(side * r * 0.88, -r * 1.2);
-      g.lineTo(side * r * 1.15, -r * 1.3);
-    }
-    g.stroke();
-
-    const body = g.createLinearGradient(0, -r * 0.86, 0, r * 0.88);
-    body.addColorStop(0, flash ? '#fff' : shade(CREATURE_TONES.boss.body, 0.12));
-    body.addColorStop(1, flash ? '#fff' : shade(CREATURE_TONES.boss.body, -0.5));
-    g.fillStyle = body; g.strokeStyle = HORROR.void; g.lineWidth = 2;
-    bossBodyPath(g, r);
-    g.fill(); g.stroke();
-
-    // Кровавые трещины.
-    if (!flash) {
-      g.strokeStyle = 'rgba(143, 29, 36, 0.8)'; g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(-r * 0.6, -r * 0.3); g.lineTo(-r * 0.4, r * 0.1); g.lineTo(-r * 0.55, r * 0.5);
-      g.moveTo(r * 0.55, -r * 0.25); g.lineTo(r * 0.35, r * 0.2); g.lineTo(r * 0.5, r * 0.6);
-      g.stroke();
-      g.strokeStyle = '#c23a3a'; g.lineWidth = 0.8; g.stroke();
-    }
-
-    // Глазницы и пасть с костяными клыками.
-    g.fillStyle = HORROR.void;
-    g.beginPath();
-    g.ellipse(-r * 0.27, -r * 0.18, r * 0.17, r * 0.1, 0.3, 0, Math.PI * 2);
-    g.moveTo(r * 0.44, -r * 0.18);
-    g.ellipse(r * 0.27, -r * 0.18, r * 0.17, r * 0.1, -0.3, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.moveTo(-r * 0.36, r * 0.18); g.quadraticCurveTo(0, r * 0.62, r * 0.36, r * 0.18);
-    g.quadraticCurveTo(0, r * 0.3, -r * 0.36, r * 0.18);
-    g.fill();
-    g.fillStyle = flash ? '#fff' : HORROR.bone;
-    g.beginPath();
-    for (const fx of [-0.22, -0.08, 0.08, 0.22]) {
-      g.moveTo(r * (fx - 0.04), r * 0.24); g.lineTo(r * fx, r * 0.38); g.lineTo(r * (fx + 0.04), r * 0.24);
-    }
-    g.fill();
-    // Зрачки: ярко-красные угли (свечение — в drawBossAura).
-    g.fillStyle = flash ? '#fff' : HORROR.bloodBright;
-    g.beginPath();
-    g.arc(-r * 0.27, -r * 0.18, r * 0.05, 0, Math.PI * 2);
-    g.arc(r * 0.27, -r * 0.18, r * 0.05, 0, Math.PI * 2);
-    g.fill();
+    look.draw(g, r, flash, t);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.translate(x, y);
 
@@ -677,22 +651,6 @@ export class Renderer {
     g.fillStyle = HORROR.bloodBright; g.fillRect(-r, barY + 2, r * 2 * health, 5);
     g.restore();
   }
-}
-
-/** Тяжёлое дыхание и шаг Стража: корпус приподнимается и оседает. */
-function bossPose(g: CanvasRenderingContext2D, t: number): void {
-  const breath = 1 + Math.sin(t * 1.8) * 0.04;
-  g.translate(0, -Math.abs(Math.sin(t * 2.2)) * 3);
-  g.scale(1 / breath, breath);
-}
-
-/** Контур тела Стража (без рогов). */
-function bossBodyPath(g: CanvasRenderingContext2D, r: number): void {
-  g.beginPath();
-  g.moveTo(-r, r * 0.2); g.lineTo(-r * 0.78, -r * 0.42); g.lineTo(-r * 0.3, -r * 0.6); g.lineTo(0, -r * 0.88);
-  g.lineTo(r * 0.3, -r * 0.6); g.lineTo(r * 0.78, -r * 0.42); g.lineTo(r, r * 0.2);
-  g.lineTo(r * 0.62, r * 0.9); g.lineTo(r * 0.2, r * 0.72); g.lineTo(-r * 0.2, r * 0.9); g.lineTo(-r * 0.62, r * 0.72);
-  g.closePath();
 }
 
 /** Диск кровавой луны с тёмными пятнами и полосой облака. */

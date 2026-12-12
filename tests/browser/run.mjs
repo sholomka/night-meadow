@@ -56,6 +56,7 @@ const scenarios = [
     flags: ['--autoplay-policy=no-user-gesture-required'],
   },
   { path: '/tests/browser/meadow.html', name: 'Ночная поляна: свет мага и толпа из 600 врагов', flags: [] },
+  { path: '/tests/browser/meadow.html?chapter=peaks', name: 'Ледяные пики: метель, свет мага и толпа из 600 врагов', flags: [] },
 ];
 const tempRoot = resolve(tmpdir());
 const profilePrefix = 'night-meadow-browser-';

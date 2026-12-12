@@ -30,6 +30,28 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ignoresCrowd: true,
     persistsOffscreen: true,
   },
+  // Враги своих локаций. Обходятся общими правилами движения: отличаются только характеристиками.
+  /** Поляна: ходячая поганка, чуть быстрее слизня. */
+  rotcap: { name: 'Rotcap', hp: 4, speed: 64, radius: 12, damage: 8, xp: 2, color: '#c0604a' },
+  /** Топь: приземистый болотный хищник, крепкий и медленный. */
+  lurker: { name: 'Bog Lurker', hp: 10, speed: 46, radius: 16, damage: 12, xp: 3, color: '#4f8a62' },
+  /** Руины: каменная горгулья, крепкая и быстрая. */
+  gargoyle: { name: 'Stone Gargoyle', hp: 12, speed: 82, radius: 14, damage: 12, xp: 4, color: '#a89c84' },
+  /** Горы: ледяной дух, проходит сквозь толпу, как призрак. */
+  wraith: {
+    name: 'Frost Wraith', hp: 6, speed: 94, radius: 12, damage: 10, xp: 3, color: '#a8e0ff',
+    ignoresCrowd: true,
+  },
+  /** Горы: ледяной голем, самый крепкий из обычных врагов. */
+  iceGolem: { name: 'Ice Golem', hp: 30, speed: 34, radius: 24, damage: 20, xp: 8, color: '#8fc4e0' },
+};
+
+/** Имя босса на баннере появления и в итогах: у каждой локации свой хозяин. */
+export const BOSS_NAMES: Record<ChapterId, string> = {
+  meadow: 'Meadow Warden',
+  marsh: 'Mother of the Bog',
+  ruins: 'The Stone King',
+  peaks: 'Heart of Winter',
 };
 
 export const BOSS = {
@@ -162,10 +184,10 @@ export const CAMPAIGN_HP_PER_CHAPTER = 5;
  * Задача графики локаций добавляет сюда новых врагов, задача уровней — подмешивает их в спавн.
  */
 export const CHAPTER_ENEMIES: Record<ChapterId, readonly EnemyKind[]> = {
-  meadow: [],
-  marsh: [],
-  ruins: [],
-  peaks: [],
+  meadow: ['rotcap'],
+  marsh: ['lurker'],
+  ruins: ['gargoyle'],
+  peaks: ['wraith', 'iceGolem'],
 };
 
 export const CHAPTER_WAVES = {
