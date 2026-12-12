@@ -33,6 +33,9 @@ import {
   type LevelId, type LevelProgress,
 } from './core/levels';
 import { levelCard, renderLevelCard, renderWorldMap, selectNode, starTotal } from './ui/world-map';
+import {
+  MAP_SEEN_KEY, journeyPlan, parseJourneySeen, seenFor, serializeJourneySeen, type JourneyPlan,
+} from './ui/map-journey';
 import { introFor, LevelIntro } from './ui/level-intro';
 import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
 import { objectiveHud } from './ui/level-hud';
@@ -79,6 +82,19 @@ let campaign: CampaignProgress = toCampaign(levels);
 let heroId: HeroId = validSelection(HEROES, null, (id) => isHeroUnlocked(campaign, id));
 /** Узел, выбранный на карте. */
 let selectedLevel: LevelId = selectNode(levels, null);
+
+// Что карта уже показала: туман, шаги героя и огни проигрываются один раз при следующем показе.
+let journeyRaw: string | null = null;
+try { journeyRaw = localStorage.getItem(MAP_SEEN_KEY); } catch { /* хранилище недоступно */ }
+let journeySeen = parseJourneySeen(journeyRaw, levels);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+/** План анимации для показа карты; запоминает, что игрок это увидел. */
+function takeJourney(): JourneyPlan | null {
+  const plan = journeyPlan(levels, journeySeen);
+  journeySeen = seenFor(levels);
+  try { localStorage.setItem(MAP_SEEN_KEY, serializeJourneySeen(journeySeen)); } catch { /* хранилище недоступно */ }
+  return plan;
+}
 /** Уровень текущего забега: Replay повторяет именно его. */
 let runLevel: LevelId = selectedLevel;
 /** Локация предыдущего забега: при смене показываем переход между локациями. */
@@ -277,11 +293,12 @@ function renderChoices<T extends string>(
 const tallMap = matchMedia('(max-width: 600px)');
 tallMap.addEventListener('change', () => renderCampaign());
 
-function renderCampaign(): void {
+function renderCampaign(journey: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
   heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
   renderWorldMap($('worldMap'), {
     progress: levels, selected: selectedLevel, heroId, orientation: tallMap.matches ? 'tall' : 'wide',
+    journey, animate: !reducedMotion.matches,
     onSelect: (id) => {
       selectedLevel = id;
       renderCampaign();
@@ -301,7 +318,7 @@ function renderCampaign(): void {
   ].filter(Boolean);
   $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `Clear all three stages of a land: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
 }
-renderCampaign();
+renderCampaign(takeJourney());
 
 function showOverlay(which: keyof typeof overlays | null): void {
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
@@ -337,8 +354,8 @@ function returnToMenu(): void {
   intro.cancel();
   state = null;
   lastPhase = null;
-  renderCampaign();
   showOverlay('start');
+  renderCampaign(takeJourney());
 }
 
 /** Next на экране итогов: заставка следующего уровня или финал кампании. */

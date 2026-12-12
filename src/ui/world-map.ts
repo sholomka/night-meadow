@@ -9,6 +9,7 @@ import {
   type LevelId, type LevelProgress, type Stage,
 } from '../core/levels';
 import { chapterName, chapterNumber, goalLabel, starString } from './level-text';
+import { isDawn, nodeBadge, regionState, type JourneyPlan, type NodeBadge, type RegionState } from './map-journey';
 
 // ===== Модель =====
 
@@ -35,6 +36,8 @@ export interface MapNodeView extends Point {
   /** Здесь стоит фигурка героя: следующий непройденный уровень (или последний). */
   current: boolean;
   selected: boolean;
+  /** Флаг, костёр или трофей над пройденным узлом. */
+  badge: NodeBadge | null;
 }
 
 export interface RegionView extends RegionRect {
@@ -42,6 +45,8 @@ export interface RegionView extends RegionRect {
   stars: number;
   maxStars: number;
   unlocked: boolean;
+  /** Скрыт туманом, открыт или освобождён. */
+  state: RegionState;
 }
 
 export interface LevelCardView {
@@ -105,7 +110,7 @@ export function mapNodes(progress: LevelProgress, selected: LevelId, layout: Map
     const status: NodeStatus = stars ? 'cleared' : isLevelUnlocked(progress, l.id) ? 'open' : 'locked';
     return {
       id: l.id, chapterId: l.chapterId, stage: l.stage, boss: l.goal.type === 'boss',
-      status, stars, current: l.id === current, selected: l.id === selected,
+      status, stars, current: l.id === current, selected: l.id === selected, badge: nodeBadge(progress, k),
       ...layout.nodes[k]!,
     };
   });
@@ -120,6 +125,7 @@ export function regionViews(progress: LevelProgress, layout: MapLayout): RegionV
       stars: levels.reduce((sum, l) => sum + (progress.stars[l.id] ?? 0), 0),
       maxStars: levels.length * 3,
       unlocked: isLevelUnlocked(progress, levels[0]!.id),
+      state: regionState(progress, r.id),
     };
   });
 }
@@ -209,32 +215,81 @@ function regionDeco(r: RegionRect): string {
   return out;
 }
 
-function mapSvg(layout: MapLayout, regions: RegionView[], nodes: MapNodeView[]): string {
+/** Позиции облаков тумана в долях региона: (x, y, размер, смещение при рассеивании). */
+const FOG_PUFFS: readonly (readonly [number, number, number, number])[] = [
+  [0.2, 0.3, 1.1, -1], [0.55, 0.2, 1.3, 1], [0.85, 0.35, 1, 1], [0.15, 0.75, 1.2, -1], [0.5, 0.65, 1.4, 1], [0.82, 0.8, 1.1, -1],
+];
+/** Огни освобождённого региона: тёплые фонари в долях региона. */
+const LAMPS: readonly (readonly [number, number])[] = [[0.1, 0.4], [0.32, 0.14], [0.68, 0.16], [0.9, 0.42], [0.3, 0.9], [0.7, 0.9]];
+
+/** Туман над регионом: тёмная дымка и облака, при рассеивании плывут в стороны и тают. */
+function fogGroup(r: RegionRect, clearing: boolean): string {
+  const puffs = FOG_PUFFS.map(([fx, fy, k, dir]) => {
+    const rx = r1(Math.min(r.w, r.h * 2.2) * 0.22 * k);
+    return `<ellipse class="wm-puff" cx="${r1(r.x + fx * r.w)}" cy="${r1(r.y + fy * r.h)}" rx="${rx}" ry="${r1(rx * 0.5)}" `
+      + `fill="url(#wm-puff)" style="--dx:${dir * 40}px"/>`;
+  }).join('');
+  return `<g class="wm-fog${clearing ? ' clearing' : ''}" data-region="${r.id}">`
+    + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#070a14" opacity=".8"/>${puffs}</g>`;
+}
+
+/** Свет освобождённой земли: тёплая заливка цвета региона и фонари. */
+function freedGroup(r: RegionRect, lighting: boolean): string {
+  const art = REGION_ART[r.id];
+  const lamps = LAMPS.map(([fx, fy]) => {
+    const x = r1(r.x + fx * r.w);
+    const y = r1(r.y + fy * r.h);
+    return `<circle cx="${x}" cy="${y}" r="9" fill="#ffd98a" opacity=".2"/><circle cx="${x}" cy="${y}" r="2.6" fill="#ffe9b0"/>`;
+  }).join('');
+  return `<g class="wm-freed${lighting ? ' lighting' : ''}" data-region="${r.id}">`
+    + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${art.accent}" opacity=".16"/>`
+    + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#wm-warm)"/>${lamps}</g>`;
+}
+
+interface JourneyView { plan: JourneyPlan | null; walking: boolean }
+
+function mapSvg(layout: MapLayout, regions: RegionView[], nodes: MapNodeView[], journey: JourneyView, dawn: boolean): string {
   const { width, height } = layout;
+  const { plan, walking } = journey;
   const defs = regions.map(r => {
     const art = REGION_ART[r.id];
     return `<linearGradient id="wm-${r.id}" x1="0" y1="0" x2="0" y2="1">`
       + `<stop offset="0" stop-color="${art.top}"/><stop offset="1" stop-color="${art.bottom}"/></linearGradient>`;
   }).join('');
-  const lands = regions.map(r =>
-    `<g class="wm-region ${r.unlocked ? '' : 'wm-locked'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#wm-${r.id})"/>`
-    + regionDeco(r)
-    + (r.unlocked ? '' : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#03040a" opacity=".55"/>`)
-    + '</g>').join('');
+  const lands = regions.map(r => {
+    const open = r.state !== 'hidden';
+    return `<g class="wm-region ${open ? '' : 'wm-locked'}" data-state="${r.state}" data-region="${r.id}">`
+      + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="url(#wm-${r.id})"/>`
+      + regionDeco(r) + '</g>';
+  }).join('');
   const borders = regions.slice(1).map(r => layout.width > layout.height
     ? `<line x1="${r.x}" y1="0" x2="${r.x}" y2="${height}" />`
     : `<line x1="0" y1="${r.y}" x2="${width}" y2="${r.y}" />`).join('');
   const all = trailPath(nodes);
-  // Пройденная часть тропы — до текущего узла включительно.
-  const reached = nodes.findIndex(n => n.current);
+  // Пройденная часть тропы — до текущего узла; пока герой идёт, до узла, откуда он вышел.
+  const reached = walking ? plan!.from : nodes.findIndex(n => n.current);
   const done = trailPath(nodes.slice(0, reached + 1));
+  const walk = walking ? trailPath(nodes.slice(plan!.from, plan!.to + 1)) : '';
+  // Туман: над скрытыми регионами, а над только что открытыми — рассеивается.
+  const fogs = regions.map(r => r.state === 'hidden' ? fogGroup(r, false)
+    : plan?.revealed.includes(r.id) ? fogGroup(r, true) : '').join('');
+  const freed = regions.map(r => r.state === 'freed' ? freedGroup(r, !!plan?.freed.includes(r.id)) : '').join('');
+  const sun = `<g class="wm-dawn${plan?.dawn ? ' rising' : ''}"><rect width="${width}" height="${height}" fill="url(#wm-sky)"/>`
+    + `<circle cx="${width / 2}" cy="${r1(height * 0.04)}" r="${r1(height * 0.1)}" fill="#ffe3a0" opacity=".85"/></g>`;
   return `<svg viewBox="0 0 ${width} ${height}" aria-hidden="true">`
     + `<defs>${defs}<radialGradient id="wm-vig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/>`
-    + `<stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient></defs>`
-    + lands
+    + `<stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>`
+    + `<radialGradient id="wm-puff"><stop offset="0" stop-color="#cfd8ea" stop-opacity=".55"/><stop offset="1" stop-color="#cfd8ea" stop-opacity="0"/></radialGradient>`
+    + `<radialGradient id="wm-warm" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#ffd98a" stop-opacity=".22"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>`
+    + `<linearGradient id="wm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb870" stop-opacity=".5"/>`
+    + `<stop offset=".6" stop-color="#ff9a8a" stop-opacity=".16"/><stop offset="1" stop-color="#ff9a8a" stop-opacity="0"/></linearGradient></defs>`
+    + lands + freed
     + `<g class="wm-borders" stroke="#000" stroke-opacity=".55" stroke-width="3" stroke-dasharray="2 6">${borders}</g>`
     + `<path class="wm-trail" d="${all}"/>`
     + (reached > 0 ? `<path class="wm-trail done" d="${done}"/>` : '')
+    + (walk ? `<path class="wm-trail done walk" d="${walk}"/>` : '')
+    + fogs
+    + (dawn ? sun : '')
     + `<rect width="${width}" height="${height}" fill="url(#wm-vig)"/></svg>`;
 }
 
@@ -250,40 +305,85 @@ function heroFigure(heroId: HeroId): string {
     + `<circle cx="20" cy="9" r="2.4" fill="#ffe7a8"/></svg>`;
 }
 
+/** Знак над пройденным узлом: флаг региона, костёр или трофей над местом босса. */
+function badgeSvg(badge: NodeBadge): string {
+  const body = badge === 'flag'
+    ? '<path d="M5 28V2" stroke="#6b4e2e" stroke-width="2"/><path d="M5 3L19 8L5 14Z" fill="var(--accent)" stroke="#0008"/>'
+    : badge === 'campfire'
+      ? '<path d="M3 28L21 22M21 28L3 22" stroke="#6b4e2e" stroke-width="3" stroke-linecap="round"/>'
+        + '<path class="wm-flame" d="M12 22C5 18 10 11 12 4C14 11 19 18 12 22Z" fill="#ff9a3c"/><path class="wm-flame" d="M12 22C9 19 11 15 12 11C13 15 15 19 12 22Z" fill="#ffe08a"/>'
+      : '<path d="M6 4H18V12A6 6 0 0 1 6 12Z" fill="#ffd98a" stroke="#6b4a10"/><path d="M6 6H2C2 12 4 14 7 14M18 6H22C22 12 20 14 17 14" fill="none" stroke="#e0a35a" stroke-width="1.6"/>'
+        + '<path d="M12 18V23M7 26H17" stroke="#e0a35a" stroke-width="3" stroke-linecap="round"/>';
+  return `<svg class="wm-badge ${badge}" viewBox="0 0 24 30" aria-hidden="true">${body}</svg>`;
+}
+
+/** Идёт ли сейчас анимация на этой карте: отмена при перерисовке. */
+const running = new WeakMap<HTMLElement, () => void>();
+const WALK_MS_PER_STAGE = 1300;
+const WALK_MS_MAX = 3600;
+/** Длительность шага героя по тропе, мс. */
+export const walkDuration = (from: number, to: number): number =>
+  Math.min(Math.max(to - from, 0) * WALK_MS_PER_STAGE, WALK_MS_MAX);
+
 export interface WorldMapOptions {
   progress: LevelProgress;
   selected: LevelId;
   heroId: HeroId;
   orientation: MapOrientation;
   onSelect: (id: LevelId) => void;
+  /** Что показать при этом появлении карты: туман, шаги героя, огни. */
+  journey?: JourneyPlan | null;
+  /** Играть движение (false при prefers-reduced-motion: сразу конечное состояние). */
+  animate?: boolean;
 }
 
 /** Рисует карту в контейнер. Узлы — настоящие кнопки: их можно нажать с клавиатуры и в тестах. */
 export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
+  running.get(box)?.();
+  running.delete(box);
   const layout = mapLayout(o.orientation);
   const nodes = mapNodes(o.progress, o.selected, layout);
   const regions = regionViews(o.progress, layout);
+  const plan = o.animate === false ? null : o.journey ?? null;
+  const walking = !!plan?.walk;
+  const dawn = isDawn(o.progress);
   box.dataset.orientation = o.orientation;
-  box.innerHTML = mapSvg(layout, regions, nodes); // SVG собран из наших констант
+  box.classList.toggle('dawn', dawn);
+  box.dataset.dawn = String(dawn);
+  delete box.dataset.journey;
+  // Фонари, туман и рассвет стартуют после шагов героя.
+  const walkMs = walking ? walkDuration(plan!.from, plan!.to) : 0;
+  box.style.setProperty('--wm-delay', `${walkMs + 250}ms`);
+  box.innerHTML = mapSvg(layout, regions, nodes, { plan, walking }, dawn); // SVG собран из наших констант
   for (const r of regions) {
     const label = document.createElement('div');
-    label.className = 'wm-label' + (r.unlocked ? '' : ' locked');
+    const hidden = r.state === 'hidden';
+    const revealing = !!plan?.revealed.includes(r.id);
+    label.className = 'wm-label' + (hidden ? ' locked' : '') + (revealing ? ' reveal' : '');
+    label.dataset.region = r.id;
     // В высокой раскладке подпись в левом верхнем углу: середину строки занимает тропа.
     label.style.left = pct(o.orientation === 'wide' ? r.x + r.w / 2 : r.x + 12, layout.width);
     label.style.top = pct(r.y + (o.orientation === 'wide' ? 8 : 6), layout.height);
     label.style.setProperty('--accent', REGION_ART[r.id].accent);
     const name = document.createElement('b');
-    name.textContent = r.unlocked ? r.name : `\u{1F512} ${r.name}`;
-    const stars = document.createElement('small');
-    stars.textContent = `★ ${r.stars}/${r.maxStars}`;
-    label.append(name, stars);
+    name.textContent = hidden ? '???' : r.name;
+    label.appendChild(name);
+    if (!hidden) {
+      const stars = document.createElement('small');
+      stars.textContent = `★ ${r.stars}/${r.maxStars}`;
+      label.appendChild(stars);
+    }
     box.appendChild(label);
   }
+  let walker: HTMLElement | null = null;
+  let arriving: Element | null = null;
+  const fogged = new Set(regions.filter(r => r.state === 'hidden').map(r => r.id));
   for (const n of nodes) {
     const level = getLevel(n.id);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `wm-node ${n.status}` + (n.current ? ' current' : '') + (n.selected ? ' selected' : '') + (n.boss ? ' boss' : '');
+    btn.className = `wm-node ${n.status}` + (n.current ? ' current' : '') + (n.selected ? ' selected' : '') + (n.boss ? ' boss' : '')
+      + (fogged.has(n.chapterId) ? ' fogged' : '') + (n.badge ? ` has-${n.badge}` : '');
     btn.dataset.level = n.id;
     btn.style.left = pct(n.x, layout.width);
     btn.style.top = pct(n.y, layout.height);
@@ -302,10 +402,62 @@ export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
       stars.textContent = starString(n.stars);
       btn.appendChild(stars);
     }
-    if (n.current) btn.insertAdjacentHTML('afterbegin', heroFigure(o.heroId));
+    if (n.badge) btn.insertAdjacentHTML('afterbegin', badgeSvg(n.badge));
+    if (n.current) {
+      btn.insertAdjacentHTML('afterbegin', heroFigure(o.heroId));
+      if (walking) {
+        arriving = btn.querySelector('.wm-hero');
+        arriving?.classList.add('pending');
+      }
+    }
     btn.addEventListener('click', () => o.onSelect(n.id));
     box.appendChild(btn);
   }
+  if (!plan) return;
+  box.dataset.journey = walking ? 'walking' : 'staged';
+  const timers: number[] = [];
+  let frameId = 0;
+  const cancel = () => {
+    cancelAnimationFrame(frameId);
+    timers.forEach(clearTimeout);
+    walker?.remove();
+    arriving?.classList.remove('pending');
+    delete box.dataset.journey;
+  };
+  running.set(box, cancel);
+  const finish = () => {
+    walker?.remove();
+    arriving?.classList.remove('pending');
+    box.dataset.journey = 'done';
+  };
+  const path = box.querySelector<SVGPathElement>('.wm-trail.walk');
+  if (!walking || !path) {
+    // Герой не идёт: ждём только фонари и туман.
+    timers.push(window.setTimeout(finish, 2600));
+    return;
+  }
+  const length = path.getTotalLength();
+  path.style.strokeDasharray = String(length);
+  path.style.strokeDashoffset = String(length);
+  walker = document.createElement('div');
+  walker.className = 'wm-walker';
+  walker.innerHTML = heroFigure(o.heroId);
+  box.appendChild(walker);
+  const place = (t: number) => {
+    const p = path.getPointAtLength(length * t);
+    walker!.style.left = pct(p.x, layout.width);
+    walker!.style.top = pct(p.y, layout.height);
+    path.style.strokeDashoffset = String(length * (1 - t));
+  };
+  place(0);
+  const start = performance.now();
+  const tick = (now: number) => {
+    const t = Math.min((now - start) / walkMs, 1);
+    place(t * t * (3 - 2 * t)); // плавный разгон и остановка
+    if (t < 1) frameId = requestAnimationFrame(tick);
+    else { path.style.strokeDasharray = ''; path.style.strokeDashoffset = ''; finish(); }
+  };
+  frameId = requestAnimationFrame(tick);
 }
 
 /** Заполняет карточку уровня под картой. */
