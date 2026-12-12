@@ -73,3 +73,4 @@
 - [x] Карта мира, заставки уровней, экран итогов уровня, переход между локациями (`feat/world-map`, Claude Code Opus 5.5)
 - [x] Свой облик и свои враги у каждой локации, Frost Peaks (`feat/location-art`, Claude Code Opus 5.5)
 - [x] Прокачка героев между уровнями: опыт героя и таланты (`feat/hero-talents`, Claude Code Sonnet 5.5)
+- [x] Своя музыка у каждой локации и этапа, боевая версия темы с боссом, плавная смена тем (`feat/level-music`, Claude Code Opus 5.5)
