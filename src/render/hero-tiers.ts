@@ -81,12 +81,27 @@ export function runPower(level: number, picks: number): number {
  * Уровни забега, на которых облик поднимается ещё на ступень сверх стартовой из лагеря.
  * Так герой заметно меняется прямо в забеге, а лагерь задаёт, с какого облика он начинает.
  */
-export const RUN_TIER_LEVELS: readonly number[] = [4, 7, 10, 14];
+export const RUN_TIER_LEVELS: readonly number[] = [3, 5, 7, 9];
 
 /** Сколько ступеней облика добавил уровень забега. */
 export function runTierBonus(level: number): number {
   const l = Number.isFinite(level) ? level : 1;
   return RUN_TIER_LEVELS.filter(threshold => l >= threshold).length;
+}
+
+/** Больше рун на орбите не рисуем: дальше рост виден по ступеням и размеру. */
+export const MAX_RUN_ORBS = 14;
+
+/** Руны на орбите вокруг героя: по одной за каждый полученный в забеге уровень. */
+export function runOrbs(level: number): number {
+  const l = Number.isFinite(level) ? Math.floor(level) : 1;
+  return Math.max(0, Math.min(MAX_RUN_ORBS, l - 1));
+}
+
+/** Размер героя: ступень облика и каждый уровень забега делают его чуть крупнее. Хитбокс не меняется. */
+export function heroScale(tier: number, level: number): number {
+  const steps = Math.min(16, Math.max(0, (Number.isFinite(level) ? level : 1) - 1));
+  return 1 + 0.04 * Math.max(0, tier) + 0.012 * steps;
 }
 
 /** Ступень облика в забеге: стартовая из лагеря плюс прибавка за уровень забега, не выше легенды. */
