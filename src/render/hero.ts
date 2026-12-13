@@ -72,7 +72,7 @@ const MAGE_TIERS = [
   { robe: ['#34548a', '#18263e'], trim: '#b8c4d0', bead: '#dfe8f0', hat: '#1e2c48', band: '#b8c4d0', cape: '#141c2e', sleeve: '#2a426c', staff: '#4a3220', staffTop: '#b8c4d0' },
   { robe: ['#4a40b0', '#1c1850'], trim: '#e0b85a', bead: '#ffe08a', hat: '#272066', band: '#e0b85a', cape: '#3a1020', sleeve: '#3a3290', staff: '#3a2a50', staffTop: '#e0b85a' },
   { robe: ['#6e2fa8', '#26103e'], trim: '#f2cf6a', bead: '#fff0a8', hat: '#361a5a', band: '#f2cf6a', cape: '#5a0f24', sleeve: '#58248a', staff: '#2a1a3a', staffTop: '#f2cf6a' },
-  { robe: ['#f0eafa', '#a49cc8'], trim: '#ffd060', bead: '#fff4c0', hat: '#e8e2f8', band: '#ffc840', cape: '#5a3aa8', sleeve: '#d8d0ee', staff: '#f0e0b0', staffTop: '#ffd060' },
+  { robe: ['#d2c6ec', '#665692'], trim: '#ffd060', bead: '#fff4c0', hat: '#9483bc', band: '#ffc840', cape: '#5a3aa8', sleeve: '#d8d0ee', staff: '#f0e0b0', staffTop: '#ffd060' },
 ] as const;
 
 /** Броня Стражницы: сталь → светлая сталь → серебро с золотом → лунное серебро → бело-золотые латы. */
@@ -81,7 +81,7 @@ const WARDEN_TIERS = [
   { mail: ['#75808c', '#3a424c'], tabard: '#6e2228', plate: '#8a96a2', shine: '#c4ced8', helm: '#94a0ac', helmShine: '#d0dae4', trim: '#c4ced8', cape: '#3a1418', crest: '#b0242c', blade: '#d8e6f4' },
   { mail: ['#8e9aa8', '#46505c'], tabard: '#22346a', plate: '#b0bcc8', shine: '#e8f0f8', helm: '#a8b4c0', helmShine: '#eef4fa', trim: '#e0b85a', cape: '#1a2650', crest: '#e0b85a', blade: '#e4f2ff' },
   { mail: ['#a8c0d8', '#3e5068'], tabard: '#141c48', plate: '#c8dcf0', shine: '#ffffff', helm: '#b8d0e8', helmShine: '#ffffff', trim: '#9fd8ff', cape: '#0f1638', crest: '#9fd8ff', blade: '#eaf8ff' },
-  { mail: ['#fff4d8', '#c8a860'], tabard: '#f4ecd8', plate: '#ffe8a8', shine: '#ffffff', helm: '#fff0c0', helmShine: '#ffffff', trim: '#ffc840', cape: '#e8dcb8', crest: '#ffd060', blade: '#fffaf0' },
+  { mail: ['#edd5a0', '#91642c'], tabard: '#f4ecd8', plate: '#ffe8a8', shine: '#ffffff', helm: '#e3bf77', helmShine: '#ffffff', trim: '#ffc840', cape: '#e8dcb8', crest: '#ffd060', blade: '#fffaf0' },
 ] as const;
 
 /** Одеяние Провидицы: фиолет → бирюзовый кант → звёздная ткань → глубокий космос → бледное сияние. */
@@ -90,7 +90,7 @@ const SEER_TIERS = [
   { robe: ['#3e5a78', '#1a2434'], hood: '#344a66', rim: '#a8e8e0', stripe: '#6fc0b8', ribbons: ['#5fa8a2', '#8a72b8', '#5fa8a2'], arm: '#2a3a52' },
   { robe: ['#36307a', '#120f32'], hood: '#2c2668', rim: '#c8f4ee', stripe: '#9fe8dc', ribbons: ['#6fd0c4', '#a088e0', '#6fd0c4', '#e0b85a'], arm: '#28225a' },
   { robe: ['#1e1450', '#06041a'], hood: '#1a1248', rim: '#e0fff8', stripe: '#b8fff0', ribbons: ['#8ff0e0', '#c0a0ff', '#8ff0e0', '#ffd890', '#c0a0ff'], arm: '#1c1444' },
-  { robe: ['#e8fbf8', '#90b8c8'], hood: '#dcf4f2', rim: '#ffffff', stripe: '#ffd890', ribbons: ['#bff8f0', '#e0d0ff', '#bff8f0', '#ffe8a8', '#e0d0ff'], arm: '#c8e4e8' },
+  { robe: ['#b9e3e1', '#426485'], hood: '#82b6c4', rim: '#ffffff', stripe: '#ffd890', ribbons: ['#bff8f0', '#e0d0ff', '#bff8f0', '#ffe8a8', '#e0d0ff'], arm: '#c8e4e8' },
 ] as const;
 
 function drawMage(g: CanvasRenderingContext2D, x: number, y: number, pose: HeroPose, gear: HeroGear): { x: number; y: number } {
@@ -159,7 +159,7 @@ function drawMage(g: CanvasRenderingContext2D, x: number, y: number, pose: HeroP
   }
 
   // Лицо и белая борода.
-  g.fillStyle = '#c7ab90';
+  g.fillStyle = '#d5a176';
   g.beginPath(); g.arc(f * 1, -9, 5.6, 0, TAU); g.fill();
   g.fillStyle = tier >= 4 ? '#f4f2ea' : '#c9c6bc';
   g.beginPath();
@@ -167,15 +167,19 @@ function drawMage(g: CanvasRenderingContext2D, x: number, y: number, pose: HeroP
   g.quadraticCurveTo(f * 1 - 4, 0 + flutter * 0.3, f * 1 + f * 2, 1 + (tier >= 3 ? 2 : 0));
   g.quadraticCurveTo(f * 1 + 5, -2, f * 1 + 5, -8);
   g.closePath(); g.fill();
-  g.fillStyle = tier >= 3 ? '#9fe0ff' : '#0b0d14';
-  g.fillRect(f * 3 - 1, -11, 2, 2);
+  g.fillStyle = '#1c1420';
+  g.fillRect(f * 3 - 1.25, -10.8, 2.5, 2.6);
+  if (tier >= 3) {
+    g.fillStyle = '#9fe0ff';
+    g.fillRect(f * 3 - 0.5, -10.2, 1, 1);
+  }
 
   // Шляпа: верхушка заламывается назад при беге. С каждой ступенью чуть выше.
   const tall = tier * 1.2;
   const tipX = -f * (3 + run * 7) + Math.sin(time * 3) * 1.2;
   g.fillStyle = c.hat;
   g.beginPath();
-  g.ellipse(f * 1, -13, 11 + (tier >= 2 ? 1 : 0), 3, 0, 0, TAU);
+  g.ellipse(f * 1, -14, 11 + (tier >= 2 ? 1 : 0), 2.8, 0, 0, TAU);
   g.fill();
   g.beginPath();
   g.moveTo(f * 1 - 7, -13);
@@ -324,8 +328,12 @@ function drawWarden(g: CanvasRenderingContext2D, x: number, y: number, pose: Her
   g.fillStyle = c.helmShine;
   g.fillRect(f * 1 - 1, -18.5, 2, 6);
   // Прорезь шлема; у архимага и выше из неё льётся свет.
-  g.fillStyle = tier >= 3 ? '#bfe8ff' : '#0b0d14';
-  g.fillRect(f * 1 + f * 1 - 4, -12, 8, 1.6);
+  g.fillStyle = '#0b0d14';
+  g.fillRect(f * 2 - 4, -12.5, 8, 2.6);
+  if (tier >= 3) {
+    g.fillStyle = '#bfe8ff';
+    g.fillRect(f * 3 - 1.5, -11.7, 3, 1);
+  }
   g.fillStyle = '#c7ab90';
   g.fillRect(f * 1 - 3.5, -8, 7, 2.5);
   // Крылья на шлеме с мастера.
