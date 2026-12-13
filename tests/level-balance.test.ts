@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { BALANCE, ENEMIES } from '../src/core/config';
+import { BALANCE, ENEMIES, wavePace } from '../src/core/config';
+import { spawnEnemy } from '../src/core/systems/spawning';
 import { createGame, step, chooseUpgrade } from '../src/core/game';
 import { LEVELS, starsFor } from '../src/core/levels';
 import type { GameEvent, GameState, Input } from '../src/core/types';
@@ -42,24 +43,45 @@ function steer(state: GameState): Input {
   return input;
 }
 
-it.each(LEVELS)('маг проходит $id за две–четыре минуты', level => {
+it.each(LEVELS)('маг без талантов проходит $id за 4–9 минут', level => {
   const completed = LEVELS.slice(0, LEVELS.indexOf(level)).filter(l => l.stage === 3).map(l => l.chapterId);
   const state = createGame({ levelId: level.id, seed: 42, campaign: { completed } });
   let events: GameEvent[] = [];
-  while (state.time < 240 && state.phase === 'playing') {
+  while (state.time < 540 && state.phase === 'playing') {
     events = step(state, steer(state), BALANCE.maxDt);
     while (state.upgradeChoices.length > 0) {
       chooseUpgrade(state, order.find(id => state.upgradeChoices.includes(id))!);
     }
   }
   expect(state.phase).toBe('won');
-  expect(state.time).toBeGreaterThanOrEqual(120);
-  expect(state.time).toBeLessThanOrEqual(240);
+  expect(state.time).toBeGreaterThanOrEqual(240);
+  expect(state.time).toBeLessThanOrEqual(540);
   expect(state.objective.current).toBe(state.objective.target);
   expect(events).toContainEqual({ type: 'victory' });
   expect(events).toContainEqual({
     type: 'levelComplete', levelId: level.id, stars: starsFor(state.player.hp, state.player.maxHp),
   });
+}, 15000);
+
+it('натиск усиливается, после него враги замедляются и реже появляются', () => {
+  expect(wavePace(0).phase).toBe('normal');
+  expect(wavePace(35)).toMatchObject({ phase: 'warning', seconds: 5, speed: 1 });
+  expect(wavePace(230).speed).toBeGreaterThan(wavePace(50).speed);
+  expect(wavePace(290).speed).toBe(wavePace(230).speed);
+  const sample = (time: number) => {
+    const state = createGame({ seed: 42 });
+    state.time = time;
+    const slime = spawnEnemy(state, 'slime', { x: 200, y: 0 });
+    step(state, { moveX: 0, moveY: 0 }, BALANCE.maxDt);
+    return { distance: 200 - slime.x, delay: state.spawnTimer };
+  };
+  const rush = sample(230);
+  const recovery = sample(240);
+  const normal = sample(255);
+  expect(rush.distance).toBeGreaterThan(normal.distance);
+  expect(recovery.distance).toBeCloseTo(normal.distance);
+  expect(rush.delay).toBeLessThan(normal.delay);
+  expect(recovery.delay).toBeGreaterThan(normal.delay);
 });
 
 it('в начале позднего этапа враги появляются плотнее', () => {

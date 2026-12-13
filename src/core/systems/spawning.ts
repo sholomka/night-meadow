@@ -1,4 +1,4 @@
-import { BALANCE, CHAPTER_ENEMIES, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval } from '../config';
+import { BALANCE, BOSS, CHAPTER_ENEMIES, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval, wavePace } from '../config';
 import { difficultyTime } from '../levels';
 import { rollElite } from './elites';
 import type { Enemy, EnemyKind, GameEvent, GameState, Vec } from '../types';
@@ -33,7 +33,8 @@ export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy 
 }
 
 export function updateSpawning(state: GameState, dt: number, events?: GameEvent[]): void {
-  state.spawnTimer -= dt;
+  const rate = state.bossSpawnIndex > 0 ? BOSS.reinforcementRate : wavePace(state.time).spawnRate;
+  state.spawnTimer -= dt * rate;
   while (state.spawnTimer <= 0) {
     const time = difficultyTime(state);
     state.spawnTimer += spawnInterval(time);

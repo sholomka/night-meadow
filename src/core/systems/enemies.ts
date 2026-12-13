@@ -1,4 +1,4 @@
-import { BALANCE, ELITE, ENEMIES, PLAYER_START } from '../config';
+import { BALANCE, ELITE, ENEMIES, PLAYER_START, wavePace } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
@@ -8,6 +8,7 @@ import { updateEnemyKnockback } from './knockback';
 /** Враги идут к герою, бьют при касании и расталкивают друг друга. */
 export function updateEnemies(state: GameState, dt: number, events: GameEvent[]): void {
   const p = state.player;
+  const pace = wavePace(state.time);
   for (const e of state.enemies) {
     if (e.dead) continue;
     const def = ENEMIES[e.kind];
@@ -24,7 +25,7 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
       e.x += e.swarm.vx * dt;
       e.y += e.swarm.vy * dt;
     } else {
-      const speed = e.elite ? def.speed * ELITE.speedMultiplier : def.speed;
+      const speed = def.speed * (e.elite ? ELITE.speedMultiplier : 1) * (e.kind === 'boss' ? 1 : pace.speed);
       e.x += directionX * speed * dt;
       e.y += directionY * speed * dt;
     }

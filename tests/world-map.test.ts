@@ -74,7 +74,7 @@ describe('узлы карты', () => {
 describe('карточка уровня', () => {
   it('новый уровень: цель, нет результата, кнопка Play', () => {
     expect(levelCard(meadowDone, 'marsh-2')).toMatchObject({
-      place: 'Chapter 2 · Marsh — Stage 2 of 3', name: 'Drowned Lights', goal: 'Defeat 185 enemies',
+      place: 'Chapter 2 · Marsh — Stage 2 of 3', name: 'Drowned Lights', goal: 'Defeat 520 enemies',
       best: 0, bestLabel: 'Not cleared yet', locked: true, playLabel: 'Play',
     });
   });
@@ -92,11 +92,11 @@ describe('карточка уровня', () => {
 describe('заставка уровня', () => {
   it('при смене локации — переход с крупной надписью главы', () => {
     const view = introFor('marsh-1', 'meadow');
-    expect(view).toMatchObject({ transition: true, chapterTitle: 'Chapter 2 — Marsh', stage: 'Stage 1 of 3 · Into the Fog', goal: 'Survive 3:00', ms: TRANSITION_MS });
+    expect(view).toMatchObject({ transition: true, chapterTitle: 'Chapter 2 — Marsh', stage: 'Stage 1 of 3 · Into the Fog', goal: 'Survive 5:00', ms: TRANSITION_MS });
     expect(view.description).toContain('Ghosts');
   });
   it('в той же локации — короткая заставка этапа', () => {
-    expect(introFor('marsh-2', 'marsh')).toMatchObject({ transition: false, ms: INTRO_MS, goal: 'Defeat 185 enemies' });
+    expect(introFor('marsh-2', 'marsh')).toMatchObject({ transition: false, ms: INTRO_MS, goal: 'Defeat 520 enemies' });
   });
   it('первый забег за сессию показывает главу', () => {
     expect(introFor('meadow-1', null).transition).toBe(true);
