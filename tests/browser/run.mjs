@@ -40,7 +40,7 @@ const server = await createServer({
       });
     },
     transformIndexHtml(_html, { path, originalUrl }) {
-      if (path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
+      if (path === '/tests/browser/hero-contrast.html' || path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
       return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('camp-test') ? '/tests/browser/camp.ts' : originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
   }],
@@ -49,6 +49,7 @@ const server = await createServer({
 const scenarios = [
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
   { path: '/?camp-test', name: 'Лагерь: трата очка таланта сохраняется после перезагрузки', flags: [] },
+  { path: '/tests/browser/hero-contrast.html', name: 'Hero contrast on level up', flags: [] },
   { path: '/tests/browser/hero-look.html', name: 'Лагерь: новая ступень облика вспыхивает надписью New look', flags: [] },
   { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
   { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },

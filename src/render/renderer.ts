@@ -205,7 +205,6 @@ export class Renderer {
     this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t);
     this.effects.drawSolid(g, ox, oy);
     this.drawEnemies(state, ox, oy, bossLook);
-    const orb = this.drawHero(state, hx, hy);
 
     // Ночь: дальше от мага мир тонет в тьме, но силуэты различимы.
     this.drawNight(hx, hy, lightRadius, dawn);
@@ -222,8 +221,6 @@ export class Renderer {
     const flicker = 1 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.02;
     g.globalAlpha = 0.55;
     this.glow.draw(g, WARM_LIGHT, hx, hy - 4, (125 + dawn * 60) * flicker);
-    g.globalAlpha = 0.9;
-    this.glow.draw(g, orb.color, orb.x, orb.y, 15 * flicker);
     g.globalAlpha = 1;
     this.meadow.drawGlows(g, this.camX, this.camY, ox, oy, W, H, t);
     this.weather.draw(g, this.glow, 'glow', W, H, this.camX, this.camY);
@@ -238,6 +235,14 @@ export class Renderer {
     this.effects.drawGlow(g, this.glow, ox, oy);
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
+
+    // Свет поля и частицы остаются за силуэтом героя.
+    const orb = this.drawHero(state, hx, hy);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.65;
+    this.glow.draw(g, orb.color, orb.x, orb.y, 12 * flicker);
+    g.restore();
 
     // Яркие предметы поверх темноты: кристаллы и клинки не теряются в ночи.
     this.drawGems(state, ox, oy);
@@ -440,8 +445,6 @@ export class Renderer {
     const gear = heroGear(state);
     if (this.heroTierShown >= 0 && gear.tier > this.heroTierShown) {
       this.ascension = { start: state.time, name: HERO_TIERS[gear.tier]!.name };
-      this.effects.death(p.x, p.y, '#ffd98a', 34);
-      this.effects.death(p.x, p.y, '#cfe6ff', 26);
     }
     this.heroTierShown = gear.tier;
     if (p.level > this.heroLevelShown) this.levelPulse = state.time;
@@ -453,13 +456,14 @@ export class Renderer {
     const k = heroScale(gear.tier, p.level);
     const scaled = (light: HeroLight): HeroLight => ({ ...light, x: x + (light.x - x) * k, y: y + (light.y - y) * k });
     if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return scaled(heroLightAt(look, x, y, p.facing, gear.tier));
+    this.drawRunOrbs(state, x, y, k, look, false);
     const g = this.g;
     g.save();
     g.translate(x, y);
     g.scale(k, k);
     const light = drawHero(g, 0, 0, pose, look, gear);
     g.restore();
-    this.drawRunOrbs(state, x, y, k, look);
+    this.drawRunOrbs(state, x, y, k, look, true);
     return scaled({ ...light, x: x + light.x, y: y + light.y });
   }
 
@@ -467,7 +471,7 @@ export class Renderer {
    * Руны на орбите: по одной за каждый уровень забега. Каждый новый уровень заметен сразу,
    * даже если ступень облика ещё не сменилась. Цвет — огонёк героя.
    */
-  private drawRunOrbs(state: GameState, x: number, y: number, k: number, look: HeroId): void {
+  private drawRunOrbs(state: GameState, x: number, y: number, k: number, look: HeroId, front: boolean): void {
     const count = runOrbs(state.player.level);
     if (count === 0) return;
     const g = this.g;
@@ -477,6 +481,8 @@ export class Renderer {
     g.save();
     for (let i = 0; i < count; i++) {
       const a = t * 1.3 + (i / count) * Math.PI * 2;
+      // Дальняя дуга проходит за головой, ближняя — перед ногами.
+      if ((Math.sin(a) >= 0) !== front) continue;
       const ox = x + Math.cos(a) * rx;
       const oy = y + 4 * k + Math.sin(a) * ry - Math.sin(t * 2 + i) * 2;
       // Свежая руна ярче и крупнее, пока идёт вспышка уровня.
@@ -519,6 +525,7 @@ export class Renderer {
     g.beginPath();
     g.ellipse(x, y + 10, 16 + 60 * k, (16 + 60 * k) * 0.45, 0, 0, Math.PI * 2);
     g.stroke();
+    g.globalAlpha = 0.3 * (1 - k);
     this.glow.draw(g, HERO_LIGHT[look], x, y, 40 * (1 - k) + 10);
     g.restore();
   }
