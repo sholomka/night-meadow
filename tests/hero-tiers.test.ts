@@ -5,7 +5,7 @@ import { UPGRADES } from '../src/core/upgrades';
 import { FIRE_RING } from '../src/core/config';
 import { drawHero, heroLightAt } from '../src/render/hero';
 import {
-  auraStrength, BASE_GEAR, HERO_TIERS, RUN_TIER_LEVELS, heroGear, heroTier, runTier, runTierBonus, moteCount, newLookText, nextHeroTier, runPower,
+  auraStrength, BASE_GEAR, HERO_TIERS, RUN_TIER_LEVELS, heroGear, heroScale, heroTier, runOrbs, runTier, runTierBonus, moteCount, newLookText, nextHeroTier, runPower,
   tierReached, type HeroGear,
 } from '../src/render/hero-tiers';
 import { heroLookLabel, LookTracker } from '../src/ui/hero-camp';
@@ -162,16 +162,31 @@ describe('рисунок ступеней', () => {
     expect(RUN_TIER_LEVELS.map(runTierBonus)).toEqual([1, 2, 3, 4]);
     expect(RUN_TIER_LEVELS.map(l => runTierBonus(l - 1))).toEqual([0, 1, 2, 3]);
     expect(runTier(1, 1).id).toBe('apprentice');
-    expect(runTier(1, 4).id).toBe('adept');
-    expect(runTier(1, 9).id).toBe('master');
-    expect(runTier(3, 9).id).toBe('archmage');
+    expect(runTier(1, 3).id).toBe('adept');
+    expect(runTier(1, 6).id).toBe('master');
+    expect(runTier(3, 7).id).toBe('legend');
     expect(runTier(9, 30).id).toBe('legend');
     expect(runTier(undefined, NaN).id).toBe('apprentice');
   });
 
-  it('новичок в забеге меняет облик уже к 4-му уровню', () => {
+  it('новичок меняет ступень облика каждые два уровня забега: 3, 5, 7, 9', () => {
     const state = createGame({ seed: 3 });
-    const tiers = [1, 4, 7, 10, 14].map(level => { state.player.level = level; return heroGear(state).tier; });
+    const tiers = [1, 3, 5, 7, 9].map(level => { state.player.level = level; return heroGear(state).tier; });
     expect(tiers).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('каждый уровень забега что-то меняет в облике: руна на орбите и рост', () => {
+    let previous = { orbs: runOrbs(1), scale: heroScale(0, 1) };
+    expect(previous.orbs).toBe(0);
+    for (let level = 2; level <= 15; level++) {
+      const tier = runTier(1, level).index;
+      const now = { orbs: runOrbs(level), scale: heroScale(tier, level) };
+      expect(now.orbs).toBe(level - 1);
+      expect(now.scale).toBeGreaterThan(previous.scale);
+      previous = now;
+    }
+    expect(runOrbs(99)).toBeLessThanOrEqual(14);
+    expect(heroScale(4, 99)).toBeLessThan(1.4);
+    expect(runOrbs(NaN)).toBe(0);
   });
 });

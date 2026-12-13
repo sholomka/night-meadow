@@ -22,9 +22,10 @@ import { Effects } from './effects';
 import { BIOMES, chapterLook } from './biomes';
 import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
 import { Weather } from './weather';
-import { drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
+import { HERO_LIGHT, drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
+import type { HeroId } from '../core/campaign';
 import { getLevel } from '../core/levels';
-import { HERO_TIERS, heroGear } from './hero-tiers';
+import { HERO_TIERS, heroGear, heroScale, runOrbs } from './hero-tiers';
 import { Meadow } from './meadow';
 import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffset } from './horror';
 import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
@@ -36,8 +37,8 @@ interface FloatText { x: number; y: number; text: string; life: number }
 interface Ascension { start: number; name: string }
 /** Длительность вспышки нового облика, секунды игрового времени. */
 const ASCENSION_LIFE = 1.8;
-/** На сколько крупнее герой с каждой ступенью облика: легенда на четверть больше ученика. */
-const HERO_TIER_SCALE = 0.06;
+/** Короткая вспышка на каждом новом уровне забега, секунды игрового времени. */
+const LEVEL_PULSE_LIFE = 0.9;
 /** Разряд молнии: ломаная с заранее выбранными изломами, чтобы не дрожала каждый кадр. */
 interface Bolt { points: { x: number; y: number }[]; life: number }
 
@@ -73,6 +74,8 @@ export class Renderer {
   private bossAnnouncement = 0;
   private texts: FloatText[] = [];
   private heroTierShown = -1;
+  private heroLevelShown = 0;
+  private levelPulse = -Infinity;
   private ascension: Ascension | null = null;
   private bolts: Bolt[] = [];
   private effects = new Effects();
@@ -137,6 +140,8 @@ export class Renderer {
     this.hero = { x: state.player.x, y: state.player.y, time: state.time, walk: 0, run: 0 };
     // Стартовый облик забега показываем без вспышки.
     this.heroTierShown = heroGear(state).tier;
+    this.heroLevelShown = state.player.level;
+    this.levelPulse = -Infinity;
     this.ascension = null;
   }
 
@@ -439,10 +444,13 @@ export class Renderer {
       this.effects.death(p.x, p.y, '#cfe6ff', 26);
     }
     this.heroTierShown = gear.tier;
+    if (p.level > this.heroLevelShown) this.levelPulse = state.time;
+    this.heroLevelShown = p.level;
     this.drawAscension(state, x, y);
+    this.drawLevelPulse(state, x, y, look);
     // Мигание после удара: героя не видно через кадр, но его огонёк остаётся.
     // С каждой ступенью герой чуть крупнее: рост облика заметен и в толпе. Только отрисовка, хитбокс тот же.
-    const k = 1 + HERO_TIER_SCALE * gear.tier;
+    const k = heroScale(gear.tier, p.level);
     const scaled = (light: HeroLight): HeroLight => ({ ...light, x: x + (light.x - x) * k, y: y + (light.y - y) * k });
     if (p.invuln > 0 && Math.floor(state.time * 20) % 2) return scaled(heroLightAt(look, x, y, p.facing, gear.tier));
     const g = this.g;
@@ -451,7 +459,68 @@ export class Renderer {
     g.scale(k, k);
     const light = drawHero(g, 0, 0, pose, look, gear);
     g.restore();
+    this.drawRunOrbs(state, x, y, k, look);
     return scaled({ ...light, x: x + light.x, y: y + light.y });
+  }
+
+  /**
+   * Руны на орбите: по одной за каждый уровень забега. Каждый новый уровень заметен сразу,
+   * даже если ступень облика ещё не сменилась. Цвет — огонёк героя.
+   */
+  private drawRunOrbs(state: GameState, x: number, y: number, k: number, look: HeroId): void {
+    const count = runOrbs(state.player.level);
+    if (count === 0) return;
+    const g = this.g;
+    const t = this.reducedMotion ? 0 : state.time;
+    const color = HERO_LIGHT[look];
+    const rx = 30 * k, ry = 13 * k;
+    g.save();
+    for (let i = 0; i < count; i++) {
+      const a = t * 1.3 + (i / count) * Math.PI * 2;
+      const ox = x + Math.cos(a) * rx;
+      const oy = y + 4 * k + Math.sin(a) * ry - Math.sin(t * 2 + i) * 2;
+      // Свежая руна ярче и крупнее, пока идёт вспышка уровня.
+      const fresh = i === count - 1 ? Math.max(0, 1 - (state.time - this.levelPulse) / LEVEL_PULSE_LIFE) : 0;
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.75 + 0.25 * fresh;
+      this.glow.draw(g, color, ox, oy, 13 + 10 * fresh);
+      // Четырёхлучевая звёздочка: читается как руна, а не как пылинка.
+      const r = 4.5 + 3 * fresh;
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      g.fillStyle = '#fff6dc';
+      g.strokeStyle = 'rgba(5, 6, 10, 0.55)';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let j = 0; j < 8; j++) {
+        const rr = j % 2 === 0 ? r : r * 0.38;
+        const aa = j * Math.PI / 4 + t * 0.8;
+        if (j === 0) g.moveTo(ox + Math.cos(aa) * rr, oy + Math.sin(aa) * rr);
+        else g.lineTo(ox + Math.cos(aa) * rr, oy + Math.sin(aa) * rr);
+      }
+      g.closePath();
+      g.stroke();
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /** Короткая вспышка на каждом новом уровне забега: кольцо у ног цвета огонька героя. */
+  private drawLevelPulse(state: GameState, x: number, y: number, look: HeroId): void {
+    const age = state.time - this.levelPulse;
+    if (!(age >= 0 && age < LEVEL_PULSE_LIFE)) return;
+    const k = age / LEVEL_PULSE_LIFE;
+    const g = this.g;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.9 * (1 - k);
+    g.strokeStyle = HERO_LIGHT[look];
+    g.lineWidth = 3 * (1 - k) + 1;
+    g.beginPath();
+    g.ellipse(x, y + 10, 16 + 60 * k, (16 + 60 * k) * 0.45, 0, 0, Math.PI * 2);
+    g.stroke();
+    this.glow.draw(g, HERO_LIGHT[look], x, y, 40 * (1 - k) + 10);
+    g.restore();
   }
 
   /**
