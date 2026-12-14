@@ -10,7 +10,7 @@ import { chapterName, chapterNumber, goalLabel } from './level-text';
 
 /** Сколько держится заставка, мс: обычная и с переходом в новую локацию. */
 export const INTRO_MS = 2600;
-export const TRANSITION_MS = 3600;
+export const TRANSITION_MS = 5200;
 
 export interface IntroView {
   levelId: LevelId;
@@ -61,11 +61,14 @@ function showHero(panel: HTMLElement, hero: IntroView['hero']): void {
   if (!g) return;
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.save();
-  g.translate(canvas.width / 2, canvas.height * 0.72);
-  const scale = canvas.width / 56;
+  const tier = heroTier(hero.rank).index;
+  // Короткий шлем рыцаря оставляет больше места над головой, чем шляпа мага.
+  const knight = hero.id === 'knight';
+  g.translate(canvas.width / 2, canvas.height * (knight ? 0.55 + tier * 0.02 : 0.65));
+  const scale = canvas.width / (knight ? 50 + tier * 3 : 56 + tier * 3);
   g.scale(scale, scale);
   drawHero(g, 0, 0, { walk: 0, run: 0, time: 1.3, facing: 1 }, hero.id,
-    { ...BASE_GEAR, tier: heroTier(hero.rank).index });
+    { ...BASE_GEAR, tier });
   g.restore();
 }
 

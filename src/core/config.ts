@@ -85,6 +85,14 @@ export const PLAYER_START = {
   radius: 12,
 } as const;
 
+export const FROST_PULSE = {
+  radius: 180,
+  interval: 4,
+  duration: 1.5,
+  extraSeconds: 0.5,
+  speedMultiplier: 0.5,
+} as const;
+
 export const STATS_START: Readonly<Stats> = {
   // Слизень первой минуты умирает с двух попаданий, а не с трёх: иначе толпа растёт быстрее, чем маг убивает.
   damage: 3,
@@ -96,6 +104,7 @@ export const STATS_START: Readonly<Stats> = {
   magnet: 140,
   regen: 0,
   lightningLevel: 0,
+  frostDuration: 0,
   fireRingLevel: 0,
   critChance: 0,
 };
@@ -338,5 +347,6 @@ export const HERO_PROGRESS = {
     mage: { name: 'Piercing Sparks', description: 'Sparks pierce +1 enemy per level' },
     warden: { name: 'Lunar Blades', description: '+1 lunar blade per level' },
     seer: { name: 'Storm Conduit', description: '+1 chain lightning level per level' },
+    knight: { name: 'Deep Chill', description: `Frost slows enemies for ${FROST_PULSE.extraSeconds}s longer per level` },
   },
 } as const;

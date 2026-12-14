@@ -325,7 +325,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .view:has(.over.scroll.on) { touch-action: pan-y; }
 .pick { display: grid; gap: 6px; justify-items: center; width: min(100%, 560px); }
 .pick .sec { color: var(--dim); font-size: 13px; }
-.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .choice { min-width: 0; overflow-wrap: anywhere; padding: 6px; text-align: center; white-space: normal; }
 .choice small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
 .choice[aria-checked="true"] { border-color: var(--moon); box-shadow: 0 0 10px #e0a35a55; }
@@ -404,7 +404,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 @keyframes nodePulse { from { transform: scale(0.8); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 .wm-stars { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; font-size: 12px; letter-spacing: 1px; color: #ffd98a; text-shadow: 0 1px 2px #000, 0 0 6px #e0a35a; white-space: nowrap; }
-.wm-hero { position: absolute; left: 50%; bottom: 82%; width: 26px; height: 34px; transform: translateX(-50%); animation: heroBob 1.4s ease-in-out infinite; filter: drop-shadow(0 0 6px #ffe7a8aa); pointer-events: none; }
+.wm-hero { position: absolute; inset: auto auto 82% 50%; width: 30px; height: 39px; transform: translateX(-50%); animation: heroBob 1.4s ease-in-out infinite; filter: drop-shadow(0 0 6px #ffe7a8aa); pointer-events: none; }
 @keyframes heroBob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -4px); } }
 /* Путь по карте: туман, шаги героя, флаги и костры, освобождённые земли, рассвет. */
 .wm-hero.pending { opacity: 0; }

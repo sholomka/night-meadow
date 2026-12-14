@@ -40,6 +40,7 @@ export interface Stats {
   regen: number;
   /** Уровень цепной молнии; 0 — оружия нет. */
   lightningLevel: number;
+  frostDuration: number;
   fireRingLevel: number;
   /** Шанс критического удара (двойной урон), 0..1. */
   critChance: number;
@@ -54,6 +55,8 @@ export interface Enemy extends Vec {
   flash: number;
   /** Пауза перед следующим ударом клинка по этому врагу. */
   bladeCooldown: number;
+  /** Оставшееся время замедления от мороза в секундах. */
+  frostTime?: number;
   /** Сдвиг анимации, чтобы враги двигались не синхронно. */
   phase: number;
   dead: boolean;
@@ -136,6 +139,7 @@ export interface GameState {
   fireTimer: number;
   /** Сколько секунд до следующего удара цепной молнии. */
   lightningTimer: number;
+  frostTimer: number;
   nextId: number;
   rng: Rng;
   upgradeChoices: UpgradeId[];
@@ -163,6 +167,7 @@ export type GameEvent =
   | { type: 'gameOver' }
   /** Цепочка разряда: от героя до последней цели. */
   | { type: 'lightning'; points: { x: number; y: number }[] }
+  | { type: 'frostPulse'; x: number; y: number; radius: number }
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
   /** Цель уровня выполнена; приходит вместе с victory. */

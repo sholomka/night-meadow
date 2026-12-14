@@ -1,4 +1,13 @@
 /** UI-помощники кампании: чистые функции без DOM, их легко проверить тестом. */
+import { CHAPTERS, HEROES, isHeroUnlocked, type CampaignProgress, type ChapterId, type HeroId } from '../core/campaign';
+
+/** У каждой главы свой герой по порядку открытия. Ручной выбор действует только в этой главе. */
+export function chapterHero(chapter: ChapterId, campaign: CampaignProgress, preferred?: string | null): HeroId {
+  const saved = HEROES.find(hero => hero.id === preferred);
+  if (saved && isHeroUnlocked(campaign, saved.id)) return saved.id;
+  const native = HEROES[CHAPTERS.findIndex(c => c.id === chapter)];
+  return validSelection(HEROES, native?.id, id => isHeroUnlocked(campaign, id));
+}
 
 export interface Choice<T extends string> { id: T; name: string; description: string }
 export interface ChoiceView<T extends string> extends Choice<T> { locked: boolean; selected: boolean }

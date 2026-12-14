@@ -46,6 +46,7 @@ const BOLT_LIFE = 0.15;
 /** Крупные крепкие враги: над ними полоса здоровья, когда их ранили. */
 const HEALTH_BAR_KINDS: ReadonlySet<Enemy['kind']> = new Set<Enemy['kind']>(['golem', 'iceGolem', 'lurker', 'gargoyle']);
 const BOSS_ANNOUNCEMENT_LIFE = 2.5;
+const FROST_LIFE = 0.6;
 /** За сколько секунд до рассвета небо начинает светлеть (чисто визуально). */
 const DAWN_GLOW = 30;
 /** Запас за краем экрана, в котором враги ещё рисуются (тени и крылья выступают за радиус). */
@@ -78,6 +79,7 @@ export class Renderer {
   private levelPulse = -Infinity;
   private ascension: Ascension | null = null;
   private bolts: Bolt[] = [];
+  private frost: { x: number; y: number; radius: number; age: number } | null = null;
   private effects = new Effects();
   private glow!: GlowCache;
   private creatures!: CreatureSprites;
@@ -135,6 +137,7 @@ export class Renderer {
     this.texts = [];
     this.effects.clear();
     this.bolts = [];
+    this.frost = null;
     this.shake = 0;
     this.bossAnnouncement = 0;
     this.hero = { x: state.player.x, y: state.player.y, time: state.time, walk: 0, run: 0 };
@@ -155,6 +158,8 @@ export class Renderer {
         this.effects.death(ev.x, ev.y, def.color, def.radius);
       } else if (ev.type === 'playerHit') {
         this.shake = 0.2;
+      } else if (ev.type === 'frostPulse') {
+        this.frost = { ...ev, age: 0 };
       } else if (ev.type === 'lightning') {
         this.bolts.push({ points: jagged(ev.points), life: BOLT_LIFE });
       } else if (ev.type === 'bossSpawn') {
@@ -170,6 +175,10 @@ export class Renderer {
     this.effects.update(dt);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter((b) => b.life > 0);
+    if (this.frost) {
+      this.frost.age += dt;
+      if (this.frost.age >= FROST_LIFE) this.frost = null;
+    }
     this.shake = Math.max(0, this.shake - dt);
     this.bossAnnouncement = Math.max(0, this.bossAnnouncement - dt);
     this.weather.update(dt);
@@ -226,6 +235,7 @@ export class Renderer {
     this.weather.draw(g, this.glow, 'glow', W, H, this.camX, this.camY);
     this.meadow.drawWatchers(g, this.camX, this.camY, ox, oy, W, H, t, hx, hy, lightRadius * 0.5, dawn);
     this.drawEnemyEyes(state, ox, oy);
+    if (this.frost) this.drawFrostPulse(this.frost, ox, oy);
     this.drawBossAura(state, ox, oy, t, bossLook);
     this.drawGemGlows(state, ox, oy, t);
     this.drawBladeGlows(state, ox, oy);
@@ -408,6 +418,31 @@ export class Renderer {
     }
   }
 
+  /** Кромка льда расходится от места срабатывания и гаснет у границы заморозки. */
+  private drawFrostPulse(pulse: NonNullable<Renderer['frost']>, ox: number, oy: number): void {
+    const g = this.g;
+    const t = pulse.age / FROST_LIFE;
+    const r = pulse.radius * (this.reducedMotion ? 1 : 1 - (1 - t) ** 4);
+    g.save();
+    g.translate(pulse.x + ox, pulse.y + oy);
+    g.strokeStyle = HERO_LIGHT.knight;
+    g.globalAlpha = 0.7 * (1 - t);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#b2efff';
+    for (let i = 0; i < 24; i++) {
+      g.rotate(Math.PI / 12);
+      g.beginPath();
+      g.moveTo(r, 0);
+      g.lineTo(r - (i % 2 ? 10 : 18), -3);
+      g.lineTo(r - 6, 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
   /** Лунная обводка и глаза врагов поверх темноты (режим 'lighter'): силуэт отделяется от ночи. */
   private drawEnemyEyes(state: GameState, ox: number, oy: number): void {
     const g = this.g;
@@ -415,6 +450,17 @@ export class Renderer {
     const still = this.reducedMotion;
     g.globalAlpha = 1;
     for (const e of this.visible) {
+      if (e.frostTime) {
+        const r = enemyRadius(e);
+        g.save();
+        g.strokeStyle = HERO_LIGHT.knight;
+        g.globalAlpha = Math.min(0.85, e.frostTime * 3);
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(e.x + ox, e.y + oy + r * 0.74, r, r * 0.33, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
       if (e.kind === 'boss') continue;
       const set = this.creatures.get(e.kind);
       const frame = CreatureSprites.frameIndex(e.kind, t, e.phase);

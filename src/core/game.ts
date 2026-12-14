@@ -2,7 +2,7 @@
  * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
  * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
  */
-import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, SWARM, PLAYER_START, STATS_START } from './config';
+import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, FROST_PULSE, SWARM, PLAYER_START, STATS_START } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
@@ -16,6 +16,7 @@ import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
+import { updateFrostPulse } from './systems/frost';
 import { createObjective, updateObjective } from './systems/objective';
 import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
@@ -26,7 +27,7 @@ import { updateFireRing } from './systems/fire-ring';
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
 
-const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning' } as const;
+const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight: null } as const;
 
 export interface CreateGameOptions {
   /** Уровень кампании. Если задан, локация берётся из него, а chapterId игнорируется. */
@@ -77,6 +78,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     spawnTimer: BALANCE.firstSpawnDelay,
     fireTimer: 0,
     lightningTimer: 0,
+    frostTimer: 0,
     nextId: 1,
     rng: new Rng(options.seed ?? Date.now()),
     upgradeChoices: [],
@@ -85,6 +87,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     view: options.view ?? { w: 800, h: 500 },
   };
   const weapon = STARTING_WEAPON[state.heroId];
+  if (state.heroId === 'knight') state.stats.frostDuration = FROST_PULSE.duration;
   if (weapon) {
     UPGRADES[weapon].apply(state);
     state.upgradeLevels[weapon] = 1;
@@ -108,6 +111,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
   updateFireRing(state, d, events);
+  updateFrostPulse(state, d, events);
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
   updateBossShooting(state, d, events);

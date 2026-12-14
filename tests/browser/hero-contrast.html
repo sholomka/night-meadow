@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <style>body { margin: 0; background: #07090f } canvas { display: block }</style>
-<canvas width="840" height="540"></canvas>
+<canvas width="840" height="720"></canvas>
 <script type="module">
 import { createGame } from '/src/core/game.ts';
 import { Renderer } from '/src/render/renderer.ts';
@@ -14,7 +14,7 @@ try {
   renderer.resize(320, 240);
   const grid = document.querySelector('canvas').getContext('2d');
   grid.imageSmoothingEnabled = false;
-  for (const [row, heroId] of ['mage', 'warden', 'seer'].entries()) {
+  for (const [row, heroId] of ['mage', 'warden', 'seer', 'knight'].entries()) {
     for (const [col, level] of [1, 3, 5, 7, 9].entries()) {
       const state = createGame({ heroId, seed: 42 });
       renderer.reset(state);

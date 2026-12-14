@@ -11,6 +11,7 @@ export const HEROES = [
   { id: 'mage', name: 'Mage', description: 'Fires sparks at the nearest enemy.' },
   { id: 'warden', name: 'Warden', description: 'Besides sparks, wields a lunar blade for close combat.' },
   { id: 'seer', name: 'Seer', description: 'Backs up her sparks with chain lightning that strikes groups of enemies.' },
+  { id: 'knight', name: 'Frost Knight', description: 'Fires sparks and periodically slows nearby enemies with a pulse of frost.' },
 ] as const;
 
 export type ChapterId = typeof CHAPTERS[number]['id'];

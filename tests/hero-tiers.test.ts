@@ -120,7 +120,7 @@ describe('разгорание героя в забеге', () => {
 });
 
 describe('рисунок ступеней', () => {
-  for (const look of ['mage', 'warden', 'seer'] as const) {
+  for (const look of ['mage', 'warden', 'seer', 'knight'] as const) {
     it(`${look}: каждая ступень рисуется по-своему и богаче предыдущей`, () => {
       let prevCalls = 0;
       const palettes: string[] = [];
