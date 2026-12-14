@@ -78,6 +78,7 @@ export class SkinBuffer {
     row[10]=motion?.lift??0; row[11]=motion?.dissolve??0;
     skinMatrices(model.bones,angles,row,12);
     this.used++;
+    return row;
   }
 
   prepare() {

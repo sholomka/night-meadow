@@ -355,7 +355,20 @@ export const HERO_PROGRESS = {
     { id: 'mending', branch: 'vitality', name: 'Mending', maxLevel: 3, description: '+0.2 health regenerated per second per level' },
     { id: 'gatherer', branch: 'arcana', name: 'Gatherer', maxLevel: 3, description: '+30 crystal pull radius per level' },
     { id: 'signature', branch: 'arcana', name: 'Signature', maxLevel: 2, description: '' },
+    // Сначала загружаются обычные таланты, затем проверяются требования вершин.
+    { id: 'deadeye', branch: 'power', name: 'Deadeye', maxLevel: 1, capstone: true, description: '+8% critical chance and 4% shorter pauses between shots' },
+    { id: 'evergreen', branch: 'vitality', name: 'Evergreen', maxLevel: 1, capstone: true, description: '+15 health and +0.25 health per second' },
+    { id: 'mastery', branch: 'arcana', name: 'Mastery', maxLevel: 1, capstone: true, description: '' },
   ],
+  capstoneRequirement: 4,
+  deadeye: { crit: 0.08, cooldown: 0.04 },
+  evergreen: { hp: 15, regen: 0.25 },
+  mastery: {
+    mage: { name: 'Star Lance', description: 'Sparks pierce 1 more enemy. +4% critical chance', pierce: 1, crit: 0.04 },
+    warden: { name: 'Moon Dance', description: '+1 lunar blade and +3% speed', blades: 1, speed: 0.03 },
+    seer: { name: 'Storm Call', description: '+1 chain lightning level and +30 crystal pull radius', lightning: 1, magnet: 30 },
+    knight: { name: 'Permafrost', description: 'Frost slows for 0.5s longer. +0.2 health per second', duration: 0.5, regen: 0.2 },
+  },
   /** Усиление фирменного оружия героя: талант `signature`. */
   signature: {
     mage: { name: 'Piercing Sparks', description: 'Sparks pierce +1 enemy per level' },
@@ -379,3 +392,39 @@ export const BOSS_HAZARDS = {
     peaks: { radius: 28, extra: [[0, -78], [68, 39], [-68, 39]], final: [[0, 78], [68, -39], [-68, -39]] },
   },
 } as const;
+
+export const EQUIPMENT_WEIGHTS = {
+  chest: { common: 65, rare: 26, epic: 8, legendary: 1 },
+  clear: { common: 35, rare: 40, epic: 20, legendary: 5 },
+  boss: { common: 10, rare: 40, epic: 35, legendary: 15 },
+} as const;
+
+export const EQUIPMENT_GOLD = { common: 1, rare: 2, epic: 4, legendary: 8 } as const;
+
+// Урон, скорость и пауза указаны в процентах, шанс крита — в процентных пунктах.
+export const EQUIPMENT = [
+  { id: 'briar', name: 'Briar Circlet', slot: 'crown', rarity: 'common', color: '#b5c486',
+    bonus: ['damage', 5], cost: ['health', -3] },
+  { id: 'shroud', name: 'Gravedigger’s Shroud', slot: 'mantle', rarity: 'common', color: '#a7b3bf',
+    bonus: ['health', 8], cost: ['speed', -2] },
+  { id: 'bell', name: 'Burial Bell', slot: 'relic', rarity: 'common', color: '#c4a582',
+    bonus: ['magnet', 20], cost: ['cooldown', 2] },
+  { id: 'veil', name: 'Widow’s Veil', slot: 'crown', rarity: 'rare', color: '#85b8ed',
+    bonus: ['crit', 7], cost: ['magnet', -10] },
+  { id: 'pelt', name: 'Warg Pelt', slot: 'mantle', rarity: 'rare', color: '#69cacc',
+    bonus: ['speed', 6], cost: ['health', -5] },
+  { id: 'hourglass', name: 'Ash Hourglass', slot: 'relic', rarity: 'rare', color: '#87a1ff',
+    bonus: ['cooldown', -7], cost: ['speed', -2] },
+  { id: 'halo', name: 'Hollow Halo', slot: 'crown', rarity: 'epic', color: '#dc91f7',
+    bonus: ['cooldown', -10], cost: ['health', -6] },
+  { id: 'stole', name: 'Revenant Stole', slot: 'mantle', rarity: 'epic', color: '#b897ed',
+    bonus: ['regen', 0.25], cost: ['cooldown', 4] },
+  { id: 'fang', name: 'Basilisk Fang', slot: 'relic', rarity: 'epic', color: '#d681bd',
+    bonus: ['damage', 12], cost: ['magnet', -15] },
+  { id: 'eclipse', name: 'Crown of Eclipse', slot: 'crown', rarity: 'legendary', color: '#ffd36e',
+    bonus: ['damage', 16], cost: ['speed', -4] },
+  { id: 'pall', name: 'Pall of the Last King', slot: 'mantle', rarity: 'legendary', color: '#ffac62',
+    bonus: ['health', 24], cost: ['magnet', -15] },
+  { id: 'eye', name: 'Eye of the Abyss', slot: 'relic', rarity: 'legendary', color: '#fa8466',
+    bonus: ['crit', 15], cost: ['health', -8] },
+] as const;

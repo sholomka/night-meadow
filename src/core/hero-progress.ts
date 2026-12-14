@@ -52,18 +52,27 @@ export function createHeroProgress(): HeroProgress {
   return progress;
 }
 
-/** Описание таланта для героя: у `signature` название и текст зависят от героя. */
+/** Названия и эффекты фирменных талантов зависят от героя. */
 export function talentInfo(heroId: HeroId, id: TalentId): TalentInfo {
   const talent = HERO_PROGRESS.talents.find((t) => t.id === id)!;
-  if (id === 'signature') {
-    const signature = HERO_PROGRESS.signature[heroId];
-    return { id, branch: talent.branch, name: signature.name, description: signature.description, maxLevel: talent.maxLevel };
-  }
-  return { id, branch: talent.branch, name: talent.name, description: talent.description, maxLevel: talent.maxLevel };
+  const { name, description } = id === 'signature' || id === 'mastery' ? HERO_PROGRESS[id][heroId] : talent;
+  return { id, branch: talent.branch, name, description, maxLevel: talent.maxLevel };
 }
 
 export function heroTalents(heroId: HeroId): TalentInfo[] {
   return TALENT_IDS.map((id) => talentInfo(heroId, id));
+}
+
+/** Учитываем только обычные таланты своей ветви. */
+export function capstoneProgress(record: HeroRecord, id: TalentId) {
+  const talent = HERO_PROGRESS.talents.find((t) => t.id === id);
+  if (!talent || !('capstone' in talent)) return null;
+  const required = HERO_PROGRESS.capstoneRequirement;
+  let invested = 0;
+  for (const node of HERO_PROGRESS.talents) {
+    if (node.branch === talent.branch && !('capstone' in node)) invested += record.talents[node.id];
+  }
+  return { invested, required, locked: invested < required };
 }
 
 /** Опыт, нужный для перехода с уровня `level` на следующий. */
@@ -124,7 +133,8 @@ export function parseHeroProgress(raw: string | null): HeroProgress {
     if (typeof talents === 'object' && talents !== null) {
       const budget = heroLevel(record) - 1;
       let spent = 0;
-      for (const info of heroTalents(hero.id)) {
+      for (const info of HERO_PROGRESS.talents) {
+        if (capstoneProgress(record, info.id)?.locked) continue;
         const level = Math.min(boundedInt((talents as Record<string, unknown>)[info.id], info.maxLevel), budget - spent);
         record.talents[info.id] = Math.max(0, level);
         spent += record.talents[info.id];
@@ -195,6 +205,7 @@ export function spendTalent(progress: HeroProgress, heroId: HeroId, talent: Tale
   const record = progress[heroId];
   const info = HERO_PROGRESS.talents.find((t) => t.id === talent);
   if (!record || !info || talentPoints(record) < 1 || record.talents[talent] >= info.maxLevel) return progress;
+  if (capstoneProgress(record, talent)?.locked) return progress;
   return { ...progress, [heroId]: { ...record, talents: { ...record.talents, [talent]: record.talents[talent] + 1 } } };
 }
 
@@ -211,18 +222,36 @@ export function applyHeroProgress(state: GameState, progress: HeroProgress): voi
   if (!record) return;
   state.heroRank = heroLevel(record);
   const t = record.talents;
-  const per = HERO_PROGRESS.perLevel;
+  const { perLevel: per, deadeye, evergreen, mastery } = HERO_PROGRESS;
   const { player, stats } = state;
   stats.damage *= 1 + t.might * per.damage;
   stats.critChance = Math.min(1, stats.critChance + t.precision * per.crit);
   stats.cooldown *= 1 - t.quickcast * per.cooldown;
-  player.maxHp += t.vigor * per.hp;
+  if (t.deadeye) {
+    stats.critChance = Math.min(1, stats.critChance + deadeye.crit);
+    stats.cooldown *= 1 - deadeye.cooldown;
+  }
+  player.maxHp += t.vigor * per.hp + (t.evergreen ? evergreen.hp : 0);
   player.hp = player.maxHp;
   player.speed *= 1 + t.stride * per.speed;
-  stats.regen += t.mending * per.regen;
+  stats.regen += t.mending * per.regen + (t.evergreen ? evergreen.regen : 0);
   stats.magnet += t.gatherer * per.magnet;
-  if (state.heroId === 'mage') stats.pierce += t.signature;
-  else if (state.heroId === 'warden') stats.orbitBlades += t.signature;
-  else if (state.heroId === 'seer') stats.lightningLevel += t.signature;
-  else if (state.heroId === 'knight') stats.frostDuration += t.signature * FROST_PULSE.extraSeconds;
+  switch (state.heroId) {
+    case 'mage':
+      stats.pierce += t.signature + (t.mastery ? mastery.mage.pierce : 0);
+      if (t.mastery) stats.critChance = Math.min(1, stats.critChance + mastery.mage.crit);
+      break;
+    case 'warden':
+      stats.orbitBlades += t.signature + (t.mastery ? mastery.warden.blades : 0);
+      if (t.mastery) player.speed *= 1 + mastery.warden.speed;
+      break;
+    case 'seer':
+      stats.lightningLevel += t.signature + (t.mastery ? mastery.seer.lightning : 0);
+      if (t.mastery) stats.magnet += mastery.seer.magnet;
+      break;
+    case 'knight':
+      stats.frostDuration += t.signature * FROST_PULSE.extraSeconds + (t.mastery ? mastery.knight.duration : 0);
+      if (t.mastery) stats.regen += mastery.knight.regen;
+      break;
+  }
 }

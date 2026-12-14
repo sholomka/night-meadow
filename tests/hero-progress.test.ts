@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { HeroId } from '../src/core/campaign';
 import { HERO_PROGRESS, PLAYER_START, STATS_START } from '../src/core/config';
 import { createGame } from '../src/core/game';
 import {
   applyHeroProgress, awardHeroXp, createHeroProgress, heroAwardLines, heroLevel, heroLevelUpNotice, heroXpForClear,
-  parseHeroProgress, resetTalents, serializeHeroProgress, spendTalent, talentPoints, xpForLevel,
+  capstoneProgress, parseHeroProgress, resetTalents, serializeHeroProgress, spendTalent, talentInfo, talentPoints, xpForLevel,
 } from '../src/core/hero-progress';
 import { damageEnemy } from '../src/core/systems/combat';
 import type { Enemy, GameEvent } from '../src/core/types';
 
-function leveled(level: number, heroId: 'mage' | 'warden' | 'seer' = 'mage') {
+function leveled(level: number, heroId: HeroId = 'mage') {
   let xp = 0;
   for (let l = 1; l < level; l++) xp += xpForLevel(l);
   const progress = createHeroProgress();
@@ -138,7 +139,78 @@ describe('Таланты', () => {
   });
 });
 
+describe('Вершины ветвей', () => {
+  it('требует вложений в свою ветку, тратит одно очко и возвращает все при сбросе', () => {
+    let progress = leveled(12);
+    progress.mage.cleared = ['meadow-1'];
+    for (const id of ['vigor', 'vigor', 'stride', 'mending', 'might', 'precision', 'quickcast'] as const) {
+      progress = spendTalent(progress, 'mage', id);
+    }
+    expect(capstoneProgress(progress.mage, 'deadeye')).toEqual({ invested: 3, required: 4, locked: true });
+    expect(spendTalent(progress, 'mage', 'deadeye')).toBe(progress);
+    progress = spendTalent(progress, 'mage', 'might');
+    const before = createGame({ seed: 1, heroProgress: progress });
+    progress = spendTalent(progress, 'mage', 'deadeye');
+    expect(spendTalent(progress, 'mage', 'deadeye')).toBe(progress);
+    progress = spendTalent(progress, 'mage', 'evergreen');
+    expect(talentPoints(progress.mage)).toBe(1);
+    expect(parseHeroProgress(serializeHeroProgress(progress))).toEqual(progress);
+    const after = createGame({ seed: 1, heroProgress: progress });
+    expect(after.stats.critChance).toBeCloseTo(before.stats.critChance + HERO_PROGRESS.deadeye.crit);
+    expect(after.stats.cooldown).toBeCloseTo(before.stats.cooldown * (1 - HERO_PROGRESS.deadeye.cooldown));
+    expect(after.player.maxHp).toBe(before.player.maxHp + HERO_PROGRESS.evergreen.hp);
+    expect(after.player.hp).toBe(after.player.maxHp);
+    expect(after.stats.regen).toBeCloseTo(before.stats.regen + HERO_PROGRESS.evergreen.regen);
+    const reset = resetTalents(progress, 'mage');
+    expect(reset.mage).toEqual({ ...leveled(12).mage, cleared: ['meadow-1'] });
+    expect(talentPoints(reset.mage)).toBe(11);
+  });
+
+  it.each(['mage', 'warden', 'seer', 'knight'] as const)('усиливает фирменное оружие героя %s', (heroId) => {
+    let progress = leveled(6, heroId);
+    for (const id of ['signature', 'signature', 'gatherer', 'gatherer'] as const) {
+      progress = spendTalent(progress, heroId, id);
+    }
+    const before = createGame({ seed: 1, heroId, heroProgress: progress });
+    progress = spendTalent(progress, heroId, 'mastery');
+    expect(talentPoints(progress[heroId])).toBe(0);
+    const { mastery } = HERO_PROGRESS;
+    expect(talentInfo(heroId, 'mastery').name).toBe(mastery[heroId].name);
+    const { stats, player } = createGame({ seed: 1, heroId, heroProgress: progress });
+    switch (heroId) {
+      case 'mage':
+        expect(stats.pierce).toBe(before.stats.pierce + mastery.mage.pierce);
+        expect(stats.critChance).toBeCloseTo(before.stats.critChance + mastery.mage.crit);
+        break;
+      case 'warden':
+        expect(stats.orbitBlades).toBe(before.stats.orbitBlades + mastery.warden.blades);
+        expect(player.speed).toBeCloseTo(before.player.speed * (1 + mastery.warden.speed));
+        break;
+      case 'seer':
+        expect(stats.lightningLevel).toBe(before.stats.lightningLevel + mastery.seer.lightning);
+        expect(stats.magnet).toBe(before.stats.magnet + mastery.seer.magnet);
+        break;
+      case 'knight':
+        expect(stats.frostDuration).toBeCloseTo(before.stats.frostDuration + mastery.knight.duration);
+        expect(stats.regen).toBeCloseTo(before.stats.regen + mastery.knight.regen);
+        break;
+    }
+  });
+});
+
 describe('Разбор сохранений', () => {
+  it('сохраняет старые вложения и не списывает очки за недоступные вершины', () => {
+    const old = {
+      xp: leveled(12).mage.xp, cleared: ['meadow-1', 'meadow-2'],
+      talents: { might: 2, precision: 1, quickcast: 1, vigor: 1, stride: 1, mending: 1, gatherer: 1, signature: 2 },
+    };
+    const parsed = parseHeroProgress(JSON.stringify({ mage: old }));
+    expect(parsed.mage).toEqual({ ...old, talents: { ...old.talents, deadeye: 0, evergreen: 0, mastery: 0 } });
+    expect(talentPoints(parsed.mage)).toBe(1);
+    const invalid = { ...old, talents: { ...old.talents, evergreen: 1, mastery: 1 } };
+    expect(parseHeroProgress(JSON.stringify({ mage: invalid }))).toEqual(parsed);
+  });
+
   it('мусор и пустое значение дают начальный прогресс', () => {
     for (const raw of [null, '', '{', '[]', '42', '"x"', 'null']) {
       expect(parseHeroProgress(raw)).toEqual(createHeroProgress());

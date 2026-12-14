@@ -1,0 +1,55 @@
+.camp-tree .camp-branch {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  --link: var(--dim);
+}
+
+.camp-tree .camp-roots {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--link);
+}
+
+.camp-tree .camp-talent {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.camp-tree .camp-branch:has([data-capstone="open"]) { --link: var(--cyan); }
+.camp-tree .camp-branch:has([data-capstone="owned"]) { --link: var(--flame); }
+
+.camp-tree .camp-talent[data-capstone] {
+  position: relative;
+  margin-top: 12px;
+  border-color: var(--link);
+  opacity: 1;
+  background: linear-gradient(145deg, #c99c5a14, transparent), var(--panel-glass);
+}
+
+.camp-tree [data-capstone]::before,
+.camp-tree [data-capstone]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  background: var(--link);
+}
+
+.camp-tree [data-capstone]::before { top: -19px; width: 1px; height: 18px; }
+.camp-tree [data-capstone]::after { top: -13px; width: 7px; height: 7px; transform: translateX(-3px) rotate(45deg); }
+
+.camp-tree .camp-capstone-label {
+  grid-column: 1 / -1;
+  color: var(--link);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.camp-tree .camp-requirement { margin-top: 4px; color: var(--ink); }
+
+@media (max-width: 560px) {
+  .camp-tree .camp-roots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .camp-tree .camp-roots > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
