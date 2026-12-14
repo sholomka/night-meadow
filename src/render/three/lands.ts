@@ -2,7 +2,7 @@ import { getLevel, type Stage } from '../../core/levels';
 import type { GameState } from '../../core/types';
 
 type Emit = (
-  shape: 'box' | 'orb' | 'cone' | 'drum' | 'gem' | 'rock', color: number,
+  shape: import('./geometry').Shape, color: number,
   x: number, y: number, z: number, rx: number, ry: number, rz: number,
   yaw?: number, pitch?: number, roll?: number, glow?: number,
 ) => void;
@@ -70,32 +70,60 @@ function tree(e: Emit, p: Palette) {
   }
 }
 
+type Joint = [number, number, number];
+
+function timber(e: Emit, from: Joint, to: Joint, radius: number) {
+  const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+  // Небольшой нахлёст закрывает просветы на изломах ствола.
+  e('timber', radius > 5 ? 0x392c30 : 0x493637,
+    from[0] + dx / 2, from[1] + dy / 2, from[2] + dz / 2,
+    radius, Math.hypot(dx, dy, dz) / 2 + radius * .4, radius * .88,
+    Math.atan2(dx, dz), Math.atan2(Math.hypot(dx, dz), dy));
+}
+
 function groveTree(e: Emit, n: number) {
   const lean = n < .75 ? -1 : 1;
-  const leaves = n > .83 ? 0x34716a : 0x386553;
-  // Извилистый ствол и расходящиеся у земли корни.
+  const twist = Math.sin(n * 37), rise = 9 * Math.cos(n * 29);
+  const base: Joint = [0, 0, 0];
+  const knee: Joint = [-7 * lean, 27, twist * 5];
+  const fork: Joint = [3 * lean, 52 + rise, -3];
+  const leader: Joint = [lean, 75 + rise, -9];
+  const top: Joint = [(10 + twist * 7) * lean, 98 + rise, -6];
+
   for (let k = 0; k < 3; k++) {
-    const a = k * 2.094 + n;
-    e('cone', bark, 11 * Math.sin(a), 6, 11 * Math.cos(a), 7, 18, 7, a, -.99);
+    const a = k * 2.094 + n * 9;
+    timber(e, [23 * Math.sin(a), -3, 23 * Math.cos(a)], [-3 * lean, 12, 0], 5 - k * .6);
   }
-  e('drum', bark, -4 * lean, 16, 0, 10, 18, 9, 0, 0, .24 * lean);
-  e('drum', 0x57393c, -lean, 44, 0, 7, 17, 7, 0, 0, -.49 * lean);
-  e('cone', bark, 3 * lean, 72, 0, 7, 20, 6, 0, 0, .21 * lean);
+  timber(e, base, knee, 9);
+  timber(e, knee, fork, 6.7);
+  timber(e, fork, leader, 4.8);
+  timber(e, leader, top, 2.9);
+
+  // Тёмная изнанка, освещённый край и отдельная прядь листвы.
+  function crown([x, y, z]: Joint, s: number, width: number) {
+    width*=1.24+.12*twist;
+    e('foliage', 0x132f32, x, y, z, width, 10, width * .8, n * 5, .15, -.17 * s);
+    e('foliage', n > .8 ? 0x28544a : 0x254942, x - 6 * s, y + 8, z - 4,
+      width * .83, 9, width * .65, -n, -.21, .29 * s);
+    e('foliage', 0x39634f, x + width * .64 * s, y + 5 + twist * 4, z + 6,
+      width * .49, 5, 9, n, .24, -.35 * s);
+  }
+
   for (const side of [-1, 1]) {
-    const s = side * lean, h = 43 - side * 8;
-    const x = side === 1 ? -6 * lean : 3 * lean;
-    e('drum', bark, x + 14 * s, h + 5, 0, 4, 16, 4, 0, 0, -s * 1.22);
-    e('cone', bark, x + 31 * s, h + 20, 0, 5, 15, 4, 0, 0, -s * .28);
-    e('cone', bark, x + 37 * s, h + 13, 0, 3, 12, 3, 0, 0, -s * 1.3);
-    // У старых деревьев одна ветка остаётся голой.
-    if (side === 1 && n < .63) continue;
-    e('rock', 0x193e40, x + 32 * s, h + 26, 0, 24, 14, 21, n);
-    e('rock', leaves, x + 38 * s, h + 33, -3, 18, 12, 16, s);
-    e('cone', 0x26554c, x + 44 * s, h + 15, 6, 4, 13, 4, 0, Math.PI);
+    const s = side * lean, start = side < 0 ? knee : fork;
+    const h = start[1] + 14 + side * twist * 6;
+    const elbow: Joint = [24 * s, h, side * 10];
+    const tip: Joint = [(32 + twist * 6) * s, h + 24, side * 14];
+    const spur: Joint = [42 * s, h + 5, side * 4];
+    timber(e, start, elbow, 3.9);
+    timber(e, elbow, tip, 2.4);
+    timber(e, elbow, spur, 2);
+    timber(e, spur, [49 * s, h + 16, side * 7], 1.1);
+    if (side > 0 || n > .63) crown(tip, s, 19 + twist * 3);
   }
-  e('rock', 0x183a40, 0, 84, -5, 32, 21, 28, n);
-  e('rock', leaves, 8 * lean, 94, -4, 26, 17, 24, -n);
-  e('rock', 0x51846a, -9 * lean, 99, 5, 17, 10, 15, n);
+  timber(e, leader, [-17 * lean, 88 + rise, 3], 2.1);
+  e('foliage', 0x1b403b, -16 * lean, 89 + rise, 3, 16, 8, 13, twist, .2, .38 * lean);
+  crown(top, lean, 23);
 }
 
 function fir(e: Emit, x: number, z: number, h: number) {
@@ -268,26 +296,24 @@ function scaleAt(state: GameState, x: number, z: number) {
 }
 
 function undergrowth(e: Emit, x: number, z: number, n: number, a: number, time: number) {
-  if (n < .12) {
+  if (n < .1) {
     for (let i = 0; i < 2; i++) {
-      e('drum', 0xffdbab, x + 10 * i, 5 - i, z + 5 * i, 2, 5 - i, 2);
-      e('orb', i ? 0xf18a46 : 0xd44546, x + 10 * i, 10 - 3 * i, z + 5 * i, 8 - 3 * i, 5 - 2 * i, 8 - 3 * i, 0, 0, -.16, .15);
+      const u = x + i * 7 * Math.sin(a), v = z + i * 7 * Math.cos(a);
+      const h = 5 + 15 * n - 2 * i, r = h * .74;
+      e('drum', 0xbfa586, u, h / 2, v, r * .24, h / 2, r * .24);
+      e('orb', i ? 0xb57244 : 0x914932, u, h, v, r, r * .49, r * .91, a, .18 - i * .4);
     }
-    e('orb', 0xffe6bc, x - 2, 14, z + 3, 2, 1, 2);
     return;
   }
-  const wind = .19 * Math.sin(time * 2.3 + x * .027 + z * .017);
-  const fern = n > .69;
-  if (fern) e('rock', 0x183630, x, .5, z, 10, 1, 7, a);
+  const wind = .16 * Math.sin(time * 2.3 + x * .027 + z * .017);
   for (let k = -1; k <= 1; k++) {
-    const angle = a + k * 2.1, h = 6 + n * 6 - Math.abs(k);
-    const tilt = .54 + k * .21 + wind * Math.cos(angle);
-    const reach = h * Math.sin(tilt);
-    e(fern ? 'gem' : 'cone', k === 1 ? 0x80a568 : k ? 0x305d51 : 0x49845d,
+    const angle = a + k * (1.4 + n), h = 4 + n * 6 - Math.abs(k) * 1.5;
+    const tilt = .25 + Math.abs(k) * .38 + k * .16 + wind * Math.cos(angle);
+    const reach = 1 + h * Math.sin(tilt);
+    e('cone', k < 0 ? 0x284837 : k ? 0x647950 : 0x406347,
       x + reach * Math.sin(angle), h * Math.cos(tilt), z + reach * Math.cos(angle),
-      fern ? 4 : 2.3, h, 1.6, angle, tilt);
+      1 + n * .6, h, .67, angle, tilt);
   }
-  if (n > .91) e('rock', lands.meadow.flower, x, 9, z, 4, 4, 4, a, 0, 0, .25);
 }
 
 function litter(e: Emit, p: Palette, x: number, z: number, n: number, a: number, time: number) {
@@ -320,7 +346,7 @@ function litter(e: Emit, p: Palette, x: number, z: number, n: number, a: number,
 export function landscape(emit: Emit, state: GameState, halfWidth: number, halfDepth: number): void {
   const { x: cx, y: cz } = state.player;
   const p = lands[state.chapterId], stage = getLevel(state.levelId).stage;
-  const cell = 180, spacing = p === lands.meadow ? 60 : 63;
+  const cell = 180, spacing = p === lands.meadow ? 64 : 63;
   const left = cx - halfWidth, right = cx + halfWidth, far = cz - halfDepth, near = cz + halfDepth;
   // Передний край расширен на высоту деревьев в проекции.
   for (let j = Math.floor((far - 55) / cell); j <= Math.floor((near + 130) / cell); j++) {
