@@ -2,7 +2,7 @@ import { getLevel, type Stage } from '../../core/levels';
 import type { GameState } from '../../core/types';
 
 type Emit = (
-  shape: 'box' | 'orb' | 'cone' | 'drum' | 'gem' | 'rock', color: number,
+  shape: import('./geometry').Shape, color: number,
   x: number, y: number, z: number, rx: number, ry: number, rz: number,
   yaw?: number, pitch?: number, roll?: number, glow?: number,
 ) => void;
@@ -75,7 +75,7 @@ type Joint = [number, number, number];
 function timber(e: Emit, from: Joint, to: Joint, radius: number) {
   const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
   // Небольшой нахлёст закрывает просветы на изломах ствола.
-  e('drum', radius > 5 ? 0x392c30 : 0x493637,
+  e('timber', radius > 5 ? 0x392c30 : 0x493637,
     from[0] + dx / 2, from[1] + dy / 2, from[2] + dz / 2,
     radius, Math.hypot(dx, dy, dz) / 2 + radius * .4, radius * .88,
     Math.atan2(dx, dz), Math.atan2(Math.hypot(dx, dz), dy));
@@ -101,10 +101,11 @@ function groveTree(e: Emit, n: number) {
 
   // Тёмная изнанка, освещённый край и отдельная прядь листвы.
   function crown([x, y, z]: Joint, s: number, width: number) {
-    e('rock', 0x132f32, x, y, z, width, 10, width * .8, n * 5, .15, -.17 * s);
-    e('rock', n > .8 ? 0x28544a : 0x254942, x - 6 * s, y + 8, z - 4,
+    width*=1.24+.12*twist;
+    e('foliage', 0x132f32, x, y, z, width, 10, width * .8, n * 5, .15, -.17 * s);
+    e('foliage', n > .8 ? 0x28544a : 0x254942, x - 6 * s, y + 8, z - 4,
       width * .83, 9, width * .65, -n, -.21, .29 * s);
-    e('rock', 0x39634f, x + width * .64 * s, y + 5 + twist * 4, z + 6,
+    e('foliage', 0x39634f, x + width * .64 * s, y + 5 + twist * 4, z + 6,
       width * .49, 5, 9, n, .24, -.35 * s);
   }
 
@@ -121,7 +122,7 @@ function groveTree(e: Emit, n: number) {
     if (side > 0 || n > .63) crown(tip, s, 19 + twist * 3);
   }
   timber(e, leader, [-17 * lean, 88 + rise, 3], 2.1);
-  e('rock', 0x1b403b, -16 * lean, 89 + rise, 3, 16, 8, 13, twist, .2, .38 * lean);
+  e('foliage', 0x1b403b, -16 * lean, 89 + rise, 3, 16, 8, 13, twist, .2, .38 * lean);
   crown(top, lean, 23);
 }
 

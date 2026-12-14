@@ -1,4 +1,4 @@
-import { mesh, type Shape } from './geometry';
+import { mesh, shapes, type Shape } from './geometry';
 import { vertex, depth, fragment } from './shaders';
 import type { ChapterId } from '../../core/campaign';
 
@@ -8,7 +8,6 @@ const palettes = {
   ruins: [0x42374a,0x92699c],
   peaks: [0x435f83,0x8db6de],
 } as const;
-const shapes: Shape[] = ['box','orb','cone','drum','gem','rock'];
 const stride = 13;
 type GL = WebGL2RenderingContext;
 
@@ -68,7 +67,7 @@ export class WorldGPU {
     this.color = program(gl,fragment);
     this.shadow = program(gl,depth);
     for (const program of [this.color, this.shadow]) {
-      const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow'];
+      const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -112,7 +111,7 @@ export class WorldGPU {
     a[i++]=(color>>16 & 255)/255; a[i++]=(color>>8 & 255)/255; a[i++]=(color & 255)/255; a[i]=glow;
     if (shape==='drum' && glow>.65 && (color>>16)>215 && (color&255)<155 && this.lampCount<6) {
       const j=this.lampCount++*4;
-      this.lamps[j]=x-this.x; this.lamps[j+1]=z-this.z; this.lamps[j+2]=glow;
+      this.lamps[j]=x-this.x; this.lamps[j+1]=z-this.z; this.lamps[j+2]=glow*Math.min(1,ry/4);
       this.lamps[j+3]=y;
     }
   };
@@ -138,9 +137,9 @@ export class WorldGPU {
       gl.uniform2f(loc('extent'),width,height);
       gl.uniform2f(loc('sunExtent'),width+130,height/.743145+130);
       gl.bindTexture(gl.TEXTURE_2D,shadows?null:this.map);
+      gl.uniform1f(loc('time'),time);
       if (!shadows) {
         gl.uniform2f(loc('origin'),this.x,this.z);
-        gl.uniform1f(loc('time'),time);
         gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
         gl.uniform4fv(loc('lamps[0]'),this.lamps);
         const [ground,mist]=palettes[chapter];
@@ -152,7 +151,11 @@ export class WorldGPU {
         const b=this.batches[shape];
         if (!b.count) continue;
         gl.bindVertexArray(b.vao);
+        gl.uniform1i(loc('foliage'),shape==='foliage'?1:0);
+        if(!shadows) gl.uniform1i(loc('timber'),shape==='timber'?1:0);
+        if (shape==='foliage') gl.disable(gl.CULL_FACE);
         gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.count);
+        if (shape==='foliage') gl.enable(gl.CULL_FACE);
       }
     }
     gl.bindVertexArray(null);

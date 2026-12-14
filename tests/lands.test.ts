@@ -32,7 +32,8 @@ it('frames the meadow clearing with steady lanterns and swaying ground cover', (
 
 it('layers angled timber above small mushrooms and keeps grass rooted outside the clearing', () => {
   const start = scene('meadow-1');
-  const branches = start.filter(m => m[0] === 'drum' && m[3] > 30 && (m[9] ?? 0) > .3);
+  const branches = start.filter(m => m[0] === 'timber' && m[3] > 30 && (m[9] ?? 0) > .3);
+  expect(start.some(m => m[0] === 'foliage')).toBe(true);
   expect(branches.some(m => m[5] < 2)).toBe(true);
   expect(branches.some(m => m[5] > 3)).toBe(true);
   const caps = start.filter(m => m[0] === 'orb' && m[3] < 7 && !m[11]);
