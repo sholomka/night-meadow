@@ -33,8 +33,107 @@ function mask(draw: Emit, height: number, depth: number, tilt: number) {
     draw(shape, color, x, height + c*y + s*z, depth + c*z - s*y, rx, ry, rz, 0, -tilt, roll, glow);
 }
 
+const midnight = 0x121939, indigo = 0x293d86, silk = 0x506ed1, cyan = 0x27ecff;
+
+function moonMage(draw: Emit, f: number, tier: number, t: number, walk: number, run: number) {
+  const stride = sin(walk)*run;
+  const bob = 0.65*sin(t*3) + 2*Math.abs(stride);
+  const pulse = 0.88 + 0.12*sin(t*5);
+  const hand = 23 + bob, reach = 9 - f*stride*3;
+
+  // Полы расходятся от плеч. Кайма движется вместе с тканью вокруг общей точки крепления.
+  for (const s of sides) {
+    const sweep = 0.4 + run*0.57 + 0.1*sin(t*4 + s) + 0.09*s*stride;
+    const flare = s*(0.39 + 0.14*run) - f*run*0.29;
+    const fold = (offset: number, color: number, width: number, length: number) => {
+      const angle = flare + s*offset;
+      const drop = length*cos(angle);
+      draw('gem', color, s*7 + length*sin(angle), 31 + bob - drop*cos(sweep), -5 - drop*sin(sweep),
+        width, length + 2, 2, 0, sweep, angle);
+    };
+    fold(0, midnight, 10, 16);
+    fold(0.24, indigo, 6, 15);
+    fold(0.48, gold, 1.3, 14);
+    if (tier >= 1) fold(0.63, silk, 2.5, 12);
+
+    const lift = 5*Math.max(0, -s*cos(walk))*run;
+    draw('drum', midnight, s*5, 9 + lift, s*stride*4, 3.6, 6, 3.6, 0, -s*stride*0.4);
+    draw('orb', ink, s*5, 3 + lift, 2 + s*stride*7, 4, 3, 5.5);
+    draw('drum', gold, s*5, 6 + lift, s*stride*5, 3.9, 0.9, 3.9);
+  }
+  draw('cone', indigo, 0, 22 + bob, 0, 13, 14, 10);
+  draw('drum', gold, 0, 9 + bob, 0, 13, 1, 10);
+  draw('drum', midnight, 0, 25 + bob, 0, 9, 7, 7);
+  draw('drum', ink, 0, 19 + bob, 0, 10, 2, 8);
+  draw('gem', gold, 0, 19 + bob, 8, 3.5, 3.5, 2);
+  draw('gem', cyan, 0, 19 + bob, 9.6, 1.8, 2, 1, 0, 0, 0, pulse);
+  for (const s of sides) {
+    const z = 9 - s*stride*3;
+    draw('gem', gold, s*5, 14 + bob, 8, 1.3, 7, 1, 0, -0.25, s*0.31);
+    draw('orb', indigo, s*14, 27 + bob, z/2, 5, 8, 5, 0, -0.72, s*0.55);
+    draw('drum', gold, s*16, hand + 1, z - 2, 4.7, 1.4, 4.7, 0, -0.8, s*0.55);
+    draw('orb', ink, s*18, hand, z, 3.9, 4, 4);
+    draw('rock', midnight, s*11, 31 + bob, 0, 7, 5, 7);
+    draw('drum', gold, s*11, 31 + bob, 0, 7.3, 1, 7.3, 0, 0, -s*0.35);
+    if (tier >= 2) {
+      draw('gem', gold, s*14, 34 + bob, 1, 3, 7, 3, 0, -0.4, -s*0.65);
+      draw('gem', cyan, s*15, 35 + bob, 3, 2, 4, 2, 0, -0.4, -s*0.65, pulse);
+    }
+    if (tier >= 3) {
+      for (let i = 0; i < 3; i++) {
+        draw('gem', i === 1 ? gold : silk, s*(15 + i*2), 34 + bob - i*3, -8,
+          2.7, 13 - i, 2, 0, -0.6, -s*(0.62 + i*0.27));
+      }
+    }
+  }
+
+  const face = mask(draw, 40 + bob, 2 + run*2, 0.74 + 0.04*sin(t*2));
+  const silver = 0xc3d6f5;
+  face('orb', silver, 0, 0, 0, 11, 11, 10);
+  face('orb', 0xd98961, 0, -1, 6, 9, 8, 5.5);
+  face('gem', silver, -stride, -10, 7, 8, 10, 5, -0.1*stride);
+  const blink = Math.pow(Math.max(0, cos(t*1.9 + 2)), 150);
+  for (const s of sides) {
+    face('gem', silver, s*8, -4, 7, 3, 8, 3, s*0.16);
+    face('orb', ink, s*3.8, 0, 11, 2.5, 2.6, 1, s*0.16);
+    face('orb', cyan, s*3.8, 0, 11.9, 1.35, 1.8*(1 - blink*0.94), 0.65, s*0.16, 1);
+    face('gem', bone, s*4.3, 2.4, 11.5, 4.4, 1.4, 1.2, s*0.24);
+    face('orb', bone, s*3.2, -5, 11, 4.7, 2, 2, -s*0.4);
+    if (tier >= 4) {
+      face('gem', gold, s*10, 12, 3, 2.4, 9, 2, -s*0.54);
+      face('gem', cyan, s*14, 19, 3, 1.8, 3.4, 2, -s*0.54, 1);
+    }
+  }
+  face('orb', 0xffb486, 0, -2.9, 12, 2.2, 2, 2);
+  // Загнутый кончик шляпы с подвеской на стороне, противоположной посоху.
+  face('drum', midnight, 0, 5.7, 0, 18, 1.8, 15);
+  face('drum', gold, 0, 6.4, 0, 18.4, 0.65, 15.4);
+  face('cone', indigo, -f*3, 16, 0, 12, 11, 11, f*0.31);
+  face('drum', midnight, -f, 9, 0, 11, 1.9, 10, f*0.09);
+  face('gem', gold, 0, 9, 10, 4, 5, 2);
+  face('gem', cyan, 0, 9, 11.6, 2.3, 3, 1, 0, pulse);
+  const bend = 1.32 + 0.12*sin(t*3) + 0.16*f*stride;
+  face('cone', indigo, -f*(5 + 7*sin(bend)), 21 + 7*cos(bend), 0, 4.6, 7, 4, f*bend);
+  face('gem', gold, -f*(5 + 14*sin(bend)), 19 + 14*cos(bend), 0, 2, 3, 2);
+
+  // Серп и кристалл поворачиваются вместе с древком вокруг ладони.
+  const lean = 0.22 + 0.04*sin(t*3) + 0.07*f*stride;
+  const staff = (shape: Parameters<Emit>[0], color: number, x: number, y: number,
+    radius: number, height: number, roll = 0, glow = 0) =>
+    draw(shape, color, f*(18 + y*sin(lean) + x*cos(lean)), hand + y*cos(lean) - x*sin(lean),
+      reach, radius, height, radius, 0, 0, f*(roll - lean), glow);
+  staff('drum', 0x573552, 0, 0, 1.8, 21);
+  for (const h of [-19, -6, 6, 17]) staff('drum', gold, 0, h, 2.4, 1.3);
+  staff('gem', cyan, 0, -20, 2, 3, 0, pulse);
+  for (const s of sides) {
+    staff('gem', gold, s*3.6, 20, 2.5, 6, -s*0.96);
+    staff('cone', gold, s*6.8, 27, 2.1, 5, s*0.26);
+  }
+  staff('gem', cyan, 0, 28 + sin(t*4), 5, 8, 0, pulse);
+  staff('orb', 0xdfffff, 0, 38 + sin(t*4), 1.6, 1.6, 0, 1);
+}
+
 const outfits = {
-  mage:   { cloth: 0x5234a2, edge: 0xa682ff, light: 0xff9239, armor: 0x382568 },
   warden: { cloth: 0x08605e, edge: 0x49d1ad, light: 0x89ffdf, armor: 0x518596 },
   seer:   { cloth: 0x8c225f, edge: 0xff81bc, light: 0xffb3ff, armor: 0x42174f },
   knight: { cloth: 0x2148a1, edge: 0x72caff, light: 0x89faff, armor: 0x628bc0 },
@@ -44,13 +143,14 @@ export function heroModel(emit: Emit, state: GameState, walk: number, run: numbe
   const { player, heroId, time: t } = state;
   const f = player.facing;
   const tier = runTier(state.heroRank, player.level).index;
-  const mage = heroId === 'mage', seer = heroId === 'seer', warden = heroId === 'warden';
+  const stride = sin(walk)*run;
+  const draw = actor(emit, player, heroScale(tier,player.level), f*0.23 + stride*0.07, player.invuln > 0 && cos(t*32) > 0);
+  if (heroId === 'mage') return moonMage(draw, f, tier, t, walk, run);
+  const seer = heroId === 'seer', warden = heroId === 'warden';
   const armored = warden || heroId === 'knight';
   const { cloth, edge, light, armor } = outfits[heroId];
-  const trim = tier >= 2 || mage || seer ? gold : steel;
-  const stride = sin(walk)*run;
+  const trim = tier >= 2 || seer ? gold : steel;
   const bob = seer ? 3 + 1.6*sin(t*3) : 0.6*sin(t*3) + 2*Math.abs(stride);
-  const draw = actor(emit, player, heroScale(tier,player.level), f*0.23 + stride*0.07, player.invuln > 0 && cos(t*32) > 0);
   const pulse = 0.8 + 0.18*sin(t*5);
 
   for (const s of sides) {
@@ -99,29 +199,19 @@ export function heroModel(emit: Emit, state: GameState, walk: number, run: numbe
   face('orb', ink, 0, -1, 6, 9, armored ? 5 : 8, 5);
   const blink = Math.pow(Math.max(0, cos(t*1.9 + 2)), 150);
   for (const s of sides) {
-    face('orb', mage ? 0xffdb94 : light, s*3.8, -0.3, 10.6, 1.75, (armored ? 1.4 : 2.3)*(1 - blink*0.92), 0.85, s*0.22, 1);
+    face('orb', light, s*3.8, -0.3, 10.6, 1.75, (armored ? 1.4 : 2.3)*(1 - blink*0.92), 0.85, s*0.22, 1);
     if (armored) {
       face('gem', steel, s*7, -4, 8, 3.6, 6, 2, -s*0.22);
       face('box', trim, s*4.8, 2.4, 9, 5, 1, 1.2, s*0.18);
     } else {
-      face('gem', mage ? bone : edge, s*8, -4, 7, 2.4, 7, 2, s*0.13);
+      face('gem', edge, s*8, -4, 7, 2.4, 7, 2, s*0.13);
     }
     if (tier >= 4) {
       face('gem', gold, s*9, 9, 3, 2, 8, 2, -s*0.47);
       face('gem', light, s*12, 14, 3, 1.7, 3, 1.7, -s*0.47, 1);
     }
   }
-  if (mage) {
-    face('gem', 0xadb4da, 0, -9, 7, 8, 10, 4);
-    for (const s of sides) face('orb', bone, s*3.3, -4.7, 10, 4.5, 1.8, 2, -s*0.36);
-    face('orb', 0xe59a71, 0, -3, 11, 2, 1.6, 2);
-    face('drum', armor, 0, 5, 0, 16, 1.6, 14, 0.1);
-    face('drum', edge, 0, 5.8, 0, 16.3, 0.55, 14.3, 0.1);
-    face('cone', cloth, -2, 13, 0, 11, 9, 10, 0.23);
-    face('drum', ink, -0.6, 8, 0, 10, 1.5, 9, 0.17);
-    face('cone', cloth, -7, 19, 0, 4, 6, 4, 1.25 + 0.2*stride);
-    face('gem', gold, -12, 19, 0, 1.8, 2.6, 1.8);
-  } else if (seer) {
+  if (seer) {
     face('cone', cloth, 0, 10, -2, 11, 11, 9);
     for (const s of sides) {
       face('gem', trim, s*5, 6, 7, 1.6, 7, 2, s*0.88);
@@ -144,20 +234,15 @@ export function heroModel(emit: Emit, state: GameState, walk: number, run: numbe
   face('gem', light, 0, 7, 10.6, 1.9, 2.9, 1, 0, pulse);
 
   const x = f*16;
-  if (mage || warden) {
+  if (warden) {
     draw('drum', 0x713540, x, hand + 1, reach, 1.6, 21, 1.6);
     for (const h of [-17, 12, 19]) draw('drum', trim, x, hand + h, reach, 2.3, 1.4, 2.3);
-    if (warden) {
-      const z = 7 + f*stride*3;
-      draw('drum', trim, -x, hand, z + 2, 10, 2, 10, 0, 1);
-      draw('drum', cloth, -x, hand + 1.5, z + 4, 8, 1, 8, 0, 1);
-      draw('gem', light, -x, hand + 3, z + 5, 4, 6, 2, 0, -0.57, 0, pulse);
-      draw('gem', steel, x + f*2, hand + 24, reach, 4, 10, 2, 0, 0, -f*0.34);
-      if (tier >= 1) draw('gem', light, x + f*5, hand + 30, reach, 2.5, 8, 2, 0, 0, f*0.23, pulse);
-    } else {
-      for (const s of sides) draw('cone', gold, x + s*4, hand + 22, reach, 2, 6, 2, 0, 0, -s*0.45);
-      draw('orb', light, x, hand + 24, reach, 4, 4, 4, 0, 0, 0, pulse);
-    }
+    const z = 7 + f*stride*3;
+    draw('drum', trim, -x, hand, z + 2, 10, 2, 10, 0, 1);
+    draw('drum', cloth, -x, hand + 1.5, z + 4, 8, 1, 8, 0, 1);
+    draw('gem', light, -x, hand + 3, z + 5, 4, 6, 2, 0, -0.57, 0, pulse);
+    draw('gem', steel, x + f*2, hand + 24, reach, 4, 10, 2, 0, 0, -f*0.34);
+    if (tier >= 1) draw('gem', light, x + f*5, hand + 30, reach, 2.5, 8, 2, 0, 0, f*0.23, pulse);
   } else {
     const y = hand + 12 + sin(t*4);
     draw(seer ? 'orb' : 'gem', light, x + 3*f, y, reach, 5, seer ? 5 : 9, 5, t, 0, 0, pulse);
