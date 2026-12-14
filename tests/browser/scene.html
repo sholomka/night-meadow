@@ -4,6 +4,7 @@
 <canvas id="world"></canvas><canvas id="hud"></canvas>
 <script type="module">
 import { Scene, camera } from '/src/render/three/scene.ts';
+import { WorldGPU } from '/src/render/three/gpu.ts';
 import { createGame } from '/src/core/game.ts';
 import { spawnEnemy } from '/src/core/systems/spawning.ts';
 import { reportBrowserResult } from './report-result.ts';
@@ -43,6 +44,26 @@ try {
     samples.add(data.reduce((s,v)=>s+v,0));
   }
   if(!shot && samples.size!==4) throw Error('Identical scenes');
+  if(!shot) {
+    // Убираем модели, чтобы сравнить один участок мостовой при смещении камеры.
+    const terrain=document.createElement('canvas');
+    terrain.width=320; terrain.height=240;
+    const ctx=terrain.getContext('webgl2',{antialias:false});
+    const gpu=new WorldGPU(ctx);
+    function groundSample(offset,lit=false) {
+      gpu.begin(offset,0,160,170);
+      if(lit) gpu.emit('drum',0xffb655,0,33,0,5,6,5,0,0,0,.93);
+      gpu.render('meadow',2.3,160,120);
+      const pixels=new Uint8Array(32*16*4);
+      ctx.readPixels(144-offset,98,32,16,ctx.RGBA,ctx.UNSIGNED_BYTE,pixels);
+      if(ctx.getError()!==ctx.NO_ERROR) throw Error('Failed to sample meadow');
+      return pixels;
+    }
+    const road=groundSample(-32), shifted=groundSample(32), lit=groundSample(-32,true);
+    const delta=road.reduce((s,v,i)=>s+Math.abs(v-shifted[i]),0)/road.length;
+    if(delta>6 || new Set(road).size<24) throw Error('Paving lost world coordinates');
+    if(lit.reduce((s,v,i)=>s+(i%4===0?v-road[i]:0),0)<32*16*15) throw Error('No lantern light');
+  }
   if(!shot) await reportBrowserResult();
 } catch(error) {
   document.body.textContent=String(error); document.body.style.color='white';

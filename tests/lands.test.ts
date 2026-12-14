@@ -5,14 +5,30 @@ import { landscape } from '../src/render/three/lands';
 
 type Mesh = Parameters<Parameters<typeof landscape>[0]>;
 
-function scene(levelId: LevelId, x = 0, y = 0) {
+function scene(levelId: LevelId, x = 0, y = 0, time = 0) {
   const state = createGame({ levelId, seed: 42 });
+  state.time = time;
   state.player.x = x;
   state.player.y = y;
   const meshes: Mesh[] = [];
   landscape((...mesh) => meshes.push(mesh), state, 480, 300 / Math.sin(48 * Math.PI / 180));
   return meshes;
 }
+
+it('frames the meadow clearing with steady lanterns and swaying ground cover', () => {
+  const start = scene('meadow-1');
+  const later = scene('meadow-1', 0, 0, 1);
+  const lamps = (m: Mesh) => m[0] === 'drum' && (m[11] ?? 0) > .65
+    && Math.abs(m[2]) < 280 && Math.abs(m[4]) < 160;
+  const lights = start.filter(lamps);
+  expect(lights.some(m => m[2] < 0)).toBe(true);
+  expect(lights.some(m => m[2] > 0)).toBe(true);
+  expect(later.filter(lamps)).toEqual(lights);
+  const blades = (m: Mesh) => m[0] === 'cone' && m[3] < 12 && Math.hypot(m[2], m[4]) < 150;
+  expect(start.filter(blades).length).toBeGreaterThan(12);
+  expect(later.filter(blades)).not.toEqual(start.filter(blades));
+  expect(scene('marsh-1', 0, 0, 1)).toEqual(scene('marsh-1'));
+});
 
 it('keeps all twelve stage silhouettes distinct at spawn', () => {
   const scenes = LEVELS.map(({ id }) => JSON.stringify(scene(id).filter(m => m[3] > 20)));

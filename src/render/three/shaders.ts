@@ -47,7 +47,8 @@ uniform vec2 extent;
 uniform vec3 ground;
 uniform vec3 mist;
 uniform float time;
-uniform vec3 lamps[6];
+uniform vec4 lamps[6];
+uniform bool meadow;
 out vec4 pixel;
 
 float hash(vec2 p) {
@@ -61,6 +62,58 @@ float noise(vec2 p) {
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
+// Сколы по краям плит, тёмные швы и светлая фаска с лунной стороны.
+vec3 stone(vec2 tile, float grain, float wear) {
+  float id=hash(floor(tile));
+  vec2 q=fract(tile)-.5;
+  vec2 border=(.5-abs(q))*vec2(24.,16.);
+  float seam=min(min(border.x,border.y),.69*(border.x+border.y)-.92);
+  seam+=wear*2.1-.98;
+  float bevel=1.-smoothstep(.6,2.,seam);
+  float side=border.x<border.y?q.x:q.y;
+  vec3 slab=mix(vec3(.145,.185,.24),vec3(.31,.325,.34),id);
+  slab*=.73+.54*grain-.38*sign(side)*bevel;
+  return mix(vec3(.052,.09,.107),slab,smoothstep(-.12,.88,seam));
+}
+
+vec3 clearing(vec2 uv, float cloud) {
+  float moss=noise(uv*.029);
+  float wear=noise(uv*.17);
+  float flecks=hash(floor(uv*.9));
+  float grain=wear*.63+flecks*.37;
+  float leaves=noise(vec2(uv.x*.59+uv.y*.12,uv.y*.245)+vec2(moss*8.,wear));
+  vec3 turf=mix(vec3(.047,.088,.135),vec3(.097,.254,.215),smoothstep(.12,.86,moss));
+  turf+=vec3(.14,.14,.053)*smoothstep(.54,.94,leaves)*(.35+moss);
+  turf*=.66+.6*grain+.21*leaves;
+
+  float r=length(uv);
+  float path=uv.x+sin(uv.y*.013)*47.+sin(uv.y*.031)*8.;
+  float bank=abs(path)+(wear-.5)*8.+(moss-.5)*24.;
+  if(bank<48.) {
+    vec2 paving=vec2(uv.x,uv.y+sin(uv.x*.035)*3.)/vec2(24.,16.);
+    paving.x+=hash(vec2(floor(paving.y),1.));
+    vec3 road=stone(paving,grain,wear)*vec3(.93,.88,.86);
+    turf=mix(turf,road,(1.-smoothstep(20.,48.,bank))*(1.-.7*smoothstep(.57,.84,moss)));
+  }
+  turf*=.73+.46*smoothstep(.27,.72,cloud);
+  if(r>110.) return turf;
+
+  // Кольцо из клинчатых камней и восемь инкрустированных звёзд.
+  float a=atan(uv.y,uv.x+.0001)/6.2831853;
+  float band=abs(r-91.);
+  vec3 rim=stone(vec2(a*32.,(r-79.)/24.),grain,wear);
+  turf=mix(turf,rim,1.-smoothstep(11.,13.,band+wear));
+  float arc=abs(fract(a*8.+.5)-.5)*71.;
+  float diamond=abs(arc*.86+band-7.);
+  float line=min(abs(band-8.),diamond);
+  float marks=abs(fract(a*64.+.5)-.5)*8.;
+  float etch=min(line,max(abs(marks-1.6),band-2.7)+(1.-step(15.,arc))*4.);
+  float ink=1.-smoothstep(.22,1.04,etch);
+  float halo=1./(1.+etch*etch*.29);
+  vec3 rune=mix(vec3(.12,.67,.73),vec3(1.,.61,.21),1.-smoothstep(5.,9.,arc));
+  return turf+rune*(ink*.66+halo*.32)*(.64+.55*wear);
+}
+
 float lightMask() {
   vec3 sc=shadowCoord;
   sc.z-=.002;
@@ -75,7 +128,9 @@ void main() {
   vec3 albedo=material.rgb;
   bool land=material.a<0.;
   float cloud=noise(uv*.008+time*vec2(.013,.006));
-  if(land) {
+  if(land && meadow) {
+    albedo=clearing(uv,cloud);
+  } else if(land) {
     float patchiness=noise(uv*.017)*.52+noise(uv*.055)*.29+noise(uv*.29)*.19;
     float gravel=hash(floor(uv*.7));
     albedo=ground*(.52+patchiness*.93+.17*gravel);
@@ -101,14 +156,33 @@ void main() {
   float warmth=1./(1.+dot(toHero,toHero)/9200.);
   col+=(albedo+vec3(.17,.11,.06))*vec3(1.,.72,.34)*warmth*(.32+.88*max(dot(n,normalize(toHero)),0.))*(land ? .6 : 1.);
   for (int i=0;i<6;i++) {
+    if(lamps[i].z==0.) break;
     vec2 d=p.xz-lamps[i].xy;
     col+=vec3(1.,.48,.13)*lamps[i].z*pow(max(0.,1.-dot(d,d)/5200.),3.)*.28;
+    if(meadow) {
+      d.y=d.y*.743145-(p.y-lamps[i].w)*.66913;
+      col+=vec3(1.,.44,.08)*lamps[i].z*.64/(1.+dot(d,d)*.012);
+    }
   }
   float glow=clamp(material.a,0.,1.);
   col=mix(col,albedo*1.22,glow);
+  if(meadow) {
+    // Подсветка контура со стороны луны и мягкая тень у ног.
+    float contact=exp(-dot(p.xz,p.xz*vec2(.004,.009)));
+    if(land) col*=1.-.54*contact;
+    else col+=vec3(.22,.48,.62)*edge*max(0.,dot(n,sunDir))*(1.-glow);
+    // Переход на светах сохраняет оттенки лица и золотой отделки.
+    vec3 hot=max(col-.62,vec3(0.));
+    col+=hot/(1.+hot*2.5)-hot;
+  }
   float horizon=smoothstep(.1,1.35,-p.z*.743145/extent.y);
   float fade=smoothstep(.24,1.55,length(p.xz*vec2(1.,.743145)/extent));
   col=mix(col,mist,.08*cloud+(.18+.35*cloud)*horizon);
+  if(meadow) {
+    float ray=uv.x-(uv.y-p.y*.9)*.54;
+    float shafts=noise(vec2(ray*.016,time*.022));
+    col+=vec3(.12,.21,.27)*smoothstep(.46,.93,shafts)*(.13+.87*horizon)*cloud;
+  }
   col*=1.-fade*(.46-.18*glow);
   col=pow(max(col,vec3(0.)),vec3(.94));
   pixel=vec4(col,1.);

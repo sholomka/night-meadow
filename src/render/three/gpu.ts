@@ -61,14 +61,14 @@ export class WorldGPU {
   private resolution: number;
   private x = 0;
   private z = 0;
-  private lamps = new Float32Array(18);
+  private lamps = new Float32Array(6*4);
   private lampCount = 0;
   private uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   constructor(private gl: GL) {
     this.color = program(gl,fragment);
     this.shadow = program(gl,depth);
     for (const program of [this.color, this.shadow]) {
-      const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist'];
+      const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow'];
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -111,8 +111,9 @@ export class WorldGPU {
     a[i++]=yaw; a[i++]=pitch; a[i++]=roll;
     a[i++]=(color>>16 & 255)/255; a[i++]=(color>>8 & 255)/255; a[i++]=(color & 255)/255; a[i]=glow;
     if (shape==='drum' && glow>.65 && (color>>16)>215 && (color&255)<155 && this.lampCount<6) {
-      const j=this.lampCount++*3;
+      const j=this.lampCount++*4;
       this.lamps[j]=x-this.x; this.lamps[j+1]=z-this.z; this.lamps[j+2]=glow;
+      this.lamps[j+3]=y;
     }
   };
 
@@ -140,7 +141,8 @@ export class WorldGPU {
       if (!shadows) {
         gl.uniform2f(loc('origin'),this.x,this.z);
         gl.uniform1f(loc('time'),time);
-        gl.uniform3fv(loc('lamps[0]'),this.lamps);
+        gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
+        gl.uniform4fv(loc('lamps[0]'),this.lamps);
         const [ground,mist]=palettes[chapter];
         for (const [name,c] of [['ground',ground],['mist',mist]] as const) {
           gl.uniform3f(loc(name),(c>>16)/255,(c>>8&255)/255,(c&255)/255);
