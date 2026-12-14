@@ -2,8 +2,10 @@
  * Заставка перед уровнем. При смене локации — отдельный «переход»: затемнение и крупная
  * надпись «Chapter 2 — Marsh». Модель — чистая функция introFor, показ — класс LevelIntro.
  */
-import { CHAPTERS, type ChapterId } from '../core/campaign';
+import { CHAPTERS, HEROES, type ChapterId, type HeroId } from '../core/campaign';
 import { getLevel, type LevelId } from '../core/levels';
+import { drawHero } from '../render/hero';
+import { BASE_GEAR, heroTier } from '../render/hero-tiers';
 import { chapterName, chapterNumber, goalLabel } from './level-text';
 
 /** Сколько держится заставка, мс: обычная и с переходом в новую локацию. */
@@ -19,6 +21,7 @@ export interface IntroView {
   chapterTitle: string;
   /** Описание локации: показывается только при переходе. */
   description: string;
+  hero?: { id: HeroId; name: string; description: string; rank: number };
   /** «Stage 1 of 3 · Into the Fog». */
   stage: string;
   goal: string;
@@ -26,19 +29,44 @@ export interface IntroView {
 }
 
 /** previousChapter — локация предыдущего забега (null — первый забег за сессию). */
-export function introFor(id: LevelId, previousChapter: ChapterId | null): IntroView {
+export function introFor(
+  id: LevelId, previousChapter: ChapterId | null, heroId?: HeroId, heroRank = 1,
+): IntroView {
   const level = getLevel(id);
   const transition = previousChapter !== level.chapterId;
+  const hero = transition && HEROES.find(h => h.id === heroId);
   return {
     levelId: id,
     chapterId: level.chapterId,
     transition,
+    hero: hero ? { ...hero, rank: heroRank } : undefined,
     chapterTitle: `Chapter ${chapterNumber(level.chapterId)} — ${chapterName(level.chapterId)}`,
     description: CHAPTERS.find(c => c.id === level.chapterId)!.description,
     stage: `Stage ${level.stage} of 3 · ${level.name}`,
     goal: goalLabel(level.goal),
     ms: transition ? TRANSITION_MS : INTRO_MS,
   };
+}
+
+function showHero(panel: HTMLElement, hero: IntroView['hero']): void {
+  panel.hidden = !hero;
+  if (!hero) return;
+  panel.dataset.hero = hero.id;
+  panel.querySelector('.intro-hero-name')!.textContent = hero.name;
+  panel.querySelector('.intro-hero-rank')!.textContent = `Rank ${hero.rank}`;
+  panel.querySelector('.intro-hero-ability')!.textContent = hero.description;
+
+  const canvas = panel.querySelector('canvas')!;
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.save();
+  g.translate(canvas.width / 2, canvas.height * 0.72);
+  const scale = canvas.width / 56;
+  g.scale(scale, scale);
+  drawHero(g, 0, 0, { walk: 0, run: 0, time: 1.3, facing: 1 }, hero.id,
+    { ...BASE_GEAR, tier: heroTier(hero.rank).index });
+  g.restore();
 }
 
 /** Оверлей заставки. Закрывается сам по таймеру или по клику и клавише (skip). */
@@ -61,6 +89,7 @@ export class LevelIntro {
     el.classList.toggle('transition', view.transition);
     el.querySelector('.intro-chapter')!.textContent = view.chapterTitle;
     el.querySelector('.intro-desc')!.textContent = view.transition ? view.description : '';
+    showHero(el.querySelector<HTMLElement>('.intro-hero')!, view.hero);
     el.querySelector('.intro-stage')!.textContent = view.stage;
     el.querySelector('.intro-goal')!.textContent = view.goal;
     // Перезапуск CSS-анимации при повторном показе.
