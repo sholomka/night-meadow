@@ -38,6 +38,7 @@
         </div>
       </div>
       <div class="view" id="view">
+        <canvas id="world3d" hidden aria-hidden="true"></canvas>
         <canvas id="c"></canvas>
         <span id="wave" hidden></span>
         <div class="touchbar">
@@ -140,6 +141,11 @@
   <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
     <form method="dialog">
       <h2 id="settingsTitle">Settings</h2>
+      <label for="graphics">Graphics</label>
+      <select id="graphics">
+        <option value="3d">3D · Moonlight</option>
+        <option value="2d">2D · Classic</option>
+      </select>
       <label for="volume">Volume <output id="volumeValue" for="volume"></output></label>
       <input id="volume" type="range" min="0" max="100">
       <label class="tcrow" for="stick">Joystick</label>

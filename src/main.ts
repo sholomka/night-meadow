@@ -19,6 +19,7 @@ import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './c
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
+import { Scene } from './render/three/scene';
 import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
@@ -51,7 +52,30 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 };
 
 const view = $('view');
-const renderer = new Renderer($<HTMLCanvasElement>('c'));
+const surface = $<HTMLCanvasElement>('c');
+const world = $<HTMLCanvasElement>('world3d');
+const graphics = $<HTMLSelectElement>('graphics');
+const GRAPHICS_KEY = 'night-meadow-graphics';
+let classic: Renderer | undefined;
+let scene: Scene | undefined;
+try { if (localStorage.getItem(GRAPHICS_KEY) === '2d') graphics.value = '2d'; } catch { /* Нет хранилища. */ }
+
+function chooseRenderer() {
+  if (graphics.value === '3d') {
+    try {
+      scene ??= new Scene(world, surface);
+      world.hidden = false;
+      return scene;
+    } catch (error) {
+      console.warn('Using classic graphics', error);
+      graphics.value = '2d';
+      graphics.options[0]!.disabled = true;
+    }
+  }
+  world.hidden = true;
+  return classic ??= new Renderer(surface);
+}
+let renderer = chooseRenderer();
 const input = new InputController(view);
 const overlays = {
   start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO'),
@@ -282,11 +306,29 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 let state: GameState | null = null;
 let size = { w: 800, h: 500 };
 
-const resizeObserver = new ResizeObserver(() => {
+function resizeGame() {
   size = renderer.resize(view.clientWidth, view.clientHeight);
   if (state) state.view = size;
-});
+}
+const resizeObserver = new ResizeObserver(resizeGame);
 resizeObserver.observe(view);
+graphics.addEventListener('change', () => {
+  renderer = chooseRenderer();
+  resizeGame();
+  if (state) renderer.reset(state);
+  try { localStorage.setItem(GRAPHICS_KEY, graphics.value); } catch { /* До перезагрузки. */ }
+});
+world.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  scene = undefined;
+  graphics.options[0]!.disabled = true;
+  if (world.hidden) return;
+  graphics.value = '2d';
+  renderer = chooseRenderer();
+  resizeGame();
+  if (state) renderer.reset(state);
+});
+world.addEventListener('webglcontextrestored', () => { graphics.options[0]!.disabled = false; });
 
 function renderChoices<T extends string>(
   boxId: string, items: readonly { id: T; name: string; description: string }[], selected: T,
@@ -650,7 +692,11 @@ for (const type of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
 }
 // После сворачивания вкладки iOS приостанавливает звук: возвращаем при следующем жесте.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) sound.setTension(null); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  sound.setTension(null);
+  if (state?.phase === 'playing' && !intro.active) togglePause(state);
+});
 
 addEventListener('keydown', (e) => {
   if (settings.open || camp.open) return;

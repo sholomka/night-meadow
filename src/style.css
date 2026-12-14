@@ -200,6 +200,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .settings h2 { margin: 0; color: var(--ink); font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; }
 .settings label { display: flex; justify-content: space-between; gap: 8px; }
 .settings input { width: 100%; accent-color: var(--red); }
+#graphics { min-height: 44px; padding: 6px 10px; font: inherit; background: #141824; color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; }
 
 .menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .settings .snd { white-space: normal; }
@@ -247,7 +248,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .over.won { background: linear-gradient(#3a2a14, #0b0d14 75%); }
 
 /* Сенсорные устройства: кнопки паузы и звука в углу поля, без клавиатурных подсказок. */
-.touchbar { position: absolute; top: 8px; right: 8px; z-index: 3; display: none; gap: 8px; }
+.touchbar { position: absolute; top: 8px; right: 8px; z-index: 4; display: none; gap: 8px; }
 .tbtn {
   width: 46px; height: 46px; border-radius: 12px;
   border: 1px solid var(--edge); background: #0b0d14dd; color: var(--ink);
@@ -263,17 +264,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .tc { display: inline; }
   body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
   h1 { display: none; }
-  .wrap { padding-top: 8px; padding-bottom: 8px; }
   .snd, .go { min-height: 44px; }
   .chips #sndB { display: none; }
 }
-@media (pointer: coarse) and (max-width: 600px) {
-  /* Телефон: поле занимает всё свободное место экрана, а не фиксированную долю. */
-  .wrap { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-  .box { flex: 1; display: flex; flex-direction: column; }
-  .view { flex: 1; aspect-ratio: auto; min-height: 300px; }
-}
-.view:has(#startO.on) #pauseB { display: none; }
 .tcrow { display: none; }
 @media (pointer: coarse) {
   select.tcrow { display: block; width: 100%; min-height: 44px; margin: 6px 0 12px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--edge); background: var(--panel); color: var(--ink); font: 600 15px Inter, system-ui, sans-serif; }
@@ -283,9 +276,39 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Телефон: страница не прокручивается и не «резинит», игра занимает экран целиком. */
 @media (pointer: coarse) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  body { position: fixed; inset: 0; width: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  .wrap { height: 100%; min-height: 0; overflow: hidden; }
-  .view { touch-action: none; }
+  body {
+    min-height: 0; height: 100dvh; --dim: #adb4bf;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap, .box { height: 100%; padding: 0; }
+  .box { display: grid; grid-template-rows: auto minmax(0, 1fr); border: 0; }
+  .keys, .box:has(#startO.on) .hud { display: none; }
+  .view { grid-row: 2; aspect-ratio: auto; height: auto; min-height: 0; container: field / size; }
+  .hud { padding: 5px 8px; gap: 4px 14px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .stat .bar { height: 8px; }
+  .chips { gap: 3px 12px; }
+  .chip.obj { white-space: normal; }
+  .banner { top: 60px; font-size: 15px; }
+  .settings {
+    padding: 12px; overflow-y: auto; overscroll-behavior: contain;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .settings form { gap: 6px; }
+  .settings input, .settings button { min-height: 44px; margin: 0; }
+  select.tcrow { font-size: 16px; margin: 0; }
+  .camp-hero { flex-basis: 110px; }
+  .camp-talent { font-size: 14px; overflow-wrap: anywhere; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .chip.obj { width: 100%; }
+  .bar.objbar { flex: 1; }
+}
+@media (pointer: coarse) and (min-width: 601px) and (orientation: landscape) {
+  .hud { grid-template-columns: minmax(112px, 1fr) minmax(76px, 0.7fr) 4fr; }
+  .chips { grid-column: auto; }
+  .bar.objbar { width: 60px; }
+  .banner { top: 10px; max-width: calc(100% - 340px); }
 }
 .iosHint { margin: 14px 18px 0; max-width: 300px; font-size: 13px; color: var(--dim); }
 .iosHint[hidden], .tbtn[hidden] { display: none !important; }
@@ -444,8 +467,8 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .level-card .lc-best { font-size: 13px; color: #ffd98a; }
 .level-card .lc-best.none { color: var(--dim); }
 .level-card .go { justify-self: stretch; margin-top: 6px; }
-@media (min-width: 601px) {
-  /* Десктоп: кнопка Play справа от описания, карточка ниже и карта целиком помещается на экран. */
+@media (min-width: 601px), (pointer: coarse) {
+  /* Кнопка Play справа от описания экономит высоту экрана. */
   .level-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
   .level-card > div, .level-card > b { grid-column: 1; }
   .level-card .go { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin: 0; padding: 0 28px; }
@@ -543,19 +566,53 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   .map-head .title { font-size: 26px; }
   .bar.objbar { width: 64px; }
 }
-/* Сенсорный экран: кнопки полного экрана и звука в правом верхнем углу не закрывают шапку карты. */
+/* На телефоне прокручивается только открытая панель. Кнопки поля не перекрывают её содержимое. */
 @media (pointer: coarse) {
-  .map-head { justify-content: flex-start; padding-right: 108px; }
-  .map-head .title { font-size: 26px; }
-  #wonO, #endO { padding-top: 64px; }
+  .view:has(.over.on), .over.on { touch-action: pan-y; }
+  .view:has(.over.on) .touchbar, .view:has(.over.on) .banner { display: none; }
+  .view:has(#startO.on) .touchbar { display: flex; }
+  .view:has(#startO.on) #pauseB { display: none; }
+  .over.on {
+    grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content;
+    overflow-y: auto; overscroll-behavior: contain; align-content: safe center;
+    padding: 10px; gap: 8px; font-size: 15px;
+  }
+  #startO { align-content: start; padding-top: 0; scroll-padding-top: 62px; }
+  .map-head {
+    position: sticky; top: 0; z-index: 3; width: 100%; min-height: 62px;
+    background: #070911; padding-right: 108px; justify-content: flex-start; gap: 2px 12px;
+  }
+  .map-head h2.title { font-size: 24px; }
+  .star-total { font-size: 13px; }
+  /* Карта 400×640. Оставляем место под шапку, подсказку и карточку уровня. */
+  .world-map[data-orientation="tall"] { max-width: clamp(256px, (100cqh - 250px) * 0.625, 320px); }
+  .wm-node { width: 44px; height: 44px; }
+  .choice small { font-size: 13px; }
+  .level-card { padding: 8px; line-height: 1.3; }
+  .level-card .go { padding: 0 16px; }
+  .card { padding: 8px; font-size: 14px; gap: 4px; }
+  .card .lv.new { color: #ff918c; }
+}
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 601px) {
+  .world-map { max-width: 620px; }
+  .over h2 { font-size: 26px; }
+  .card { grid-template-columns: 36px 1fr; align-items: center; }
+  .card .ico { width: 34px; height: 34px; }
+  .card span:not(.ico) { grid-column: 1 / -1; }
+}
+@container field (max-height: 500px) and (min-width: 740px) {
+  #startO { grid-template-columns: minmax(540px, 1fr) minmax(172px, 30%); align-items: start; }
+  .map-head, .map-hint, #startO > .menu-actions, .iosHint, .map-bottom .pick { grid-column: 1 / -1; }
+  .map-bottom { display: contents; }
+  .map-bottom .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .level-card { grid-template-columns: 1fr; }
+  .level-card .go { grid-area: auto; margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wm-node.current::after, .wm-hero, .wm-flame, .wm-freed.lighting, .wm-dawn.rising, .wm-label.reveal, .result-stars span.on,
   .over.intro.play .intro-text > *, .over.intro.transition.play .intro-veil, .over.intro.transition.play .intro-chapter { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-fog.clearing { display: none; } }
-/* Пауза не нужна, пока идёт заставка или открыты итоги. */
-.view:has(#introO.on, #wonO.on, #endO.on, #deadO.on) #pauseB { display: none; }
 
 /* Ступень облика героя в лагере и вспышка «New look» при её росте. */
 .camp-look { color: var(--moon); }
