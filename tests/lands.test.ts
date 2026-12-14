@@ -1,4 +1,4 @@
-﻿import { expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { createGame } from '../src/core/game';
 import { LEVELS, type LevelId } from '../src/core/levels';
 import { landscape } from '../src/render/three/lands';
@@ -28,6 +28,27 @@ it('frames the meadow clearing with steady lanterns and swaying ground cover', (
   expect(start.filter(blades).length).toBeGreaterThan(12);
   expect(later.filter(blades)).not.toEqual(start.filter(blades));
   expect(scene('marsh-1', 0, 0, 1)).toEqual(scene('marsh-1'));
+});
+
+it('layers angled timber above small mushrooms and keeps grass rooted outside the clearing', () => {
+  const start = scene('meadow-1');
+  const branches = start.filter(m => m[0] === 'drum' && m[3] > 30 && (m[9] ?? 0) > .3);
+  expect(branches.some(m => m[5] < 2)).toBe(true);
+  expect(branches.some(m => m[5] > 3)).toBe(true);
+  const caps = start.filter(m => m[0] === 'orb' && m[3] < 7 && !m[11]);
+  expect(caps.length).toBeGreaterThan(0);
+  expect(caps.every(m => m[5] < 5 && m[6] < m[5])).toBe(true);
+
+  function roots(meshes: Mesh[]) {
+    return meshes.filter(m => m[0] === 'cone' && m[7] < 1).map(m => {
+      const offset = m[6] * Math.sin(m[9]!);
+      return [m[2] - offset * Math.sin(m[8]!), m[4] - offset * Math.cos(m[8]!)] as const;
+    });
+  }
+  const initial = roots(start), later = roots(scene('meadow-1', 0, 0, 1));
+  expect(initial.length).toBeGreaterThan(100);
+  expect(initial.every(([x, z], i) => Math.hypot(x, z) >= 112
+    && Math.hypot(x - later[i]![0], z - later[i]![1]) < 1e-6)).toBe(true);
 });
 
 it('keeps all twelve stage silhouettes distinct at spawn', () => {
