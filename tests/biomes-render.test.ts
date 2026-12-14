@@ -62,8 +62,8 @@ describe('облик глав и героев', () => {
   });
 
   it('огонёк каждого героя своего цвета и рядом с фигурой', () => {
-    expect(new Set(Object.values(HERO_LIGHT)).size).toBe(3);
-    for (const look of ['mage', 'warden', 'seer'] as const) {
+    expect(new Set(Object.values(HERO_LIGHT)).size).toBe(4);
+    for (const look of ['mage', 'warden', 'seer', 'knight'] as const) {
       for (const facing of [1, -1] as const) {
         const p = heroLightAt(look, 100, 100, facing);
         expect(Math.sign(p.x - 100)).toBe(facing);

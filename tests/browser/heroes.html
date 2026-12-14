@@ -6,7 +6,7 @@
 <!--
   Витрина ступеней облика: три героя × пять ступеней крупным планом. Только для скриншотов.
   Параметры: ?w=…&h=… — размер; ?run=1 — поза бега (шлейф); ?power=0..1 — разгорание в забеге;
-  ?evo=lunar,solar — знаки эволюций; ?hero=mage|warden|seer — один герой.
+  ?evo=lunar,solar — знаки эволюций; ?hero=mage|warden|seer|knight — один герой.
 -->
 <script type='module'>
 import { drawHero } from '/src/render/hero.ts';
@@ -17,7 +17,7 @@ const W = Number(params.get('w')) || 960, H = Number(params.get('h')) || 600;
 const run = params.get('run') ? 1 : 0;
 const power = Number(params.get('power')) || 0;
 const evo = (params.get('evo') || '').split(',');
-const heroes = params.get('hero') ? [params.get('hero')] : ['mage', 'warden', 'seer'];
+const heroes = params.get('hero') ? [params.get('hero')] : ['mage', 'warden', 'seer', 'knight'];
 const canvas = document.querySelector('#scene');
 const dpr = window.devicePixelRatio || 1;
 canvas.width = W * dpr; canvas.height = H * dpr;

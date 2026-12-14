@@ -24,10 +24,10 @@ import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
 import { RunStats } from './ui/stats';
 import {
-  CHAPTERS, HEROES, isHeroUnlocked, parseCampaign,
+  CHAPTERS, HEROES, isChapterUnlocked, isHeroUnlocked, parseCampaign,
   type CampaignProgress, type ChapterId, type HeroId,
 } from './core/campaign';
-import { choiceViews, validSelection } from './ui/campaign-ui';
+import { chapterHero, choiceViews } from './ui/campaign-ui';
 import {
   LEVEL_PROGRESS_KEY, getLevel, parseLevelProgress, recordLevel, toCampaign,
   type LevelId, type LevelProgress,
@@ -79,9 +79,31 @@ function saveLevels(): void {
 if (levelRaw === null) saveLevels();
 /** Прогресс по главам выводится из уровней: открытие героев и награды за главы. */
 let campaign: CampaignProgress = toCampaign(levels);
-let heroId: HeroId = validSelection(HEROES, null, (id) => isHeroUnlocked(campaign, id));
 /** Узел, выбранный на карте. */
 let selectedLevel: LevelId = selectNode(levels, null);
+const heroKey = (chapter: ChapterId) => `night-meadow-choice-${chapter}`;
+const preferences = new Map<ChapterId, HeroId>();
+for (const { id } of CHAPTERS) {
+  if (!isChapterUnlocked(campaign, id)) continue;
+  try {
+    const saved = localStorage.getItem(heroKey(id));
+    if (saved) preferences.set(id, chapterHero(id, campaign, saved));
+  } catch { /* Выбор останется в памяти до закрытия страницы. */ }
+}
+
+function heroForLevel(level: LevelId): HeroId {
+  const chapter = getLevel(level).chapterId;
+  return chapterHero(chapter, campaign, preferences.get(chapter));
+}
+
+function chooseHero(id: HeroId): void {
+  if (!isHeroUnlocked(campaign, id)) return;
+  const chapter = getLevel(selectedLevel).chapterId;
+  preferences.set(chapter, id);
+  try { localStorage.setItem(heroKey(chapter), id); } catch { /* Хранилище недоступно. */ }
+  renderCampaign();
+  updateShop();
+}
 
 // Что карта уже показала: туман, шаги героя и огни проигрываются один раз при следующем показе.
 let journeyRaw: string | null = null;
@@ -129,7 +151,7 @@ function saveHeroProgress(): void {
 }
 
 const heroCamp = new HeroCamp($('campBody'), {
-  onSelectHero(id) { heroId = id; renderCampaign(); updateShop(); },
+  onSelectHero: chooseHero,
   onSpendTalent(id, talent) {
     const next = spendTalent(heroProgress, id, talent);
     if (next === heroProgress) return;
@@ -154,6 +176,7 @@ const heroCamp = new HeroCamp($('campBody'), {
 
 /** Обновляет кнопку лагеря и, если он нужен, содержимое экрана. */
 function updateShop(): void {
+  const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
   heroCamp.update({ heroes: heroProgress, meta, campaign, heroId });
@@ -295,13 +318,14 @@ tallMap.addEventListener('change', () => renderCampaign());
 
 function renderCampaign(journey: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
-  heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
+  const heroId = heroForLevel(selectedLevel);
   renderWorldMap($('worldMap'), {
     progress: levels, selected: selectedLevel, heroId, orientation: tallMap.matches ? 'tall' : 'wide',
     journey, animate: !reducedMotion.matches,
     onSelect: (id) => {
       selectedLevel = id;
       renderCampaign();
+      updateShop();
       $('levelCard').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     },
   });
@@ -310,7 +334,7 @@ function renderCampaign(journey: JourneyPlan | null = null): void {
   $('startB').textContent = card.playLabel;
   const total = starTotal(levels);
   $('starTotal').textContent = `\u2605 ${total.stars} / ${total.max}`;
-  renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), (id) => { heroId = id; renderCampaign(); });
+  renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), chooseHero);
   const boosts = [
     campaign.completed.length ? `Chapter reward: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} health` : '',
     meta.levels.heart ? `Heart ${meta.levels.heart}` : '',
@@ -331,6 +355,7 @@ function showOverlay(which: keyof typeof overlays | null): void {
 function startRun(levelId: LevelId = selectedLevel): void {
   runLevel = levelId;
   selectedLevel = levelId;
+  const heroId = heroForLevel(levelId);
   lastPhase = null;
   shownChoices = null;
   completion = null;
@@ -339,7 +364,7 @@ function startRun(levelId: LevelId = selectedLevel): void {
   runStats.reset();
   hideBanner();
   lastLevel = 1;
-  const view = introFor(levelId, lastChapter);
+  const view = introFor(levelId, lastChapter, heroId, state.heroRank);
   lastChapter = view.chapterId;
   showOverlay('intro');
   updateHud(state);
@@ -520,7 +545,6 @@ function finishRun(s: GameState): void {
     campaign = toCampaign(levels);
     lastResult = levelResult(before, levels, s.levelId, stars, gold);
     selectedLevel = lastResult.next ?? s.levelId;
-    heroId = validSelection(HEROES, heroId, (id) => isHeroUnlocked(campaign, id));
     renderLevelResult(lastResult);
   }
   meta = { ...meta, gold: meta.gold + gold };

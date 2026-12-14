@@ -3,7 +3,7 @@
  * Чистые функции без DOM; числа баланса лежат в HERO_PROGRESS (config.ts).
  */
 import { HEROES, type HeroId } from './campaign';
-import { HERO_PROGRESS } from './config';
+import { FROST_PULSE, HERO_PROGRESS } from './config';
 import type { GameState } from './types';
 
 export const HERO_PROGRESS_KEY = 'night-meadow-heroes';
@@ -223,5 +223,6 @@ export function applyHeroProgress(state: GameState, progress: HeroProgress): voi
   stats.magnet += t.gatherer * per.magnet;
   if (state.heroId === 'mage') stats.pierce += t.signature;
   else if (state.heroId === 'warden') stats.orbitBlades += t.signature;
-  else stats.lightningLevel += t.signature;
+  else if (state.heroId === 'seer') stats.lightningLevel += t.signature;
+  else if (state.heroId === 'knight') stats.frostDuration += t.signature * FROST_PULSE.extraSeconds;
 }

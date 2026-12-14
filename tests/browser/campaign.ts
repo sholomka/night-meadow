@@ -64,6 +64,7 @@ try {
       check(node('marsh-1').classList.contains('current'), 'Победитель старой версии стоит у входа в Топь');
       button('#startB').click();
       check(game.chapterId === 'marsh' && game.levelId === 'marsh-1', 'Победитель старой версии продолжает в Топи');
+      check(game.heroId === 'warden', 'Старое сохранение получает героя Топи');
       check(saved()['meadow-1'] === 1, 'Перенесённый прогресс сохраняется в новом ключе');
       await reportBrowserResult();
     }
@@ -75,9 +76,14 @@ try {
       location.reload();
     } else {
       check(node('peaks-3').classList.contains('current'), 'Последний уровень открыт и текущий');
-      check(button('#heroes [data-id=seer]').disabled === false, 'Все герои открыты');
+      check(!button('#heroes [data-id=knight]').disabled, 'Ледяной рыцарь открыт');
+      node('ruins-1').click();
+      check(button('#heroes [data-id=seer]').getAttribute('aria-checked') === 'true', 'В Руинах выбрана Провидица');
+      node('peaks-3').click();
       button('#startB').click();
       await play('peaks-3', true);
+      check(game.heroId === 'knight' && $('#introO').textContent?.includes('Frost Knight') === true,
+        'В горах заставка и забег показывают рыцаря');
       $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
       await win(1);
       check(button('#nextB').textContent === 'Epilogue', 'После последнего уровня Next ведёт к финалу');
@@ -144,6 +150,8 @@ try {
 
     button('#nextB').click();
     await play('marsh-1', true);
+    check(game.heroId === 'warden' && $('#introO').textContent?.includes('Warden') === true,
+      'При переходе в новую главу заставка и забег показывают Стражницу');
     check(game.chapterId === 'marsh' && $('#introO').dataset.chapter === 'marsh', 'Переход ведёт в Топь');
     check($('.intro-chapter').textContent === 'Chapter 2 — Marsh', 'Крупная надпись главы при переходе');
     $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
@@ -166,6 +174,7 @@ try {
     check(node('marsh-2').classList.contains('current') && node('marsh-2').getAttribute('aria-pressed') === 'true',
       'На карте выбран следующий уровень');
     node('meadow-2').click();
+    check(button('#heroes [data-id=mage]').getAttribute('aria-checked') === 'true', 'При возврате на Поляну выбран маг');
     check($('#levelCard .lc-name').textContent === 'Bat Hunt' && button('#startB').textContent === 'Replay',
       'Карточка пройденного уровня предлагает повтор');
     button('#heroes [data-id="warden"]').click();
@@ -179,6 +188,17 @@ try {
     check(node('meadow-1').querySelector('.wm-stars')?.textContent === '★★★', 'Звёзды видны на узле');
     check(node('marsh-2').classList.contains('current') && node('marsh-3').disabled, 'Текущий уровень после перезагрузки');
     check(!button('#heroes [data-id="warden"]').disabled, 'Открытые герои сохраняются');
+    node('meadow-2').click();
+    check(button('#heroes [data-id=warden]').getAttribute('aria-checked') === 'true', 'Ручной выбор на Поляне сохранён');
+    node('marsh-2').click();
+    button('#shopB').click();
+    button('.camp-hero[data-hero=mage]').click();
+    document.querySelector<HTMLDialogElement>('#camp')!.close();
+    node('meadow-1').click();
+    check(button('#heroes [data-id=warden]').getAttribute('aria-checked') === 'true', 'Лагерь меняет только текущую главу');
+    node('marsh-1').click();
+    button('#startB').click();
+    check(game.heroId === 'mage', 'Ручной выбор из лагеря действует на всех этапах главы');
     check($('#starTotal').textContent === '★ 10 / 36', 'Общий счёт звёзд: ' + $('#starTotal').textContent);
     await reportBrowserResult();
   }

@@ -2,6 +2,7 @@ import { BALANCE, ELITE, ENEMIES, PLAYER_START, wavePace } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
+import { frostMovementDt } from './frost';
 
 import { updateEnemyKnockback } from './knockback';
 
@@ -20,17 +21,18 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     const d = Math.hypot(dx, dy) || 1;
     const directionX = dx / d;
     const directionY = dy / d;
+    const moveDt = frostMovementDt(e, dt);
     if (e.swarm) {
       // Мышь роя летит по прямой и не преследует героя.
-      e.x += e.swarm.vx * dt;
-      e.y += e.swarm.vy * dt;
+      e.x += e.swarm.vx * moveDt;
+      e.y += e.swarm.vy * moveDt;
     } else {
       const speed = def.speed * (e.elite ? ELITE.speedMultiplier : 1) * (e.kind === 'boss' ? 1 : pace.speed);
-      e.x += directionX * speed * dt;
-      e.y += directionY * speed * dt;
+      e.x += directionX * speed * moveDt;
+      e.y += directionY * speed * moveDt;
     }
 
-    updateGhostMovement(e, state.time, dt, directionX, directionY);
+    updateGhostMovement(e, state.time, moveDt, directionX, directionY);
 
     if (d < enemyRadius(e) + PLAYER_START.radius && p.invuln <= 0) {
       p.hp -= def.damage;

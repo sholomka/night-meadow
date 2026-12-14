@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choiceViews, newlyUnlocked, validSelection } from '../src/ui/campaign-ui';
+import { chapterHero, choiceViews, newlyUnlocked, validSelection } from '../src/ui/campaign-ui';
 
 const items = [
   { id: 'a', name: 'A', description: '' },
@@ -8,6 +8,15 @@ const items = [
 ] as const;
 
 describe('выбор главы и героя', () => {
+  it('подбирает героя главы и принимает только открытые замены', () => {
+    const unlocked = { completed: ['meadow', 'marsh', 'ruins'] } satisfies import('../src/core/campaign').CampaignProgress;
+    expect(chapterHero('meadow', unlocked)).toBe('mage');
+    expect(chapterHero('marsh', unlocked)).toBe('warden');
+    expect(chapterHero('ruins', unlocked, 'missing')).toBe('seer');
+    expect(chapterHero('peaks', unlocked)).toBe('knight');
+    expect(chapterHero('peaks', unlocked, 'mage')).toBe('mage');
+    expect(chapterHero('marsh', { completed: ['meadow'] }, 'knight')).toBe('warden');
+  });
   it('помечает закрытые и выбранные', () => {
     const v = choiceViews(items, 'a', (id) => id !== 'c');
     expect(v.map((x) => [x.locked, x.selected])).toEqual([[false, true], [false, false], [true, false]]);

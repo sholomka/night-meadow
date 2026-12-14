@@ -4,6 +4,7 @@
  * их проверяют юнит-тесты. Нижняя часть — отрисовка в DOM: SVG-фон и кнопки-узлы поверх.
  */
 import { CHAPTERS, HEROES, type ChapterId, type HeroId } from '../core/campaign';
+import { drawHero } from '../render/hero';
 import {
   LEVELS, currentLevel, getLevel, isLevelUnlocked, levelsOf, totalStars,
   type LevelId, type LevelProgress, type Stage,
@@ -177,8 +178,6 @@ const REGION_ART: Record<ChapterId, { top: string; bottom: string; deco: string;
   peaks: { top: '#2e3d54', bottom: '#141c2a', deco: '#5a6f8e', accent: '#dcecff' },
 };
 
-const HERO_COLOR: Record<HeroId, string> = { mage: '#8f7cff', warden: '#cfd8e3', seer: '#5fd6c4' };
-
 /** Декор региона: деревья, камыш, колонны или горы в фиксированных долях прямоугольника. */
 function regionDeco(r: RegionRect): string {
   const art = REGION_ART[r.id];
@@ -295,14 +294,17 @@ function mapSvg(layout: MapLayout, regions: RegionView[], nodes: MapNodeView[], 
 
 const pct = (v: number, of: number) => `${r1((100 * v) / of)}%`;
 
-/** Фигурка героя над текущим узлом: шляпа мага, плащ и огонёк посоха. */
-function heroFigure(heroId: HeroId): string {
-  const c = HERO_COLOR[heroId];
-  return `<svg class="wm-hero" viewBox="0 0 24 32" aria-hidden="true">`
-    + `<ellipse cx="12" cy="30" rx="7" ry="2" fill="#000" opacity=".5"/>`
-    + `<path d="M6 29L9 14H15L18 29Z" fill="${c}"/><circle cx="12" cy="12" r="3.6" fill="#f2dcc0"/>`
-    + `<path d="M5 11L12 0L19 11Z" fill="${c}" stroke="#0007"/><path d="M20 30V10" stroke="#8a6a44" stroke-width="1.6"/>`
-    + `<circle cx="20" cy="9" r="2.4" fill="#ffe7a8"/></svg>`;
+/** На узле и на тропе виден силуэт выбранного героя. */
+function heroFigure(heroId: HeroId): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'wm-hero';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = 80;
+  canvas.height = 104;
+  const g = canvas.getContext('2d')!;
+  g.scale(2, 2);
+  drawHero(g, 20, 35, { walk: 0, run: 0, time: 1, facing: 1 }, heroId);
+  return canvas;
 }
 
 /** Знак над пройденным узлом: флаг региона, костёр или трофей над местом босса. */
@@ -404,7 +406,7 @@ export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
     }
     if (n.badge) btn.insertAdjacentHTML('afterbegin', badgeSvg(n.badge));
     if (n.current) {
-      btn.insertAdjacentHTML('afterbegin', heroFigure(o.heroId));
+      btn.prepend(heroFigure(o.heroId));
       if (walking) {
         arriving = btn.querySelector('.wm-hero');
         arriving?.classList.add('pending');
@@ -441,7 +443,7 @@ export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
   path.style.strokeDashoffset = String(length);
   walker = document.createElement('div');
   walker.className = 'wm-walker';
-  walker.innerHTML = heroFigure(o.heroId);
+  walker.append(heroFigure(o.heroId));
   box.appendChild(walker);
   const place = (t: number) => {
     const p = path.getPointAtLength(length * t);
