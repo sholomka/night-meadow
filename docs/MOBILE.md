@@ -36,6 +36,22 @@ root. Open `ios/App/App.xcodeproj` directly if preferred. Let Swift Package
 Manager resolve packages. Choose the App scheme and an iOS 15+ simulator
 or device. Select a signing team for a physical device, then run the app.
 
+### Preview from Windows
+
+After the workflow reaches the default branch, open GitHub Actions,
+choose **iPhone simulator**, then **Run workflow**. A push to a branch
+matching `feat/ios-preview-*` also starts a preview. Each run uses a
+macOS runner for up to 15 minutes and can consume billable minutes.
+
+Download the **iphone-preview** artifact within seven days. Inspect
+`iphone.png` for the game menu, readable controls and safe area spacing.
+The process check alone cannot detect an empty WebView.
+This workflow uses bundled game files and needs no Apple credentials.
+It produces a screenshot only. Installation on a physical iPhone via
+TestFlight requires Apple Developer Program membership, a registered
+bundle ID matching the project, an App Store Connect app record and
+a signed device build.
+
 ## Manual check
 
 Check the wizard icon on the home screen. Launch offline, start a run,

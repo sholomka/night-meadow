@@ -1,0 +1,60 @@
+name: iPhone simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/ios-preview-*']
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build -- --mode mobile
+      - run: npx --no-install cap sync ios
+      - name: Build and launch on an available iPhone
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list devices available
+          device=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"))
+            const phone = Object.entries(devices)
+              .filter(([runtime]) => runtime.includes(".iOS-"))
+              .sort(([a], [b]) => b.localeCompare(a, "en", {numeric: true}))
+              .flatMap(([, list]) => list)
+              .find(item => item.name.startsWith("iPhone"))
+            if (!phone) throw Error("No iPhone simulator installed")
+            console.log(phone.udid)
+          ')
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/build" build
+          app="$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
+          test -s "$app/public/index.html"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          launch=$(xcrun simctl launch "$device" "$bundle")
+          echo "$launch"
+          sleep 15
+          xcrun simctl io "$device" screenshot iphone.png
+          kill -0 "${launch##* }"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-preview
+          path: iphone.png
+          retention-days: 7
