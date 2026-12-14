@@ -5,6 +5,15 @@
 import type { ChapterId } from './campaign';
 import type { EnemyKind, Stats } from './types';
 
+export const ULTIMATE_CHARGE = { initial: 0.4, seconds: 25, perKill: 0.005 } as const;
+
+export const ULTIMATE_POWER = {
+  mage: { radius: 280, damage: 36 },
+  warden: { radius: 220, damage: 16, repel: 120 },
+  seer: { radius: 240, damage: 12, heal: 25 },
+  knight: { radius: 260, damage: 18, frostDuration: 4 },
+} as const;
+
 export interface EnemyDef {
   name: string;
   hp: number;
@@ -229,6 +238,11 @@ export const CHAPTER_WAVES = {
  * Отбрасывание выжившего врага от попадания: одинаково для снаряда, клинка и молнии.
  */
 export const KNOCKBACK = {
+  heavyThreshold: 4,
+  bonusPerDamage: 14,
+  maxBonus: 105,
+  bossResponse: .36,
+  eliteResponse: .75,
   /** Импульс от одного попадания, пикселей в секунду. */
   impulse: 260,
   /** Потолок скорости отбрасывания: серия попаданий не разгоняет врага бесконечно. */
@@ -348,5 +362,20 @@ export const HERO_PROGRESS = {
     warden: { name: 'Lunar Blades', description: '+1 lunar blade per level' },
     seer: { name: 'Storm Conduit', description: '+1 chain lightning level per level' },
     knight: { name: 'Deep Chill', description: `Frost slows enemies for ${FROST_PULSE.extraSeconds}s longer per level` },
+  },
+} as const;
+
+export const BOSS_HAZARDS = {
+  secondPhaseHp: 2 / 3,
+  thirdPhaseHp: 1 / 3,
+  damage: 12,
+  duration: { 2: 1.4, 3: 1.15 },
+  cooldown: { 2: 5, 3: 3.6 },
+  // Смещения от цели вдоль линии прицела и поперёк неё. Третья фаза расширяет рисунок.
+  patterns: {
+    meadow: { radius: 40, extra: [], final: [[0, -82], [0, 82]] },
+    marsh: { radius: 34, extra: [[64, 46], [64, -46]], final: [[-64, 46], [-64, -46]] },
+    ruins: { radius: 32, extra: [[-70, 0], [70, 0]], final: [[0, -70], [0, 70]] },
+    peaks: { radius: 28, extra: [[0, -78], [68, 39], [-68, 39]], final: [[0, 78], [68, -39], [-68, -39]] },
   },
 } as const;

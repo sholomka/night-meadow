@@ -18,6 +18,7 @@ import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
+import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
@@ -53,6 +54,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 };
 
 const view = $('view');
+const ultimate = new UltimateButton($<HTMLButtonElement>('ultimate'));
 const surface = $<HTMLCanvasElement>('c');
 const world = $<HTMLCanvasElement>('world3d');
 const graphics = $<HTMLSelectElement>('graphics');
@@ -304,6 +306,7 @@ const SWARM_SIDE: Record<string, string> = { left: 'from the left', right: 'from
 /** Баннеры для событий поляны. Появление Стража объявляет сам рендерер. */
 function announce(events: GameEvent[]): void {
   for (const e of events) {
+    if (e.type === 'bossPhase') showBanner('Phase ' + (e.phase === 2 ? 'II' : 'III') + ' · Dodge the red circles!');
     if (e.type === 'swarmWarning') showBanner(`A bat swarm is breaking in ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
     else if (e.type === 'eliteSpawn') showBanner('Something stepped out of the dark — it guards a chest');
     else if (e.type === 'chestOpened' && e.reward === 'upgrade') chestChoice = true;
@@ -396,6 +399,7 @@ function renderCampaign(journey: JourneyPlan | null = null): void {
 renderCampaign(takeJourney());
 
 function showOverlay(which: keyof typeof overlays | null): void {
+  if (which) ultimate.hide();
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
@@ -679,13 +683,15 @@ function frame(now: number): void {
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
     if (!intro.active) {
-      dispatch(step(state, input.read(), dt));
+      dispatch(step(state, { ...input.read(), ultimate: ultimate.consume() }, dt));
       if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
     }
     renderer.updateEffects(dt);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
+    if (state.phase === 'playing' && !intro.active) ultimate.update(state);
+    else ultimate.hide();
   }
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
   const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
@@ -727,6 +733,7 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) ultimate.request();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
   if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
 });

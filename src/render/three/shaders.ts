@@ -15,10 +15,11 @@ vec4 entry(int column) {
   return texelFetch(poses,ivec2(column,firstRow+gl_InstanceID),0);
 }
 mat4 bone(float index) {
-  int i=2+int(index)*4;
+  int i=3+int(index)*4;
   return mat4(entry(i),entry(i+1),entry(i+2),entry(i+3));
 }
 out vec3 texCoord;
+flat out float dissolve;
 uniform vec2 extent;
 uniform vec2 sunExtent;
 uniform vec2 shadowOffset;
@@ -41,6 +42,7 @@ vec3 orient(vec3 v) {
 void main() {
   vec3 p;
   texCoord=uvLayer;
+  dissolve=0.;
   if(skinned) {
     vec4 actor=entry(0);
     vec2 facing=entry(1).xy;
@@ -52,6 +54,16 @@ void main() {
     n.x*=facing.x;
     p.zx=rot(facing.y)*p.zx;
     n.zx=rot(facing.y)*n.zx;
+    vec4 motion=entry(2);
+    if(any(notEqual(motion.xy,vec2(0.)))) {
+      mat2 pitch=rot(motion.x), roll=rot(motion.y);
+      p.xy=roll*p.xy;
+      n.xy=roll*n.xy;
+      p.yz=pitch*p.yz;
+      n.yz=pitch*n.yz;
+    }
+    p.y+=motion.z;
+    dissolve=motion.w;
     p=p*actor.z+vec3(actor.x,0.,actor.y);
     worldNormal=normalize(n);
     surface=position;
@@ -76,19 +88,34 @@ void main() {
     vec4(p.x/extent.x,(p.y*.66913-p.z*.743145-14.)/extent.y, -(p.y*.743145+p.z*.66913)/4096.,1.);
 }`;
 
+// Шум в координатах модели одинаков для тени, отражения и основного прохода.
+const erosion = `
+flat in float dissolve;
+in vec3 surface;
+void erode() {
+  if(dissolve>0.) {
+    vec3 q=fract(floor(surface*1.6)*vec3(.1031,.11369,.13787));
+    q+=dot(q,q.yzx+19.19);
+    if(fract((q.x+q.y)*q.z)<dissolve) discard;
+  }
+}`;
+
 export const depth = `#version 300 es
 precision highp float;
-void main() {}`;
+${erosion}
+void main() { erode(); }`;
 
 // В отражении достаточно силуэтов, цвета и свечения без повторного расчёта освещения.
 export const mirror = `#version 300 es
 precision highp float;
+${erosion}
 in vec3 localPos;
 in vec3 worldNormal;
 in vec4 material;
 out vec4 pixel;
 void main() {
   if(material.a<0. || localPos.y<0.) discard;
+  erode();
   float light=max(0.,dot(normalize(worldNormal),normalize(vec3(-.65,1.,-.55))));
   pixel=vec4(material.rgb*(.46+.47*light+material.a),1.);
 }`;
@@ -97,7 +124,7 @@ export const fragment = `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 localPos;
-in vec3 surface;
+${erosion}
 uniform bool foliage;
 in vec3 worldNormal;
 in vec4 material;
@@ -223,6 +250,7 @@ float valleyMist(vec2 uv,float height) {
 }
 
 void main() {
+  erode();
   vec3 p=localPos;
   vec2 uv=origin+p.xz;
   vec3 n=normalize(worldNormal);

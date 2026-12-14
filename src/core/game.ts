@@ -2,7 +2,7 @@
  * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
  * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
  */
-import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, FROST_PULSE, SWARM, PLAYER_START, STATS_START } from './config';
+import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, FROST_PULSE, SWARM, PLAYER_START, STATS_START, ULTIMATE_CHARGE } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
@@ -17,6 +17,7 @@ import { updateSpawning } from './systems/spawning';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
 import { updateFrostPulse } from './systems/frost';
+import { updateUltimate } from './systems/ultimate';
 import { createObjective, updateObjective } from './systems/objective';
 import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
@@ -52,6 +53,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     levelId: level.id,
     objective: createObjective(level.goal),
     heroId: options.heroId ?? 'mage',
+    charge: ULTIMATE_CHARGE.initial,
     time: 0,
     phase: 'playing',
     player: {
@@ -108,10 +110,12 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateSpawning(state, d, events);
   updateBossSpawning(state, events);
   updateChapterEncounters(state, previousTime, events);
+  const previousKills = state.kills;
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
   updateFireRing(state, d, events);
   updateFrostPulse(state, d, events);
+  updateUltimate(state, input, d, state.kills - previousKills, events);
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
   updateBossShooting(state, d, events);

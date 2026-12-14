@@ -1,5 +1,5 @@
 import type { Enemy, GameEvent, GameState } from '../types';
-import { dropChest, enemyXp } from './elites';
+import { dropChest, enemyRadius, enemyXp } from './elites';
 import { HERO_PROGRESS } from '../config';
 import { applyKnockback } from './knockback';
 
@@ -15,12 +15,13 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, even
   enemy.flash = 0.08;
   events.push({ type: 'enemyHit', x: enemy.x, y: enemy.y, amount });
   if (enemy.hp > 0) {
-    applyKnockback(state, enemy);
+    applyKnockback(state, enemy, amount);
     return;
   }
   enemy.dead = true;
   state.kills += 1;
   state.gems.push({ x: enemy.x, y: enemy.y, value: enemyXp(enemy), collected: false });
-  events.push({ type: 'enemyKilled', x: enemy.x, y: enemy.y, kind: enemy.kind });
+  events.push({ type: 'enemyKilled', x: enemy.x, y: enemy.y, kind: enemy.kind,
+    radius: enemyRadius(enemy), phase: enemy.phase });
   if (enemy.elite) dropChest(state, enemy, events);
 }
