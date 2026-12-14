@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, HEROES } from '../src/core/campaign';
 import { ELITE, ENEMIES } from '../src/core/config';
 import { createGame } from '../src/core/game';
 import type { Enemy } from '../src/core/types';
-import { heroModel, enemyModel } from '../src/render/three/cast';
+import { enemyModel } from '../src/render/three/cast';
 
-type Emit = Parameters<typeof heroModel>[0];
+type Emit = Parameters<typeof enemyModel>[0];
 type Part = Parameters<Emit>;
 
 function capture(model: (emit: Emit) => void): Part[] {
@@ -30,36 +29,14 @@ function monster(kind: Enemy['kind']): Enemy {
 }
 
 describe('3D cast', () => {
-  for (const { id } of HEROES) {
-    if (id === 'mage') continue;
-    it(`animates ${id} and adds gear at every appearance tier`, () => {
-      const state = createGame();
-      state.heroId = id;
-      const render = (walk = 0, run = 0) => capture(emit => heroModel(emit, state, walk, run));
-      const idle = render();
-      expect(render(2)).toEqual(idle);
-      expect(render(2, 1)).not.toEqual(idle);
-      state.time = 1;
-      expect(render()).not.toEqual(idle);
-      state.player.facing = -1;
-      let count = 0;
-      for (const rank of [1, 3, 6, 9, 12]) {
-        state.heroRank = rank;
-        const parts = render(1, 1);
-        checkParts(parts, 100);
-        expect(parts.length).toBeGreaterThan(count);
-        count = parts.length;
-      }
-    });
-  }
-
   for (const kind of Object.keys(ENEMIES) as Enemy['kind'][]) {
+    if (kind === 'boss') continue;
     it(`places and lights ${kind} in world space`, () => {
       const state = createGame();
       const enemy = monster(kind);
       const render = () => capture(emit => enemyModel(emit, enemy, state));
       const normal = render();
-      checkParts(normal, kind === 'boss' ? 100 : 10);
+      checkParts(normal, 10);
       enemy.flash = 0.1;
       const hit = render();
       expect(hit.map(p => p[1])).not.toEqual(normal.map(p => p[1]));
@@ -77,25 +54,11 @@ describe('3D cast', () => {
         expect(moved[i]![3]).toBeCloseTo(part[3]);
         expect(moved[i]![4]).toBeCloseTo(part[4] - 200);
       });
-      if (kind !== 'boss') {
-        enemy.elite = true;
-        const elite = render();
-        checkParts(elite, 13);
-        const width = (parts: Part[]) => Math.max(...parts.map(p => p[5]));
-        expect(width(elite)).toBeCloseTo(width(normal)*ELITE.radiusMultiplier);
-      }
+      enemy.elite = true;
+      const elite = render();
+      checkParts(elite, 13);
+      const width = (parts: Part[]) => Math.max(...parts.map(p => p[5]));
+      expect(width(elite)).toBeCloseTo(width(normal)*ELITE.radiusMultiplier);
     });
   }
-
-  it('gives each chapter a distinct boss silhouette', () => {
-    const state = createGame();
-    const boss = monster('boss');
-    const shapes = CHAPTERS.map(({ id }) => {
-      state.chapterId = id;
-      const parts = capture(emit => enemyModel(emit, boss, state));
-      checkParts(parts, 100);
-      return parts.map(part => part[0]).join(',');
-    });
-    expect(new Set(shapes).size).toBe(CHAPTERS.length);
-  });
 });

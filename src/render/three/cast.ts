@@ -1,6 +1,5 @@
 import { enemyRadius } from '../../core/systems/elites';
 import type { Enemy, GameState, Vec } from '../../core/types';
-import { heroScale, runTier } from '../hero-tiers';
 
 type Emit = (
   shape: import('./geometry').Shape, color: number,
@@ -12,10 +11,9 @@ const sides = [-1, 1];
 const ink = 0x160f26;
 const gold = 0xffc465;
 const bone = 0xffedc7;
-const steel = 0xb9d8ea;
 const { sin, cos, PI } = Math;
 
-// Один поворот для всей фигуры. При попадании сохраняем тёмные прорези масок.
+// Дальние противники рисуются из простых форм без расчёта скелета.
 function actor(emit: Emit, origin: Vec, scale: number, turn: number, flash: boolean): Emit {
   const c = cos(turn) * scale, s = sin(turn) * scale;
   return (shape, color, x, y, z, rx, ry, rz, yaw = 0, pitch = 0, roll = 0, glow = 0) => {
@@ -23,134 +21,6 @@ function actor(emit: Emit, origin: Vec, scale: number, turn: number, flash: bool
     emit(shape, lit ? 0xfff3e7 : color, origin.x + c*x + s*z, y*scale, origin.y + c*z - s*x,
       rx*scale, ry*scale, rz*scale, yaw + turn, pitch, roll, lit ? 0.88 : glow);
   };
-}
-
-// Наклоняем голову целиком к камере. Детали лица вращаются в плоскости маски.
-function mask(draw: Emit, height: number, depth: number, tilt: number) {
-  const c = cos(tilt), s = sin(tilt);
-  return (shape: Parameters<Emit>[0], color: number, x: number, y: number, z: number,
-    rx: number, ry: number, rz: number, roll = 0, glow = 0) =>
-    draw(shape, color, x, height + c*y + s*z, depth + c*z - s*y, rx, ry, rz, 0, -tilt, roll, glow);
-}
-
-const outfits = {
-  warden: { cloth: 0x08605e, edge: 0x49d1ad, light: 0x89ffdf, armor: 0x518596 },
-  seer:   { cloth: 0x8c225f, edge: 0xff81bc, light: 0xffb3ff, armor: 0x42174f },
-  knight: { cloth: 0x2148a1, edge: 0x72caff, light: 0x89faff, armor: 0x628bc0 },
-};
-
-export function heroModel(emit: Emit, state: GameState, walk: number, run: number): void {
-  const { player, heroId, time: t } = state;
-  const f = player.facing;
-  const tier = runTier(state.heroRank, player.level).index;
-  const stride = sin(walk)*run;
-  const draw = actor(emit, player, heroScale(tier,player.level), f*0.23 + stride*0.07, player.invuln > 0 && cos(t*32) > 0);
-  if (heroId === 'mage') return;
-  const seer = heroId === 'seer', warden = heroId === 'warden';
-  const armored = warden || heroId === 'knight';
-  const { cloth, edge, light, armor } = outfits[heroId];
-  const trim = tier >= 2 || seer ? gold : steel;
-  const bob = seer ? 3 + 1.6*sin(t*3) : 0.6*sin(t*3) + 2*Math.abs(stride);
-  const pulse = 0.8 + 0.18*sin(t*5);
-
-  for (const s of sides) {
-    const step = s*stride;
-    if (!seer) {
-      const lift = 4*Math.max(0, -s*cos(walk))*run;
-      draw('drum', armor, s*5, 9 + lift, step*4, 3.6, 6, 3.6, 0, -step*0.4);
-      draw('orb', ink, s*5, 3 + lift, 1.5 + step*6, 4, 3, 5.2);
-    }
-    // Две полы плаща расходятся при беге.
-    const sweep = 0.38 + run*0.48 + 0.09*sin(t*4 + s);
-    const length = seer ? 17 : 13;
-    draw(seer ? 'gem' : 'box', cloth, s*8, 29 + bob - length*cos(sweep), -5 - length*sin(sweep),
-      seer ? 4 : 7, length + 2, 1.8, 0, sweep, s*(seer ? 0.48 : 0.22));
-    if (tier >= 1) draw('gem', edge, s*12, 22 + bob, -6 - 10*sin(sweep), 3, 13, 2, 0, sweep, s*0.45);
-  }
-  draw('cone', cloth, 0, 23 + bob, 0, armored ? 11 : 13, 13, 10);
-  draw('drum', armor, 0, 25 + bob, 0, 9, 7, 7);
-  draw('drum', ink, 0, 19 + bob, 0, 10, 2, 8);
-  draw('gem', trim, 0, 19 + bob, 8, 3, 3, 1.5);
-  draw('orb', cloth, 0, 31 + bob, 0, 12, 5, 9);
-  draw('gem', light, 0, 28 + bob, 9, 3, 4, 2, 0, 0, 0, pulse);
-  if (tier >= 1) draw('drum', trim, 0, 11 + bob, 0, armored ? 11 : 13, 1, 10);
-
-  const hand = 23 + bob, reach = 7 - f*stride*3;
-  for (const s of sides) {
-    const z = 7 - s*stride*3;
-    draw('orb', armor, s*13, 26 + bob, z/2, 4, 7, 4, 0, -0.6, s*0.4);
-    draw('orb', ink, s*16, hand, z, 3.7, 3.7, 4);
-    const width = armored ? 7 : 5;
-    draw('rock', armored ? steel : cloth, s*11, 31 + bob, 0, width, 5, width);
-    if (tier >= 2) {
-      draw('drum', trim, s*11, 31 + bob, 0, width + 1, 1.3, width + 1, 0, 0, -s*0.28);
-      draw('gem', light, s*12, 35 + bob, 3, 2, 3, 2, 0, 0, -s*0.35, pulse);
-    }
-    if (tier >= 3) {
-      for (let i = 0; i < 3; i++) {
-        draw('gem', i === 1 ? trim : edge, s*(15 + i*2), 36 + bob - i*3, -7,
-          2.4, 11 - i, 2, 0, -0.55, -s*(0.42 + i*0.28));
-      }
-    }
-  }
-
-  const face = mask(draw, 40 + bob, 1.5, 0.58 + 0.04*sin(t*2));
-  face('orb', armored ? armor : cloth, 0, 0, 0, 11, 11, 10);
-  face('orb', ink, 0, -1, 6, 9, armored ? 5 : 8, 5);
-  const blink = Math.pow(Math.max(0, cos(t*1.9 + 2)), 150);
-  for (const s of sides) {
-    face('orb', light, s*3.8, -0.3, 10.6, 1.75, (armored ? 1.4 : 2.3)*(1 - blink*0.92), 0.85, s*0.22, 1);
-    if (armored) {
-      face('gem', steel, s*7, -4, 8, 3.6, 6, 2, -s*0.22);
-      face('box', trim, s*4.8, 2.4, 9, 5, 1, 1.2, s*0.18);
-    } else {
-      face('gem', edge, s*8, -4, 7, 2.4, 7, 2, s*0.13);
-    }
-    if (tier >= 4) {
-      face('gem', gold, s*9, 9, 3, 2, 8, 2, -s*0.47);
-      face('gem', light, s*12, 14, 3, 1.7, 3, 1.7, -s*0.47, 1);
-    }
-  }
-  if (seer) {
-    face('cone', cloth, 0, 10, -2, 11, 11, 9);
-    for (const s of sides) {
-      face('gem', trim, s*5, 6, 7, 1.6, 7, 2, s*0.88);
-      face('gem', gold, s*10, -7, 6, 1.5, 4, 1.5, 0.16*sin(t*4));
-    }
-    face('orb', ink, 0, 7, 7, 4, 2.6, 2);
-  } else {
-    face('gem', steel, 0, -3, 10, 1.8, 6, 1.5);
-    if (warden) {
-      face('orb', edge, 0, 12, -5, 3, 5, 12);
-      face('gem', cloth, 0, 10, -16, 3, 9, 5, stride*0.4);
-    } else {
-      for (const s of sides) {
-        face('gem', steel, s*11, 6, 0, 3, 9, 4, -s*0.55);
-        face('cone', edge, s*14, 13, 0, 3, 6, 3, s*0.2);
-      }
-    }
-  }
-  face('gem', trim, 0, 7, 9, 3.3, 4.5, 2);
-  face('gem', light, 0, 7, 10.6, 1.9, 2.9, 1, 0, pulse);
-
-  const x = f*16;
-  if (warden) {
-    draw('drum', 0x713540, x, hand + 1, reach, 1.6, 21, 1.6);
-    for (const h of [-17, 12, 19]) draw('drum', trim, x, hand + h, reach, 2.3, 1.4, 2.3);
-    const z = 7 + f*stride*3;
-    draw('drum', trim, -x, hand, z + 2, 10, 2, 10, 0, 1);
-    draw('drum', cloth, -x, hand + 1.5, z + 4, 8, 1, 8, 0, 1);
-    draw('gem', light, -x, hand + 3, z + 5, 4, 6, 2, 0, -0.57, 0, pulse);
-    draw('gem', steel, x + f*2, hand + 24, reach, 4, 10, 2, 0, 0, -f*0.34);
-    if (tier >= 1) draw('gem', light, x + f*5, hand + 30, reach, 2.5, 8, 2, 0, 0, f*0.23, pulse);
-  } else {
-    const y = hand + 12 + sin(t*4);
-    draw(seer ? 'orb' : 'gem', light, x + 3*f, y, reach, 5, seer ? 5 : 9, 5, t, 0, 0, pulse);
-    for (let i = 0; i < 3 + tier; i++) {
-      const a = i*2*PI/(3 + tier) + t*2;
-      draw('gem', seer ? gold : edge, x + 3*f + 7*cos(a), y + 3*sin(a), reach + 6*sin(a), 1.3, 2, 1.3);
-    }
-  }
 }
 
 export function enemyModel(emit: Emit, enemy: Enemy, state: GameState): void {
@@ -166,9 +36,6 @@ export function enemyModel(emit: Emit, enemy: Enemy, state: GameState): void {
     draw('gem', bone, 0, 24 + wave, 0, 1.8, 3.6, 1.8, 0, 0, 0, 1);
   }
   switch (kind) {
-    case 'boss':
-      boss(draw, state.chapterId, t + phase);
-      break;
     case 'slime': {
       const h = 8 + wave, w = 10 - wave*0.65;
       draw('orb', 0x479847, 0, h, 0, w, h, w);
@@ -260,83 +127,4 @@ export function enemyModel(emit: Emit, enemy: Enemy, state: GameState): void {
       break;
     }
   }
-}
-
-function boss(draw: Emit, chapter: GameState['chapterId'], t: number): void {
-  const sway = sin(t*3);
-  const h = 12 + 0.6*sway;
-  const face = mask(draw, h, 5, 0.65);
-  const king = chapter === 'ruins', bog = chapter === 'marsh';
-  const fire = king ? 0xf38bff : bog ? 0xffc735 : 0xff4933;
-  const hide = king ? 0x564465 : bog ? 0x406149 : 0x783338;
-  const ridge = king ? 0xa697ae : bog ? 0x91aa43 : 0xcf9046;
-  const pulse = 0.8 + 0.2*sin(t*5);
-  if (chapter === 'peaks') {
-    // Расколотая ледяная роза. Два венца осколков пульсируют в противофазе.
-    draw('gem', 0x2a559e, 0, h - 2, 0, 9, 10, 8, t*0.4);
-    for (let i = 0; i < 12; i++) {
-      const a = i*PI/6 + 0.12*sway;
-      const r = 7 + (i%2 ? sway : -sway)*0.7;
-      face('gem', i%2 ? 0x488dcf : 0xabedff, sin(a)*r, cos(a)*r, -3,
-        2.4, i%2 ? 4 : 7, 3, -a);
-      face('gem', 0xd9fcff, sin(a)*r, cos(a)*r, -0.5, 0.8, 3, 1, -a, 0.45);
-      face('gem', 0x28528b, sin(a)*5, cos(a)*5, 1, 2, 3, 2, -a + 0.4);
-    }
-    face('rock', ink, 0, 0, 2, 5, 5, 3);
-    face('gem', 0x47eeff, 0, 0, 4, 4*pulse, 5*pulse, 3, 0, pulse);
-    face('gem', 0xffffff, 0, 0, 6, 1.4, 3, 1.5, 0, 1);
-    return;
-  }
-  draw(king ? 'box' : 'orb', hide, 0, 9, 0, 9, 9, 8);
-  for (const s of sides) {
-    draw('rock', hide, s*5, 4, s*sway, 5, 5, 5);
-    draw(king ? 'box' : 'rock', ridge, s*8, h, -1, 4, 4, 5, 0, 0, -s*0.24);
-    draw('rock', hide, s*10, 7 + s*sway, 3, 4, 5, 5);
-    for (let i = -1; i <= 1; i++) {
-      draw(king ? 'box' : 'cone', king ? gold : bone, s*10 + i*1.6, 5 + s*sway, 7, 0.85, 2.5, 1, 0, 2.3);
-    }
-  }
-  face(king ? 'box' : 'rock', ridge, 0, 0, 0, 7.5, 7, 5);
-  face('orb', ink, 0, -2.7, 4, 6, 2.8 + sway*0.4, 2);
-  for (const s of sides) {
-    face('orb', ink, s*3, 1.6, 4, 3.2, 2.5, 1.8, s*0.26);
-    face('orb', fire, s*3, 1.6, 5.5, 1.7, 1.1, 0.7, s*0.26, 1);
-    face('gem', bone, s*3, 1.6, 6, 0.4, 1, 0.4, 0, 1);
-    face('gem', hide, s*3.6, 3.4, 4.7, 4.5, 1.3, 1.4, s*0.32);
-    for (let i = 0; i < 3; i++) {
-      face(king ? 'box' : 'cone', king ? ridge : bone, s*(1 + i*1.7), -2, 5.6,
-        0.7, king ? 2 : 1 + i*0.48, 0.7, PI + s*0.12);
-    }
-    if (king) {
-      for (let i = 0; i < 3; i++) {
-        draw('box', ridge, s*9, 8 + 3*i, 0, 3.5, 1.35, 4, s*0.16);
-        draw('gem', fire, s*10, 9 + 3*i, 4, 0.8, 1.6, 0.8, 0, -0.6, 0, pulse);
-      }
-    } else if (bog) {
-      for (let i = 0; i < 4; i++) {
-        const x = s*(3 + i*2);
-        draw('drum', 0x86853a, x, 15 + i%2, -5, 0.35, 6, 0.35, 0, -0.25, -s*0.2 + sway*0.1);
-        draw('orb', 0xb86440, x + s - sway*0.5, 20 + i%2, -6, 0.9, 2, 0.9);
-        face('orb', hide, x, 5 - i*1.5, 2, 1.7, 1.7, 1.7);
-        face('orb', fire, x, 5 - i*1.5, 3.5, 1, 1, 0.8, 0, pulse);
-        face('gem', 0x8db642, x, -4, 2, 1, 4 + sin(t*3 + i), 1, sway*0.14);
-      }
-    } else {
-      // Ветви костяных рогов.
-      face('drum', 0xb6784c, s*8, 5, 0, 1.6, 5, 1.6, -s*0.98);
-      face('cone', bone, s*12, 10, 0, 1.7, 4, 1.7, -s*0.2);
-      face('cone', bone, s*9, 9, 0, 1.3, 3.5, 1.3, s*0.3);
-      face('cone', bone, s*14, 9, 0, 1, 3, 1, -s*0.98);
-      face('gem', bone, s*6, -1, 3, 1.8, 4, 2, -s*0.45);
-    }
-  }
-  if (king) {
-    face('box', gold, 0, 6, 2, 8, 1, 3);
-    for (let i = -2; i <= 2; i++) {
-      face('gem', gold, i*3.4, 8, 2, 2, 5 - Math.abs(i), 2, -i*0.15);
-      face('gem', fire, i*3.4, 8, 4, 0.8, 1.6, 0.8, 0, pulse);
-    }
-  }
-  face('gem', ink, 0, 4, 5, 2, 3, 1);
-  face('gem', fire, 0, 4, 6, 1.2, 2, 1, 0, pulse);
 }

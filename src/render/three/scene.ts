@@ -5,12 +5,17 @@ import type { Joystick } from '../../input/input';
 import { HERO_TIERS, heroGear, heroScale, runOrbs } from '../hero-tiers';
 import { enemyRadius } from '../../core/systems/elites';
 import { archmage } from './archmage';
+import { champion } from './champions';
+import { creature } from './bestiary';
+import { overlord } from './overlords';
+import { drawSpells } from './spells';
 import { guardian } from './guardian';
 import type { Skin } from './skeleton';
 import { drawFireRing } from '../fire-ring';
 import { WorldGPU } from './gpu';
-import { enemyModel, heroModel } from './cast';
+import { enemyModel } from './cast';
 import { landscape } from './lands';
+import { Crowd, profiles, type Quality } from './quality';
 
 const sin = .743145, cos = .66913, tau = Math.PI*2;
 type Effect = { event: GameEvent; remaining: number; duration: number };
@@ -38,6 +43,7 @@ export function camera(width:number,height:number) {
 
 /** Отдельный прозрачный холст сохраняет резкость текста при ограниченном разрешении 3D. */
 export class Scene {
+  quality:Quality='3d';
   private gpu:WorldGPU;
   private g:CanvasRenderingContext2D;
   private effects:Effect[]=[];
@@ -54,9 +60,11 @@ export class Scene {
   private reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private lastFrame=-1;
   private mote=firefly();
-  private robes:Skin[]=[];
-  private sentinel?:Skin;
+  private heroes=new Map<string,Skin>();
+  private monsters=new Map<string,Skin>();
+  private crowd=new Crowd();
   private slam=0;
+  private gesture=0;
   constructor(private canvas:HTMLCanvasElement, overlay:HTMLCanvasElement) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
     if (!gl) throw Error('WebGL 2 unavailable');
@@ -67,7 +75,8 @@ export class Scene {
   resize(w:number,h:number) {
     this.lastFrame=-1;
     this.width=Math.max(1,w); this.height=Math.max(1,h);
-    const resolution=Math.min(devicePixelRatio,1.6,Math.sqrt(1200000/(this.width*this.height)));
+    const profile=profiles[this.quality];
+    const resolution=Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(this.width*this.height)));
     this.canvas.width=Math.round(this.width*resolution);
     this.canvas.height=Math.round(this.height*resolution);
     this.dpr=Math.min(devicePixelRatio,2);
@@ -82,7 +91,7 @@ export class Scene {
     this.effects=[];
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
-    this.slam=0;
+    this.slam=this.gesture=0;
     this.tier=heroGear(s).tier;
     this.level=s.player.level;
     this.pulse=this.look=-10;
@@ -90,12 +99,14 @@ export class Scene {
   handleEvents(events:GameEvent[]) {
     for (const event of events) {
       if(event.type==='bossShot') this.slam=1;
+      if(event.type==='lightning'||event.type==='frostPulse') this.gesture=1;
       const duration=life[event.type as keyof typeof life];
       if (duration) this.effects.push({event,duration,remaining:duration});
     }
   }
   updateEffects(dt:number) {
     this.slam=Math.max(0,this.slam-dt/.42);
+    this.gesture=Math.max(0,this.gesture-dt/.35);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
   }
 
@@ -131,22 +142,43 @@ export class Scene {
       emit('box',0xffb335,c.x,12,c.y,11,2,8,0,0,0,.4);
       emit('gem',0xffe994,c.x,23+Math.sin(t*3)*3,c.y,4,6,4,t,0,0,1);
     }
-    for (const e of s.enemies) if (visible(e)) {
-      if(e.kind==='boss' && s.chapterId==='meadow') {
-        const model=this.sentinel??=guardian();
-        const turn=.5*Math.tanh((p.x-e.x)/70);
-        const angles=model.pose(t,t*4+e.phase,.82,this.slam);
-        gpu.skins.add(model,angles,e.x-p.x,e.y-p.y,enemyRadius(e)/10,turn,1,e.flash>0 ? .65 : 0);
-      } else enemyModel(emit,e,s);
+    const profile=profiles[this.quality];
+    for(const e of this.crowd.collect(s.enemies,p,w,h,profile.detail)) {
+      if(!this.crowd.detailed(e)) {
+        enemyModel(emit,e,s);
+        continue;
+      }
+      const boss=e.kind==='boss';
+      const key=boss ? s.chapterId : e.kind;
+      let model=this.monsters.get(key);
+      if(!model) {
+        model=e.kind!=='boss' ? creature(e.kind) :
+          s.chapterId==='meadow' ? guardian() : overlord(s.chapterId);
+        this.monsters.set(key,model);
+      }
+      const dx=e.x-p.x, dz=e.y-p.y, r=enemyRadius(e);
+      const turn=-.52*Math.tanh(dx/60);
+      const pace=boss ? 4 : Math.min(15,ENEMIES[e.kind].speed*.13);
+      const attack=boss ? this.slam : Math.max(0,1-(Math.hypot(dx,dz)-r-8)/28);
+      const angles=model.pose(t+e.phase,t*pace+e.phase,e.frostTime ? .44 : .86,attack);
+      gpu.skins.add(model,angles,dx,dz,r/10,turn,1,e.flash>0 ? .65 : 0);
+      if(e.elite) {
+        const height=r*2.35+Math.sin(t*5+e.phase);
+        for(const i of [-1,0,1]) emit('gem',i===0?0xffefac:0xffae33,e.x+i*r*.3,
+          height-Math.abs(i)*2,e.y,2,4,2,0,0,-i*.45,.9);
+      }
     }
-    if(s.heroId==='mage') {
-      const model=this.robes[gear.tier]??=archmage(gear.tier);
-      const elapsed=s.stats.cooldown-s.fireTimer;
-      const cast=s.fireTimer>0 ? Math.max(0,1-Math.max(0,elapsed)/.32) : 0;
-      const pose=model.pose(t,this.walk,this.run,cast);
-      const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
-      gpu.skins.add(model,pose,0,0,heroScale(gear.tier,p.level),p.facing*.21,p.facing,flash);
-    } else heroModel(emit,s,this.walk,this.run);
+    const key=s.heroId+gear.tier;
+    let hero=this.heroes.get(key);
+    if(!hero) {
+      hero=s.heroId==='mage' ? archmage(gear.tier) : champion(s.heroId,gear.tier);
+      this.heroes.set(key,hero);
+    }
+    const elapsed=s.stats.cooldown-s.fireTimer;
+    const cast=s.fireTimer>0 ? Math.max(0,1-Math.max(0,elapsed)/.32) : 0;
+    const pose=hero.pose(t,this.walk,this.run,Math.max(cast,this.gesture));
+    const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
+    gpu.skins.add(hero,pose,0,0,heroScale(gear.tier,p.level),p.facing*.21,p.facing,flash);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);
@@ -156,8 +188,23 @@ export class Scene {
       const b=orbitBladePosition(s,i);
       emit('gem',gear.lunar?0xffdc66:0xb6efff,b.x,17,b.y,6,3,14,-b.angle,0,0,.86);
     }
-    for (const q of s.projectiles) emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
-    for (const q of s.bossProjectiles) emit('rock',0xff324d,q.x,13,q.y,8,8,8,t*4,t,0,.9);
+    const lights=this.reduced.matches ? 0 : profile.lights;
+    for(const f of this.effects) {
+      const e=f.event;
+      if(e.type==='frostPulse') gpu.spell(e.x,e.y,'ice',f.remaining/f.duration,lights);
+      if(e.type==='lightning') for(let i=1;i<=lights && i<e.points.length;i++) {
+        const v=e.points[i]!;
+        if(visible(v)) gpu.spell(v.x,v.y,'arc',f.remaining/f.duration,lights);
+      }
+    }
+    for(const q of s.bossProjectiles) if(visible(q)) {
+      emit('rock',0xff324d,q.x,13,q.y,8,8,8,t*4,t,0,.9);
+      gpu.spell(q.x,q.y,'danger',.85,lights);
+    }
+    for(const q of s.projectiles) if(visible(q)) {
+      emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
+      gpu.spell(q.x,q.y,'fire',.8,lights);
+    }
     gpu.render(s.chapterId,t,w/2,h*sin/2);
     this.overlay(s,scale,stick,joyRadius);
   }
@@ -216,17 +263,7 @@ export class Scene {
         g.fillStyle=e.elite?'#ffcf51':'#ff6363';g.fillRect(xx,yy,2*r*e.hp/e.maxHp,3);
       }
     }
-    for (const list of [s.projectiles,s.bossProjectiles]) {
-      const danger=list===s.bossProjectiles;
-      g.save();g.shadowBlur=10;g.shadowColor=danger?'#ff1855':'#ff8b22';
-      g.strokeStyle=danger?'#ff304b':'#ffdf84';g.lineCap='round';g.lineWidth=danger?6:3;
-      for (const q of list) {
-        const px=x(q),py=y(q,danger?13:18);
-        g.beginPath();g.moveTo(px,py);g.lineTo(px-q.vx*k*.04,py-q.vy*k*sin*.04);g.stroke();
-        g.fillStyle='#fff9dc';g.beginPath();g.arc(px,py,danger?4:2,0,tau);g.fill();
-      }
-      g.restore();
-    }
+    drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
     for (const f of this.effects) {
       const e=f.event,a=f.remaining/f.duration;
       g.globalAlpha=Math.min(1,a*2);
@@ -237,11 +274,6 @@ export class Scene {
       }
       if (e.type==='bossSpawn') label(BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
       if (e.type==='playerHit') { g.strokeStyle='#f02444';g.lineWidth=9;g.strokeRect(0,0,w,h); }
-      if (e.type==='frostPulse') ring(e,e.radius*(this.reduced.matches?1:1-a**4),'#89e9ff',3*a);
-      if (e.type==='lightning') {
-        g.save();g.strokeStyle='#dcfaff';g.lineWidth=3;g.shadowColor='#779aff';g.shadowBlur=12;
-        g.beginPath();for (const v of e.points) g.lineTo(x(v),y(v,20));g.stroke();g.restore();
-      }
     }
     g.globalAlpha=1;
     if (t-this.pulse<.9) {

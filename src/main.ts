@@ -20,6 +20,7 @@ import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
+import { profiles, type Quality } from './render/three/quality';
 import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
@@ -58,18 +59,26 @@ const graphics = $<HTMLSelectElement>('graphics');
 const GRAPHICS_KEY = 'night-meadow-graphics';
 let classic: Renderer | undefined;
 let scene: Scene | undefined;
-try { if (localStorage.getItem(GRAPHICS_KEY) === '2d') graphics.value = '2d'; } catch { /* Нет хранилища. */ }
+try {
+  const saved=localStorage.getItem(GRAPHICS_KEY);
+  if(saved && (saved==='2d'||Object.hasOwn(profiles,saved))) graphics.value=saved;
+} catch { /* Нет хранилища. */ }
+
+function enable3D(enabled:boolean) {
+  for(const option of graphics.options) if(option.value!=='2d') option.disabled=!enabled;
+}
 
 function chooseRenderer() {
-  if (graphics.value === '3d') {
+  if (graphics.value !== '2d') {
     try {
       scene ??= new Scene(world, surface);
+      scene.quality=graphics.value as Quality;
       world.hidden = false;
       return scene;
     } catch (error) {
       console.warn('Using classic graphics', error);
       graphics.value = '2d';
-      graphics.options[0]!.disabled = true;
+      enable3D(false);
     }
   }
   world.hidden = true;
@@ -321,14 +330,14 @@ graphics.addEventListener('change', () => {
 world.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   scene = undefined;
-  graphics.options[0]!.disabled = true;
+  enable3D(false);
   if (world.hidden) return;
   graphics.value = '2d';
   renderer = chooseRenderer();
   resizeGame();
   if (state) renderer.reset(state);
 });
-world.addEventListener('webglcontextrestored', () => { graphics.options[0]!.disabled = false; });
+world.addEventListener('webglcontextrestored', () => { enable3D(true); });
 
 function renderChoices<T extends string>(
   boxId: string, items: readonly { id: T; name: string; description: string }[], selected: T,
