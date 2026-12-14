@@ -2,7 +2,11 @@ import type { GameEvent, GameState, Vec } from '../../core/types';
 import { BOSS_NAMES, ENEMIES } from '../../core/config';
 import { orbitBladePosition } from '../../core/systems/weapons';
 import type { Joystick } from '../../input/input';
-import { HERO_TIERS, heroGear, runOrbs } from '../hero-tiers';
+import { HERO_TIERS, heroGear, heroScale, runOrbs } from '../hero-tiers';
+import { enemyRadius } from '../../core/systems/elites';
+import { archmage } from './archmage';
+import { guardian } from './guardian';
+import type { Skin } from './skeleton';
 import { drawFireRing } from '../fire-ring';
 import { WorldGPU } from './gpu';
 import { enemyModel, heroModel } from './cast';
@@ -50,6 +54,9 @@ export class Scene {
   private reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private lastFrame=-1;
   private mote=firefly();
+  private robes:Skin[]=[];
+  private sentinel?:Skin;
+  private slam=0;
   constructor(private canvas:HTMLCanvasElement, overlay:HTMLCanvasElement) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
     if (!gl) throw Error('WebGL 2 unavailable');
@@ -75,17 +82,20 @@ export class Scene {
     this.effects=[];
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
+    this.slam=0;
     this.tier=heroGear(s).tier;
     this.level=s.player.level;
     this.pulse=this.look=-10;
   }
   handleEvents(events:GameEvent[]) {
     for (const event of events) {
+      if(event.type==='bossShot') this.slam=1;
       const duration=life[event.type as keyof typeof life];
       if (duration) this.effects.push({event,duration,remaining:duration});
     }
   }
   updateEffects(dt:number) {
+    this.slam=Math.max(0,this.slam-dt/.42);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
   }
 
@@ -121,8 +131,22 @@ export class Scene {
       emit('box',0xffb335,c.x,12,c.y,11,2,8,0,0,0,.4);
       emit('gem',0xffe994,c.x,23+Math.sin(t*3)*3,c.y,4,6,4,t,0,0,1);
     }
-    for (const e of s.enemies) if (visible(e)) enemyModel(emit,e,s);
-    heroModel(emit,s,this.walk,this.run);
+    for (const e of s.enemies) if (visible(e)) {
+      if(e.kind==='boss' && s.chapterId==='meadow') {
+        const model=this.sentinel??=guardian();
+        const turn=.5*Math.tanh((p.x-e.x)/70);
+        const angles=model.pose(t,t*4+e.phase,.82,this.slam);
+        gpu.skins.add(model,angles,e.x-p.x,e.y-p.y,enemyRadius(e)/10,turn,1,e.flash>0 ? .65 : 0);
+      } else enemyModel(emit,e,s);
+    }
+    if(s.heroId==='mage') {
+      const model=this.robes[gear.tier]??=archmage(gear.tier);
+      const elapsed=s.stats.cooldown-s.fireTimer;
+      const cast=s.fireTimer>0 ? Math.max(0,1-Math.max(0,elapsed)/.32) : 0;
+      const pose=model.pose(t,this.walk,this.run,cast);
+      const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
+      gpu.skins.add(model,pose,0,0,heroScale(gear.tier,p.level),p.facing*.21,p.facing,flash);
+    } else heroModel(emit,s,this.walk,this.run);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);

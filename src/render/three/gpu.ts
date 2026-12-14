@@ -1,5 +1,6 @@
 import { mesh, shapes, type Shape } from './geometry';
 import { vertex, depth, fragment } from './shaders';
+import { SkinBuffer } from './skin-buffer';
 import type { ChapterId } from '../../core/campaign';
 
 const palettes = {
@@ -52,6 +53,7 @@ class Batch {
 
 /** Два прохода с одними буферами экземпляров: карта глубины луны и цветной кадр. */
 export class WorldGPU {
+  readonly skins:SkinBuffer;
   private batches = {} as Record<Shape,Batch>;
   private color: WebGLProgram;
   private shadow: WebGLProgram;
@@ -66,8 +68,10 @@ export class WorldGPU {
   constructor(private gl: GL) {
     this.color = program(gl,fragment);
     this.shadow = program(gl,depth);
+    this.skins=new SkinBuffer(gl);
     for (const program of [this.color, this.shadow]) {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
+      names.push('skinned','actor','facing','bones[0]','fabrics');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -90,6 +94,7 @@ export class WorldGPU {
   }
 
   begin(x:number,z:number,w:number,h:number) {
+    this.skins.begin();
     for (const shape of shapes) this.batches[shape].count=0;
     this.x=x; this.z=z;
     this.lamps.fill(0); this.lampCount=0;
@@ -139,6 +144,7 @@ export class WorldGPU {
       gl.bindTexture(gl.TEXTURE_2D,shadows?null:this.map);
       gl.uniform1f(loc('time'),time);
       if (!shadows) {
+        gl.uniform1i(loc('fabrics'),1);
         gl.uniform2f(loc('origin'),this.x,this.z);
         gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
         gl.uniform4fv(loc('lamps[0]'),this.lamps);
@@ -157,6 +163,7 @@ export class WorldGPU {
         gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.count);
         if (shape==='foliage') gl.enable(gl.CULL_FACE);
       }
+      this.skins.draw(loc,shadows);
     }
     gl.bindVertexArray(null);
   }
