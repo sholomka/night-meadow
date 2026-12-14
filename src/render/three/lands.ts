@@ -165,6 +165,55 @@ function grave(e: Emit, p: Palette) {
   }
 }
 
+function temple(e: Emit, p: Palette, broken: boolean) {
+  // На каждой ступени две борозды сходятся к ромбу.
+  for (let k = 0; k < 3; k++) {
+    const w = 59 - k * 5, y = 4 * (k + 1), z = 41 - k * 9;
+    e('box', k === 1 ? p.rim : p.stone, 0, y - 2, z - 32, w, 2, 32);
+    for (const s of [-1, 1])
+      e('box', iron, s * w / 2, y, z - 4, w / 2 - 6, .35, 1);
+    e('box', brass, 0, y, z - 4, 3, .45, 3, Math.PI / 4);
+  }
+  for (const s of [-1, 1]) {
+    const x = s * 35;
+    const stump = broken && s === 1;
+    e('box', p.rim, x, 15, 0, 14, 3, 14);
+    for (let k = 0; k < (stump ? 1 : 3); k++)
+      e('drum', p.stone, x, 24 + 12 * k, 0, 11 - k * .5, 5.9, 11 - k * .5, .2 * k);
+    if (stump) {
+      e('rock', p.rim, x, 30, 0, 11, 6, 10, .45);
+      e('drum', p.stone, 53, 10, 24, 10, 20, 10, .58, 1.65);
+      e('box', p.rim, 66, 12, 41, 13, 4, 13, .58, 1.74);
+      continue;
+    }
+    e('drum', brass, x, 54, 0, 11, 2, 11);
+    e('box', p.rim, x, 59, 0, 14, 3, 13);
+    // Клинчатая кладка с обломанным наружным краем.
+    for (let k = 0; k < (broken ? 2 : 5); k++) {
+      const a = (k + .5) * Math.PI / 11;
+      const chipped = k === (s < 0 ? 1 : 3);
+      const r = chipped ? 32 : 35;
+      e('box', k % 2 ? p.rim : p.stone, s * r * Math.cos(a), 62 + r * Math.sin(a),
+        0, chipped ? 6 : 9, 5.3, 10, 0, 0, s * a);
+    }
+    e('rock', p.blade, x - 3, 64, 8, 12, 4, 7);
+    e('rock', p.blade, x - 8, 56, 11, 3, 10, 3, 0, 0, .17);
+  }
+  e('box', p.stone, -50, 8, 29, 10, 6, 8, .45, .2, -.34);
+  e('rock', p.rim, -39, 6, 38, 7, 5, 6);
+  if (broken) {
+    e('box', p.stone, 0, 21, 0, 13, 9, 11);
+    e('box', p.rim, 0, 32, 0, 18, 3, 14, .09);
+    lantern(e, p, 0, 44, 0);
+  } else {
+    e('box', p.rim, 0, 98, 0, 6, 13, 13);
+    e('gem', brass, 0, 98, 13, 8, 12, 4);
+    e('gem', p.light, 0, 98, 16, 4, 7, 2, 0, 0, 0, .9);
+    e('drum', iron, 0, 80, 0, 1, 6, 1);
+    lantern(e, p, 0, 58, 0);
+  }
+}
+
 function landmark(e: Emit, p: Palette, stage: Stage) {
   // У каждого хранителя свой алтарь с парой огней.
   if (stage === 3) {
@@ -199,13 +248,7 @@ function landmark(e: Emit, p: Palette, stage: Stage) {
   }
   if (p === lands.ruins) {
     if (stage === 1) {
-      for (const s of [-1, 1]) {
-        column(e, p, s * 35, 44);
-        e('box', p.stone, s * 24, 70, 0, 22, 8, 11, 0, 0, -s * .5);
-        e('cone', brass, s * 40, 69, 0, 5, 12, 5);
-      }
-      e('gem', p.rim, 0, 79, 0, 12, 16, 15);
-      e('gem', p.light, 0, 79, 14, 4, 7, 3, 0, 0, 0, .8);
+      temple(e, p, false);
     } else {
       column(e, p, 0, 13);
       e('cone', p.stone, 0, 55, 0, 18, 30, 14);
@@ -280,16 +323,16 @@ function prop(e: Emit, p: Palette, n: number) {
 }
 
 // Расстояние до проекции кроны на землю вдоль луча камеры.
-function clearance(x: number, z: number, ax: number, az: number) {
-  const dx = x - ax, dz = z - az;
+function clearance(x: number, z: number, ax: number, az: number, width: number) {
+  const dx = Math.max(0, Math.abs(x - ax) - width), dz = z - az;
   const gap = Math.max(0, -dz, dz - 86);
   return dx * dx + gap * gap;
 }
 
-function scaleAt(state: GameState, x: number, z: number) {
-  let d = clearance(x, z, state.player.x, state.player.y);
+function scaleAt(state: GameState, x: number, z: number, width = 0) {
+  let d = clearance(x, z, state.player.x, state.player.y, width);
   for (const enemy of state.enemies) {
-    if (!enemy.dead) d = Math.min(d, clearance(x, z, enemy.x, enemy.y) * 2.4);
+    if (!enemy.dead) d = Math.min(d, clearance(x, z, enemy.x, enemy.y, width) * 2.4);
   }
   const t = Math.min(1, Math.max(0, (Math.sqrt(d) - 20) / 78));
   return .09 + .91 * t * t * (3 - 2 * t);
@@ -344,6 +387,7 @@ function litter(e: Emit, p: Palette, x: number, z: number, n: number, a: number,
 }
 
 export function landscape(emit: Emit, state: GameState, halfWidth: number, halfDepth: number): void {
+  let remaining = 1600;
   const { x: cx, y: cz } = state.player;
   const p = lands[state.chapterId], stage = getLevel(state.levelId).stage;
   const cell = 180, spacing = p === lands.meadow ? 64 : 63;
@@ -352,29 +396,39 @@ export function landscape(emit: Emit, state: GameState, halfWidth: number, halfD
   for (let j = Math.floor((far - 55) / cell); j <= Math.floor((near + 130) / cell); j++) {
     for (let i = Math.floor((left - 70) / cell); i <= Math.floor((right + 70) / cell); i++) {
       const special = (i + 2) % 4 === 0 && (j + 1) % 3 === 0;
-      const shift = p === lands.meadow && j === -1 && (i === 0 || i === -1) ? (i === 0 ? 52 : -46) : 0;
-      const x = (i + .5 + (noise(i, j, 1) - .5) * .55) * cell + shift;
-      const z = (j + (special ? .25 : .5) + (noise(i, j, 2) - .5) * .5) * cell;
+      const entrance = (p === lands.meadow || p === lands.ruins) && j === -1 && (i === 0 || i === -1);
+      const x = entrance ? (i === 0 ? 149 : -149) : (i + .5 + (noise(i, j, 1) - .5) * .55) * cell;
+      const z = entrance ? -125 : (j + (special ? .25 : .5) + (noise(i, j, 2) - .5) * .5) * cell;
       if (x < left - 70 || x > right + 70 || z < far - 55 || z > near + 130) continue;
-      const size = scaleAt(state, x, z) * (special ? 1 : .68 + .46 * noise(i, j, 3));
-      const angle = (noise(i, j, 4) - .5) * (special ? .53 : 1.6);
+      const wide = entrance || (special && p === lands.ruins && stage === 1);
+      const size = scaleAt(state, x, z, wide ? 44 : 0) * (special || entrance ? 1 : .68 + .46 * noise(i, j, 3));
+      const angle = entrance ? (i === 0 ? -.24 : .18) : (noise(i, j, 4) - .5) * (special ? .53 : 1.6);
       const c = Math.cos(angle) * size, s = Math.sin(angle) * size;
-      const local: Emit = (shape, color, u, h, v, w, r, d, yaw = 0, pitch, roll, glow) =>
+      const local: Emit = (shape, color, u, h, v, w, r, d, yaw = 0, pitch, roll, glow) => {
+        remaining--;
         emit(shape, color, x + u * c + v * s, h * size, z + v * c - u * s,
           w * size, r * size, d * size, angle + yaw, pitch, roll, glow);
-      if (special) landmark(local, p, stage);
+      };
+      if (entrance) temple(local, p, i === 0);
+      else if (special) landmark(local, p, stage);
       // Два фонаря по диагонали обрамляют стартовую поляну.
       else if (p === lands.meadow && ((i === -1 && j === 0) || (i === 1 && j === -1))) lampPost(local, p);
       else prop(local, p, noise(i, j, 5));
     }
   }
+  // Сначала размещаем целые постройки, остаток бюджета отдаём траве и мелким камням.
+  const ground: Emit = (shape, color, x, y, z, w, h, d, yaw, pitch) => {
+    remaining--;
+    emit(shape, color, x, y, z, w, h, d, yaw, pitch);
+  };
   for (let j = Math.floor((far - 24) / spacing); j <= Math.floor((near + 30) / spacing); j++) {
     for (let i = Math.floor((left - 24) / spacing); i <= Math.floor((right + 24) / spacing); i++) {
       const x = (i + noise(i, j, 6)) * spacing, z = (j + noise(i, j, 7)) * spacing;
       if (x < left - 24 || x > right + 24 || z < far - 24 || z > near + 30) continue;
       // Открытая площадка у старта оставляет видимыми руны и силуэт мага.
       if (p === lands.meadow && x*x + z*z < 113*113) continue;
-      litter(emit, p, x, z, noise(i, j, 8), noise(i, j, 9) * 6.28, state.time);
+      if (remaining < 6) return;
+      litter(ground, p, x, z, noise(i, j, 8), noise(i, j, 9) * 6.28, state.time);
     }
   }
 }

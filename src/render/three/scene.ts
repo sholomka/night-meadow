@@ -205,7 +205,7 @@ export class Scene {
       emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,'fire',.8,lights);
     }
-    gpu.render(s.chapterId,t,w/2,h*sin/2);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality);
     this.overlay(s,scale,stick,joyRadius);
   }
 
@@ -235,14 +235,15 @@ export class Scene {
     const snow=s.chapterId==='peaks';
     const tick=this.reduced.matches?0:t;
     g.fillStyle=snow?'#e1faff':s.chapterId==='ruins'?'#ffac59':'#c3ffc0';
-    if (s.chapterId==='meadow') {
+    if (s.chapterId==='meadow' || s.chapterId==='marsh') {
       // Положение привязано к миру. Запас за краем скрывает перенос частицы.
       const wrap=(v:number,size:number)=>((v%(size+48)+size+48)%(size+48))-24;
       for (let i=0;i<38;i++) {
         const a=i*13.9+tick*(.55+.13*(i%5));
         const fx=wrap(i*.618034*(w+48)-p.x*k+Math.cos(a)*12,w);
         const fy=wrap(i*.414214*(h+48)-p.y*k*sin+Math.sin(a*1.3)*8,h);
-        const r=6+i%9;
+        const r=(6+i%9)*(.78+.36*(.5+.5*Math.sin(a)));
+        if(Math.hypot(fx-w/2,fy-h/2)<34) continue;
         g.globalAlpha=.12+.76*(.5+.5*Math.sin(a*1.9))**2;
         g.drawImage(this.mote,fx-r,fy-r,2*r,2*r);
       }

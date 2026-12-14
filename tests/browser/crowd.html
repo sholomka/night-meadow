@@ -11,10 +11,12 @@ import { reportBrowserResult } from './report-result.ts';
 try {
   const scene=new Scene(world,hud);
   const gl=world.getContext('webgl2');
-  const calls=[];
+  const calls=new Map();
   const draw=gl.drawElementsInstanced.bind(gl);
   gl.drawElementsInstanced=(...args)=>{
-    calls.push(args[4]);
+    const target=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    if(!calls.has(target)) calls.set(target,[]);
+    calls.get(target).push(args[4]);
     draw(...args);
   };
   const kinds=['slime','golem','bat','ghost','rotcap','gargoyle','wraith','lurker','iceGolem'];
@@ -26,7 +28,7 @@ try {
   spawnEnemy(s,'boss',{x:120,y:-82});
   const sizes=[];
   for(const quality of ['3d-lite','3d','3d-high','3d-lite']){
-    calls.length=0;
+    calls.clear();
     scene.quality=quality;
     s.view=scene.resize(390,420);
     sizes.push([s.view.w,s.view.h].join(','));
@@ -39,10 +41,15 @@ try {
     const pixel=new Uint8Array(4);
     gl.readPixels(world.width>>1,world.height>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
     if(gl.getError()!==gl.NO_ERROR || pixel[3]!==255) throw Error('Crowd frame failed');
-    const count=calls.reduce((sum,n)=>sum+n,0);
-    document.body.append(quality+' '+calls.length+' draws, '+count/2+' detailed models. ');
-    if(count!==2*(profiles[quality].detail+2) || calls.length>2*(kinds.length+2))
-      throw Error('Unexpected crowd batch size in '+quality);
+    // У скелетных моделей только в High есть отдельный проход для отражения в воде.
+    if(!calls.has(null) || calls.size!==(quality==='3d-high'?3:2))
+      throw Error('Unexpected crowd passes in '+quality);
+    for(const draws of calls.values()){
+      const count=draws.reduce((sum,n)=>sum+n,0);
+      document.body.append(quality+' '+draws.length+' draws, '+count+' detailed models. ');
+      if(count!==profiles[quality].detail+2 || draws.length>kinds.length+2)
+        throw Error('Unexpected crowd batch size in '+quality);
+    }
     if(before!==JSON.stringify(s)) throw Error('Rendering changed the simulation');
   }
   if(new Set(sizes).size!==1) throw Error('Quality changed gameplay area');
