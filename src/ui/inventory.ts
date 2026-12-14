@@ -1,88 +1,117 @@
 import type { HeroId } from '../core/campaign';
-import { ITEMS, type Inventory, type Slot } from '../core/equipment';
+import { equip, ITEMS, type Inventory, type Item, type Slot } from '../core/equipment';
+import type { GameState } from '../core/types';
+import { characterStats } from './character-stats';
+import { gearArt } from './gear-art';
 import './inventory.css';
 
-const symbols = {
-  crown: 'M3 9L10 15L16 5L22 15L29 9L25 24H7Z M7 20H25M16 12L19 16L16 19L13 16Z',
-  mantle: 'M12 5H20L28 10L23 14L27 27L16 23L5 27L9 14L4 10Z M12 5L16 12L20 5 M16 12V23 M8 10L16 15L24 10',
-  relic: 'M16 2L27 15L16 30L5 15Z M16 8L21 15L16 23L11 15Z M5 15H11M21 15H27',
-};
 const slots: Slot[] = ['crown','mantle','relic'];
-
-function icon(slot:Slot) {
-  const ns='http://www.w3.org/2000/svg';
-  const svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 32 32');
-  svg.setAttribute('aria-hidden','true');
-  const path=document.createElementNS(ns,'path');
-  path.setAttribute('d',symbols[slot]);
-  svg.append(path);
-  return svg;
-}
-
-function node<K extends keyof HTMLElementTagNameMap>(tag:K,text:string) {
+function node<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='') {
   const el=document.createElement(tag);
   el.textContent=text;
+  el.className=cls;
   return el;
+}
+function action(text:string,fn:()=>void) {
+  const b=node('button',text);
+  b.type='button';
+  b.addEventListener('click',fn);
+  return b;
 }
 
 export class Wardrobe {
-  private slot: Slot | null = null;
-  private hero?: HeroId;
+  private slot?:Slot;
+  private choice?:string;
+  private hero?:HeroId;
   constructor(private change:(hero:HeroId,id:string)=>void) {}
 
-  render(inv:Inventory, hero:HeroId) {
-    if(this.hero!==hero) this.slot=null;
+  select(item:Item,hero:HeroId) {
     this.hero=hero;
-    const panel=node('section','');
-    panel.className='wardrobe';
+    this.slot=item.slot;
+    this.choice=item.id;
+  }
+
+  render(inv:Inventory, current:GameState, simulate:(inv:Inventory)=>GameState) {
+    const hero=current.heroId;
+    const owned=ITEMS.filter(i=>inv.owned.includes(i.id));
+    if(!this.slot || this.hero!==hero) {
+      this.hero=hero;
+      this.slot=owned[0]?.slot ?? 'crown';
+      this.choice=undefined;
+    }
+    const panel=node('section','','wardrobe');
     const title=node('header','Equipment');
-    title.append(node('span',inv.owned.length+' / '+ITEMS.length+' found'));
-    const tabs=node('div','');
-    const list=node('div','');
-    list.className='gear-list';
-    panel.append(title,tabs,list);
-    const owned=ITEMS.filter(item=>inv.owned.includes(item.id));
+    title.append(node('span',inv.owned.length+' / '+ITEMS.length+' collected'));
+    const tabs=node('div','','gear-slots');
+    const grid=node('div','','gear-grid');
+    const detail=node('section','','gear-detail');
+    detail.setAttribute('aria-live','polite');
+    const reveal=()=>{
+      if(matchMedia('(max-width:760px)').matches) detail.scrollIntoView({block:'nearest'});
+    };
+    panel.append(title,tabs,grid,detail);
     const worn=inv.equipped[hero];
-    const select=(slot:Slot|null)=>{
-      this.slot=slot;
-      for(const tab of tabs.children) tab.setAttribute('aria-expanded',String((tab as HTMLElement).dataset.slot===slot));
-      list.replaceChildren();
-      if(!slot) return;
-      const choices=owned.filter(item=>item.slot===slot);
-      const equipped=worn[slot];
-      choices.sort((a,b)=>Number(b.id===equipped)-Number(a.id===equipped));
-      for(const item of choices) {
-        const row=node('div','');
-        row.style.setProperty('--gem',item.color);
-        const info=node('div','');
-        const name=node('strong',item.name);
-        name.append(node('small',item.rarity));
-        info.append(name,node('span',item.description));
-        const active=equipped===item.id;
-        const button=node('button',active?'Remove':'Equip');
-        button.type='button';
-        button.dataset.item=item.id;
-        button.setAttribute('aria-label',button.textContent+' '+item.name);
-        button.addEventListener('click',()=>this.change(hero,item.id));
-        row.append(icon(item.slot),info,button);
-        list.append(row);
+    const inspect=(item:Item)=>{
+      this.choice=item.id;
+      const active=worn[item.slot]===item.id;
+      const available=inv.owned.includes(item.id);
+      for(const tile of grid.querySelectorAll('button')) tile.setAttribute('aria-pressed',String(tile.dataset.preview===item.id));
+      detail.style.setProperty('--gem',item.color);
+      const info=node('div','','gear-title');
+      const name=node('div');
+      name.append(node('small',item.rarity+' · '+item.slot),node('h3',item.name),node('p',item.description));
+      info.append(gearArt(item),name);
+      detail.replaceChildren(info);
+      if(!available) {
+        detail.append(node('p','Not collected yet. Find gear in elite chests or stage rewards. Bosses drop rarer items more often.','gear-hint'));
+        return;
       }
-      if(owned.length && !choices.length) list.append(node('p','Open elite chests or clear a stage to find gear. Bosses guard rarer treasures.'));
+      const old=current.equipment.find(i=>i.slot===item.slot);
+      const preview=simulate(equip(inv,hero,item.id));
+      const comparison=node('div','','gear-compare');
+      comparison.append(node('b',active?'If removed':old?'Replacing '+old.name:'Equipping in empty slot'));
+      if(old && !active) comparison.append(node('p',old.description));
+      for(const stat of characterStats(current,preview)) {
+        if(stat.better===null) continue;
+        const line=node('div');
+        line.append(node('span',stat.label),node('span',stat.value+' → '+stat.next),
+          node('strong',stat.delta,stat.better?'gain':'loss'));
+        comparison.append(line);
+      }
+      const button=action(active?'Remove':old?'Replace':'Equip',()=>this.change(hero,item.id));
+      button.dataset.item=item.id;
+      button.setAttribute('aria-label',button.textContent+' '+item.name);
+      detail.append(comparison,button);
+    };
+    const chooseSlot=(slot:Slot)=>{
+      this.slot=slot;
+      for(const tab of tabs.querySelectorAll('button')) tab.setAttribute('aria-pressed',String(tab.dataset.slot===slot));
+      const choices=ITEMS.filter(item=>item.slot===slot);
+      grid.replaceChildren();
+      for(const item of choices) {
+        const tile=action('',()=>{ inspect(item); reveal(); });
+        const active=worn[slot]===item.id;
+        const has=inv.owned.includes(item.id);
+        tile.dataset.preview=item.id;
+        tile.style.setProperty('--gem',item.color);
+        tile.className=has?'':'unfound';
+        tile.append(gearArt(item),node('small',active?'Worn':has?item.rarity:'Locked'));
+        tile.setAttribute('aria-label',item.name+' · '+item.rarity+(active?' · worn':has?'':' · not collected'));
+        tile.title=item.name;
+        grid.append(tile);
+      }
+      inspect(choices.find(i=>i.id===this.choice) ?? choices.find(i=>i.id===worn[slot]) ??
+        choices.find(i=>inv.owned.includes(i.id)) ?? choices[0]!);
     };
     for(const slot of slots) {
-      const current=owned.find(item=>item.id===worn[slot]);
-      const count=owned.filter(item=>item.slot===slot).length;
-      const tab=node('button','');
-      tab.type='button';
+      const currentItem=owned.find(i=>i.id===worn[slot]);
+      const tab=action('',()=>{ chooseSlot(slot); reveal(); });
       tab.dataset.slot=slot;
-      if(current) tab.style.setProperty('--gem',current.color);
-      tab.append(icon(slot),node('small',slot+' · '+count),node('b',current?.name??'Empty'));
-      tab.addEventListener('click',()=>select(slot===this.slot?null:slot));
+      if(currentItem) tab.style.setProperty('--gem',currentItem.color);
+      tab.append(node('small',slot+' · '+owned.filter(i=>i.slot===slot).length),node('b',currentItem?.name??'Empty'));
       tabs.append(tab);
     }
-    select(this.slot);
-    if(!owned.length) panel.append(node('p','Find equipment in elite chests and stage rewards.'));
+    chooseSlot(this.slot);
     return panel;
   }
 }

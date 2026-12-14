@@ -1,29 +1,85 @@
-.loot-line { color: #ffda92; font: 600 14px/1.4 Philosopher,serif; }
-.wardrobe {
-  --gem: #ab9e8d;
-  border-block: 1px solid #80644170;
-  padding: 10px 0;
-  color: var(--ink);
-  text-align: left;
+.loot-line { color:#ffda92; font:600 14px/1.4 Philosopher,serif; }
+#characterB { border-color:#ae8958; color:#ffe0a6; font-weight:700; min-height:40px; }
+#camp { width:min(970px,96vw); max-height:94dvh; padding:0; border:1px solid #796244; background:radial-gradient(ellipse at 12% 18%,#173136 0,transparent 54%),#0c101a; color:#ede8db; }
+#camp::backdrop { background:#040710de; }
+#campBody { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr); gap:14px 22px; padding:0 22px 22px; }
+#campBody [hidden] { display:none; }
+.sheet-header,.camp-heroes { grid-column:1/-1; }
+.sheet-header { position:sticky; z-index:2; top:0; display:flex; background:#0b141d; align-items:center; gap:18px; padding:10px 20px; margin:0 -22px; border-bottom:1px solid #766041; }
+#campTitle { font:italic 700 29px Georgia,serif; color:#ffdfaa; margin-right:auto; }
+.sheet-header span { font-size:14px; color:#e7bf73; }
+#campBody button { font-family:inherit; min-height:44px; cursor:pointer; }
+#campBody button:disabled { cursor:default; }
+#campBody button:focus-visible, #lootGuide button:focus-visible { outline:2px solid #fff3c2; outline-offset:2px; }
+#campBody .camp-hero[aria-selected=true] { border-color:#e4b979; color:#ffdda0; background:#48321d66; box-shadow:none; }
+.sheet-profile,.sheet-pane { min-width:0; }
+#campBody .camp-head { flex-direction:column; text-align:center; gap:10px; }
+#campBody .camp-portrait { width:210px; height:auto; aspect-ratio:1; border:1px solid #927952; border-radius:50% 50% 10px 10px; }
+#campBody .camp-info { width:100%; min-width:0; gap:5px; }
+.sheet-profile h3,.wardrobe header { display:flex; align-items:center; justify-content:space-between; color:#f1d29a; font:700 19px Philosopher,Georgia,serif; margin:17px 0 8px; }
+#campBody .signature { color:#95e7d5; font-weight:700; }
+.sheet-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 12px; font-size:12px; }
+.sheet-stats div { display:flex; flex-wrap:wrap; justify-content:space-between; padding:6px 0; gap:3px; border-bottom:1px solid #8cc9c829; color:#bfcccf; }
+.sheet-stats b { color:#ffedc9; font-variant-numeric:tabular-nums; }
+.sheet-nav,.gear-slots,.gear-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.sheet-nav button,.wardrobe button,#lootGuide button { border:1px solid #49515d; background:#111926; color:#d5dde8; border-radius:8px; padding:6px; font-size:13px; cursor:pointer; }
+.sheet-nav { scroll-margin-top:62px; }
+.gear-detail { scroll-margin-bottom:12px; }
+.sheet-nav button { border:0; border-bottom:2px solid #3c4651; border-radius:0; background:transparent; font-weight:700; }
+.sheet-nav button[aria-pressed=true] { border-color:#f6cb81; background:linear-gradient(transparent,#f4c57c19); color:#ffe4ae; }
+.wardrobe { --gem:#bdc6d3; }
+.wardrobe header span { font:12px Inter,sans-serif; color:#bcc4ce; }
+.wardrobe button:is(:hover,[aria-pressed=true]) { border-color:var(--gem); background-color:#202938; }
+.gear-slots button { display:grid; align-content:center; gap:5px; }
+.wardrobe small { text-transform:uppercase; font:700 10px/1.35 Inter,sans-serif; color:var(--gem); letter-spacing:.08em; }
+.gear-slots b { font-size:12px; }
+.gear-grid { margin:12px 0; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.gear-grid button { display:grid; justify-items:center; gap:4px; background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--gem) 19%,transparent),transparent 74%),#0c121c; }
+.gear-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--gem); }
+.gear-grid svg { width:min(100%,66px); }
+.gear-grid .unfound svg { opacity:.45; filter:grayscale(.85); }
+.gear-grid .unfound small { color:#aaaebd; }
+.gear-detail { background:linear-gradient(110deg,#1d2735,#101421); padding:14px; border:1px solid #4d5061; border-top:2px solid var(--gem); border-radius:10px; }
+.gear-title { display:flex; align-items:center; gap:12px; }
+.gear-title svg { width:76px; flex:none; }
+.gear-title h3 { font:700 21px/1.15 Philosopher,Georgia,serif; color:var(--gem); margin:3px 0; }
+.gear-detail p { font:13px/1.45 Inter,sans-serif; color:#dad9d7; margin:4px 0; }
+.gear-compare,.gear-detail .gear-hint { border-top:1px solid #ffffff24; margin-top:12px; padding-top:12px; font-size:13px; }
+.gear-compare div { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin-top:7px; font-size:12px; font-variant-numeric:tabular-nums; }
+.gear-compare div span:first-child { margin-right:auto; }
+.gain { color:#7ff2bc; }
+.loss { color:#ffa49c; }
+.gear-detail button[data-item],#lootGuide button:first-of-type { background:#efd49a; color:#281c13; font-weight:700; border-color:#f8deb4; }
+.gear-detail button { width:100%; margin-top:14px; }
+.sheet-talents,.sheet-pane .camp-shop { margin-top:14px; }
+#campReset { margin-top:12px; }
+.gear-guide,#lootGuide { display:flex; gap:10px; align-items:center; padding:10px; margin:10px 0; font-size:13px; line-height:1.45; color:#e6d3b2; background:#30281e; border:1px solid #806544; border-radius:8px; }
+#lootGuide { width:min(100%,480px); flex-wrap:wrap; justify-content:center; margin:0; text-align:left; }
+#lootGuide svg { width:54px; }
+#lootGuide span { flex:1 1 190px; }
+#lootGuide button { min-height:44px; }
+.gear-guide button { flex:none; }
+#deadO,#lvlO { overflow-y:auto; align-content:safe center; }
+@media(max-width:760px) {
+  #campBody { grid-template-columns:minmax(0,1fr); padding:0 12px 16px; gap:10px; }
+  .sheet-header { padding:5px 12px; margin:0 -12px; gap:10px; }
+  #campTitle { font-size:22px; }
+  #campBody .camp-head { flex-direction:row; text-align:left; }
+  #campBody .camp-portrait { width:min(38vw,155px); }
+  #campBody .camp-info { gap:3px; }
+  #campBody .camp-info small { font-size:12px; }
+  #campBody .camp-level { font-size:17px; }
+  #campBody .camp-hero { font-size:12px; padding:4px; flex:1; }
+  .sheet-profile h3 { margin:10px 0 3px; font-size:16px; }
+  .sheet-stats { gap:1px 10px; font-size:11px; }
+  .gear-grid button { padding:5px 2px; }
+  .gear-grid small { letter-spacing:0; font-size:9px; }
+  .gear-title svg { width:55px; }
+  .gear-detail { padding:10px; }
+  .gear-slots b { font-size:11px; }
+  .gear-compare div { gap:4px 8px; }
+  #characterB { font-size:13px; padding:5px 9px; }
 }
-.wardrobe header { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; font: 700 18px Philosopher,serif; }
-.wardrobe header span, .wardrobe p { font: 12px/1.45 Inter,sans-serif; color: #cec1af; }
-.wardrobe p { margin: 8px 0 0; text-align:center; }
-.wardrobe header + div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-.wardrobe button { min-height:44px; color:var(--ink); background:#17141d; border:1px solid #615349; border-radius:8px; padding:6px; cursor:pointer; font:600 13px/1.25 Inter,sans-serif; }
-.wardrobe button:hover, .wardrobe button:focus-visible, .wardrobe button[aria-expanded=true] { border-color:var(--gem); box-shadow:inset 0 0 14px #ebc58720; }
-.wardrobe button[data-slot] { display:flex; flex-direction:column; align-items:center; gap:4px; background:radial-gradient(ellipse at 50% 10%,#2b293b,#100e15); }
-.wardrobe svg { width:32px; height:32px; stroke:var(--gem); stroke-width:1.55; stroke-linejoin:round; fill:none; filter: drop-shadow(0 1px 5px color-mix(in srgb,var(--gem) 40%,transparent)); }
-.wardrobe small { font:600 10px/1.3 Inter,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:#d5c8ae; }
-.wardrobe b, .gear-list strong, .gear-list small { color:var(--gem); }
-.gear-list > div { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; padding:9px 0 0; }
-.gear-list strong { font:700 16px/1.3 Philosopher,serif; }
-.gear-list small { margin-left:8px; }
-.gear-list span { display:block; font:12px/1.4 Inter,sans-serif; color:#dfd7cb; }
-.gear-list button { min-width:70px; }
-@media(max-width:440px) {
-  .wardrobe button[data-slot] { font-size:11px; }
-  .gear-list small { display:block; margin:0; }
-  .gear-list > div { gap:6px; }
-  .gear-list svg { width:24px; }
+@media(min-width:761px) and (max-width:950px) {
+  .sheet-pane .camp-tree { grid-template-columns:1fr; }
 }

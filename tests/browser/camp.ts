@@ -22,16 +22,31 @@ try {
   } else if (!sessionStorage.getItem('camp-test-spent')) {
     check(el('#shopB').textContent!.startsWith('Camp'), 'Кнопка называется Camp');
     check(!document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь закрыт до нажатия');
-    el('#shopB').click();
+    el('#characterB').click();
+    el('[data-page="Talents"]').click();
     check(document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь открывается');
     check(points() === 2, 'У мага 3-го уровня два очка, а не ' + points());
     el('[data-talent="might"]').click();
     check(points() === 1 && mightLevel() === 1, 'Трата очка уменьшает счётчик и поднимает талант');
     check(JSON.parse(localStorage.getItem(KEY)!).mage.talents.might === 1, 'Талант записан в хранилище');
     sessionStorage.setItem('camp-test-spent', '1');
+    localStorage.setItem('night-meadow-equipment-v1', JSON.stringify({
+      owned:['briar','halo'],equipped:{mage:{crown:'briar'}},
+    }));
     location.reload();
   } else {
     el('#shopB').click();
+    const stored=localStorage.getItem('night-meadow-equipment-v1');
+    el('[data-preview="halo"]').click();
+    check(!!document.querySelector('.gear-compare .gain') && !!document.querySelector('.gear-compare .loss'),'Нет сравнения');
+    check(stored===localStorage.getItem('night-meadow-equipment-v1'),'Примерка изменила комплект');
+    check(el('[data-item="halo"]').textContent==='Replace','Нет кнопки замены');
+    const portrait=()=>el<HTMLCanvasElement>('.camp-portrait').toDataURL();
+    const before=portrait();
+    el('[data-item="halo"]').click();
+    check(portrait()!==before,'Портрет не обновился');
+    check(el('[data-item="halo"]').textContent==='Remove','Нет кнопки снятия после замены');
+    el('[data-page="Talents"]').click();
     check(points() === 1, 'Очко осталось потраченным после перезагрузки');
     check(mightLevel() === 1, 'Талант сохранился после перезагрузки');
     el('#campReset').click();
