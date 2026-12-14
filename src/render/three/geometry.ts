@@ -1,4 +1,4 @@
-export const shapes = ['box','orb','cone','drum','gem','rock','foliage','timber','robe'] as const;
+export const shapes = ['box','orb','cone','drum','gem','rock','foliage','timber' ] as const;
 export type Shape = typeof shapes[number];
 type Point = [number, number, number];
 
@@ -69,15 +69,10 @@ export function mesh(shape: Shape): Float32Array {
       for (const c of points.slice(j+1)) if (adjacent(a,c) && adjacent(b,c)) face(a,b,c);
     }
   } else {
-    const sides = shape === 'robe' ? 36 : shape === 'box' || shape === 'gem' ? 4 : 8;
+    const sides = shape === 'box' || shape === 'gem' ? 4 : 8;
     const bands = shape === 'orb' ? 5 : shape === 'gem' ? 2 : 1;
     function vertex(i: number, j: number): Point {
       const angle = (i + (shape === 'box' ? 0.5 : 0)) * Math.PI * 2 / sides;
-      if(shape==='robe') {
-        const fold=Math.cos(angle*9);
-        const r=j===1 ? .42 : .97+.14*fold;
-        return [r*Math.cos(angle),j*2-1,r*Math.sin(angle)];
-      }
       const lat = (j / bands - 0.5) * Math.PI;
       const radius = bands > 1 ? Math.cos(lat) : shape === 'cone' ? 1-j : shape === 'box' ? Math.SQRT2 : 1;
       return [Math.cos(angle)*radius, Math.sin(lat), Math.sin(angle)*radius];

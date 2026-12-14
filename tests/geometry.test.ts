@@ -27,7 +27,7 @@ describe('3D geometry', () => {
       expect(Math.hypot(...leaves.subarray(i,i+3))).toBeLessThan(1.6);
     }
   });
-  for (const shape of ['box', 'rock', 'gem', 'orb', 'drum', 'cone','timber','robe'] as const) {
+  for (const shape of ['box', 'rock', 'gem', 'orb', 'drum', 'cone','timber' ] as const) {
     it(`${shape} has complete triangles with outward unit normals`, () => {
       const vertices = mesh(shape);
       expect(vertices.length).toBeGreaterThan(0);

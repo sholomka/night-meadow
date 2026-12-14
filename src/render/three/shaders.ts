@@ -5,6 +5,14 @@ layout(location=2) in vec3 center;
 layout(location=3) in vec3 radius;
 layout(location=4) in vec3 angles;
 layout(location=5) in vec4 tint;
+layout(location=6) in vec3 uvLayer;
+layout(location=7) in vec2 pigment;
+layout(location=8) in vec3 joints;
+uniform bool skinned;
+uniform mat4 bones[30];
+uniform vec4 actor;
+uniform vec2 facing;
+out vec3 texCoord;
 uniform vec2 extent;
 uniform vec2 sunExtent;
 uniform bool shadowPass;
@@ -23,15 +31,33 @@ vec3 orient(vec3 v) {
   return v;
 }
 void main() {
-  vec3 p=center+orient(position*radius);
-  surface=position*radius;
-  if(foliage) {
-    float wind=sin(time*1.65+p.y*.052+angles.x);
-    p.x+=wind*(.5+.45*position.y)*radius.x*.07;
+  vec3 p;
+  texCoord=uvLayer;
+  if(skinned) {
+    mat4 skin=bones[int(joints.x)]*(1.-joints.z)+bones[int(joints.y)]*joints.z;
+    p=(skin*vec4(position,1.)).xyz;
+    vec3 n=mat3(skin)*normal;
+    p.x*=facing.x;
+    n.x*=facing.x;
+    p.zx=rot(facing.y)*p.zx;
+    n.zx=rot(facing.y)*n.zx;
+    p=p*actor.z+vec3(actor.x,0.,actor.y);
+    worldNormal=normalize(n);
+    surface=position;
+    uint rgb=uint(pigment.x);
+    vec3 base=vec3(rgb>>16u,(rgb>>8u)&255u,rgb&255u)/255.;
+    material=vec4(mix(base,vec3(1.,.86,.75),actor.w),pigment.y);
+  } else {
+    p=center+orient(position*radius);
+    surface=position*radius;
+    if(foliage) {
+      float wind=sin(time*1.65+p.y*.052+angles.x);
+      p.x+=wind*(.5+.45*position.y)*radius.x*.07;
+    }
+    worldNormal=normalize(orient(normal/max(radius,vec3(.001))));
+    material=tint;
   }
   localPos=p;
-  worldNormal=normalize(orient(normal/max(radius,vec3(.001))));
-  material=tint;
   vec3 sun=vec3((p.xz+vec2(.65,.55)*p.y)/sunExtent, -p.y/512.);
   shadowCoord=sun*.5+.5;
   gl_Position=shadowPass ? vec4(sun,1.) :
@@ -52,6 +78,9 @@ in vec3 worldNormal;
 in vec4 material;
 in vec3 shadowCoord;
 uniform sampler2DShadow sunMap;
+uniform highp sampler2DArray fabrics;
+uniform bool skinned;
+in vec3 texCoord;
 uniform vec2 origin;
 uniform vec2 extent;
 uniform vec3 ground;
@@ -141,7 +170,11 @@ void main() {
   bool land=material.a<0.;
   float gloss=0.;
   float cloud=noise(uv*.008+time*vec2(.013,.006));
-  if(land && meadow) {
+  if(skinned) {
+    vec4 sampleValue=texture(fabrics,texCoord);
+    albedo*=sampleValue.rgb*1.16;
+    gloss=1.-sampleValue.a;
+  } else if(land && meadow) {
     albedo=clearing(uv,cloud);
     // Уклон поверхности камня меняет отражение лунного света в мокрых местах.
     float wet=noise(uv*.041);
@@ -179,7 +212,7 @@ void main() {
   vec3 viewDir=vec3(0.,.743145,.66913);
   float edge=pow(1.-clamp(dot(viewDir,n),0.,1.),3.);
   vec3 col=albedo*(vec3(.38,.41,.54)+vec3(.69,.85,1.05)*sun+.14*n.y);
-  if(meadow) {
+  if(meadow || skinned) {
     float highlight=max(0.,dot(n,normalize(sunDir+viewDir)));
     col+=vec3(.58,.8,1.)*gloss*visibility*pow(highlight,42.);
     if(foliage) col+=albedo*vec3(.35,.52,.24)*visibility*(1.-sun);

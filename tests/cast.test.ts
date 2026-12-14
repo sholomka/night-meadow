@@ -30,58 +30,8 @@ function monster(kind: Enemy['kind']): Enemy {
 }
 
 describe('3D cast', () => {
-  it('keeps adult mage proportions and alternates the planted foot and free arm', () => {
-    const state = createGame();
-    state.heroId = 'mage';
-    for (const facing of [-1, 1] as const) {
-      state.player.facing = facing;
-      const pose = (walk: number) => {
-        const parts = capture(emit => heroModel(emit, state, walk, 1));
-        const face = parts.find(p => p[1] === 0xb46e51 && p[0] === 'orb')!;
-        expect(face[3] / (2*face[6])).toBeGreaterThan(4.8);
-        const eyes = parts.filter(p => p[1] === 0x160f26 && p[0] === 'orb' && p[3] > 40);
-        expect(eyes).toHaveLength(2);
-        for (const eye of eyes) expect(eye[5]).toBeLessThan(face[5]/5);
-        const feet = parts.filter(p => p[1] === 0x160f26 && p[0] === 'orb' && p[3] < 12);
-        const hand = parts.find(p => p[1] === 0x59383a && p[3] < 28)!;
-        return { soles: feet.map(p => p[3]-p[6]), hand, foot: feet[facing === 1 ? 0 : 1]! };
-      };
-      expect(pose(0).soles).toEqual([0, 6]);
-      expect(pose(Math.PI).soles).toEqual([6, 0]);
-      const a = pose(Math.PI/2), b = pose(-Math.PI/2);
-      expect((a.hand[4]-b.hand[4])*(a.foot[4]-b.foot[4])).toBeLessThan(0);
-    }
-  });
-
-  it('keeps the mage cloak moving and the glowing crystal clear of the face at every tier', () => {
-    const state = createGame();
-    state.heroId = 'mage';
-    const render = (run: number) => capture(emit => heroModel(emit, state, 0, run));
-    for (const rank of [1, 3, 6, 9, 12]) {
-      state.heroRank = rank;
-      for (const facing of [-1, 1] as const) {
-        state.player.facing = facing;
-        state.time = 0;
-        const idle = render(0);
-        const running = render(1);
-        state.time = 0.6;
-        const breathing = render(0);
-        const cloak = (parts: Part[]) => parts.filter(p => p[0] === 'gem' && p[1] === 0x121939).map(p => p[9] ?? 0);
-        expect(cloak(idle)).toHaveLength(2);
-        expect(cloak(breathing)).not.toEqual(cloak(idle));
-        expect(Math.min(...cloak(running))).toBeGreaterThan(Math.max(...cloak(idle)));
-        for (const parts of [idle, running, breathing]) {
-          expect(parts.length).toBeLessThan(100);
-          const crystal = parts.find(p => p[0] === 'gem' && p[1] === 0x27ecff && p[5] >= 5);
-          expect(crystal).toBeDefined();
-          expect((crystal![2] - state.player.x)*facing).toBeGreaterThan(20);
-          expect(crystal![11]).toBeGreaterThan(0.7);
-        }
-      }
-    }
-  });
-
   for (const { id } of HEROES) {
+    if (id === 'mage') continue;
     it(`animates ${id} and adds gear at every appearance tier`, () => {
       const state = createGame();
       state.heroId = id;
