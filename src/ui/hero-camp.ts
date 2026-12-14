@@ -8,12 +8,14 @@ import {
   capstoneProgress, heroLevelXp, heroTalents, talentPoints, type HeroProgress, type TalentBranch, type TalentId,
 } from '../core/hero-progress';
 import { metaUpgradeCost, type MetaProgress, type MetaUpgradeId } from '../core/systems/meta';
-import { loadout, type Inventory, type Item } from '../core/equipment';
-import { drawAdornments } from '../render/adornments';
+import type { Inventory } from '../core/equipment';
+import { createGame } from '../core/game';
+import { ULTIMATES } from '../core/systems/ultimate';
+import { HeroPortrait } from '../render/portrait';
+import { characterStats } from './character-stats';
 import type { Wardrobe } from './inventory';
-import { drawHero } from '../render/hero';
 import './talent-tree.css';
-import { BASE_GEAR, heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from '../render/hero-tiers';
+import { heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from '../render/hero-tiers';
 
 export interface CampData {
   inventory?: Inventory;
@@ -38,18 +40,6 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): 
   return node;
 }
 
-function drawPortrait(canvas: HTMLCanvasElement, heroId: HeroId, tier: number, items:readonly Item[]): void {
-  const g = canvas.getContext('2d');
-  if (!g) return;
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  g.save();
-  g.translate(canvas.width / 2, canvas.height * 0.72);
-  g.scale(2.4, 2.4);
-  // Портрет рисуется тем же кодом, что и герой в забеге: видна ступень облика.
-  drawHero(g, 0, 0, { walk: 0, run: 0, time: 1.3, facing: 1 }, heroId, { ...BASE_GEAR, tier });
-  drawAdornments(g,items,heroId,1.3,1);
-  g.restore();
-}
 
 /** Подпись общего улучшения лавки: что даёт и сколько стоит. */
 export function metaUpgradeLabel(meta: MetaProgress, id: MetaUpgradeId): { text: string; atMax: boolean; affordable: boolean } {
@@ -95,7 +85,13 @@ export class HeroCamp {
   private reveal: { heroId: HeroId; tier: HeroTier } | null = null;
   private revealNode: HTMLElement | null = null;
 
-  constructor(private readonly root: HTMLElement, private readonly handlers: CampHandlers) {}
+  private portrait?: HeroPortrait;
+  private page = 'Inventory';
+  constructor(private readonly root: HTMLElement, private readonly handlers: CampHandlers) {
+    root.closest('dialog')?.addEventListener('close',()=>this.portrait?.stop());
+  }
+
+  openInventory() { this.page = 'Inventory'; }
 
   update(data: CampData): void {
     this.data = data;
@@ -113,7 +109,7 @@ export class HeroCamp {
     const reached = this.looks.observe(heroId, xp.level);
     if (reached) this.showReveal(heroId, reached);
 
-    const title = h('h2', '', 'Camp');
+    const title = h('h2', '', 'Character');
     title.id = 'campTitle';
 
     const tabs = h('div', 'camp-heroes');
@@ -130,13 +126,15 @@ export class HeroCamp {
       tabs.append(tab);
     }
 
-    const portrait = h('canvas', 'camp-portrait');
-    portrait.width = 120;
-    portrait.height = 130;
+    const simulate=(inventory?:Inventory)=>createGame({heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
+    const current=simulate(data.inventory);
+    const open=this.root.closest('dialog')?.open;
+    if(open) this.portrait ??= new HeroPortrait();
+    const portrait = this.portrait?.canvas ?? h('canvas');
+    portrait.className='camp-portrait';
     portrait.setAttribute('aria-hidden', 'true');
     portrait.dataset.tier = tier.id;
     if (this.reveal?.heroId === heroId) portrait.classList.add('camp-new-look');
-    drawPortrait(portrait, heroId, tier.index, data.inventory ? loadout(data.inventory,heroId) : []);
 
     const info = h('div', 'camp-info');
     const name = HEROES.find((x) => x.id === heroId)!;
@@ -154,9 +152,22 @@ export class HeroCamp {
     const pointsText = h('div', 'camp-points', `Talent points: ${points}`);
     pointsText.id = 'campPoints';
     pointsText.dataset.points = String(points);
-    info.append(level, look, bar, xpText, pointsText, h('small', '', name.description));
+    const power=ULTIMATES[heroId];
+    const effect={
+      mage:'Arcane blast',warden:'Repels enemies',seer:'Restores up to '+ULTIMATES.seer.heal+' HP',
+      knight:'Slows enemies for '+ULTIMATES.knight.frostDuration+'s',
+    }[heroId];
+    info.append(level,look,bar,xpText,pointsText,h('small','signature',power.name+' · '+power.damage+' damage'),h('small','',effect));
     const head = h('div', 'camp-head');
     head.append(portrait, info);
+    const stats=h('div','sheet-stats');
+    for (const line of characterStats(current)) {
+      const row=h('div');
+      row.append(h('span','',line.label),h('b','',line.value));
+      stats.append(row);
+    }
+    const profile=h('section','sheet-profile');
+    profile.append(head,h('h3','','Starting stats'),stats);
 
     const tree = h('div', 'camp-tree');
     const talents = heroTalents(heroId);
@@ -215,14 +226,42 @@ export class HeroCamp {
       shop.append(button);
     }
 
-    const done = h('button', 'go', 'Done');
+    const done = h('button', 'snd', 'Done');
     done.value = 'close';
+    const header=h('div','sheet-header');
+    header.append(title,h('span','',meta.gold+' gold'),done);
 
     // Фокус и прокрутка сохраняются между перерисовками, чтобы клавиатурой можно было тратить подряд.
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : null;
     const scroll = this.root.scrollTop;
-    const gear = data.inventory && data.wardrobe ? [data.wardrobe.render(data.inventory,heroId)] : [];
-    this.root.replaceChildren(title, tabs, head, ...gear, tree, reset, shop, done);
+    const gear=data.inventory && data.wardrobe?.render(data.inventory,current,simulate);
+    const talentsPage=h('section','sheet-talents');
+    talentsPage.append(tree,reset);
+    const pages = new Map([['Talents',talentsPage],['Shop',shop]]);
+    if(gear) pages.set('Inventory',gear);
+    if(!pages.has(this.page)) this.page='Talents';
+    const pane=h('div','sheet-pane');
+    const nav=h('nav','sheet-nav');
+    const select=(key:string)=>{
+      this.page=key;
+      for(const [id,body] of pages) body.hidden=id!==key;
+      for(const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.page===key));
+    };
+    for(const key of ['Inventory','Talents','Shop']) {
+      if(!pages.has(key)) continue;
+      const button=h('button','',key==='Talents' && points ? key+' · '+points : key);
+      button.type='button';
+      button.dataset.page=key;
+      button.addEventListener('click',()=>{
+        select(key);
+        if(matchMedia('(max-width:760px)').matches) nav.scrollIntoView({block:'start'});
+      });
+      nav.append(button);
+    }
+    select(this.page);
+    pane.append(nav,...pages.values());
+    this.root.replaceChildren(header,tabs,profile,pane);
+    if(open) this.portrait?.show(current,tier.index);
     this.root.scrollTop = scroll;
     const key = focused?.talent ? `[data-talent="${focused.talent}"]` : focused?.meta ? `[data-meta="${focused.meta}"]` : null;
     const next = key ? this.root.querySelector<HTMLButtonElement>(key) : null;

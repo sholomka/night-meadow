@@ -18,7 +18,8 @@ import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
-import { awardItem, equip, parseInventory } from './core/equipment';
+import { ITEMS, awardItem, equip, parseInventory } from './core/equipment';
+import { gearArt } from './ui/gear-art';
 import { Wardrobe } from './ui/inventory';
 import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
@@ -176,22 +177,46 @@ const INVENTORY_KEY = 'night-meadow-equipment-v1';
 let inventoryRaw: string | null = null;
 try { inventoryRaw = localStorage.getItem(INVENTORY_KEY); } catch { /* Доступна только текущая сессия. */ }
 let inventory = parseInventory(inventoryRaw);
+// Незавершённое знакомство с первым предметом переживает перезагрузку.
+const GUIDE_KEY = 'night-meadow-first-gear';
+let firstGear: string | null = null;
+try {
+  const saved = localStorage.getItem(GUIDE_KEY);
+  if (saved && inventory.owned.includes(saved)) firstGear = saved;
+} catch { /* Память текущей сессии. */ }
+function guide(id:string|null) {
+  firstGear=id;
+  try {
+    if(id) localStorage.setItem(GUIDE_KEY,id);
+    else localStorage.removeItem(GUIDE_KEY);
+  } catch { /* Память текущей сессии. */ }
+  $('characterB').textContent=id?'Character · New':'Character';
+  if(!id) document.getElementById('lootGuide')?.remove();
+}
+function dismissGuide() {
+  guide(null);
+  camp.querySelector('.gear-guide')?.remove();
+}
 function saveInventory() {
   try { localStorage.setItem(INVENTORY_KEY, JSON.stringify(inventory)); } catch { /* Доступна только текущая сессия. */ }
 }
 const wardrobe = new Wardrobe((hero, id) => {
   inventory = equip(inventory,hero,id);
+  if(firstGear) dismissGuide();
   saveInventory();
   const scroll = camp.scrollTop;
   updateShop();
-  camp.scrollTop = scroll;
-  camp.querySelector<HTMLButtonElement>(`[data-item="${id}"]`)?.focus({preventScroll:true});
+  const narrow=matchMedia('(max-width:760px)').matches;
+  camp.scrollTop = narrow ? 0 : scroll;
+  const target=narrow?'.sheet-header button':`[data-item="${id}"]`;
+  camp.querySelector<HTMLButtonElement>(target)?.focus({preventScroll:true});
 });
 const found: string[] = [];
 let salvage = 0;
 function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
   const reward = awardItem(inventory,s,source);
   const {item,gold} = reward;
+  const first = inventory.owned.length===0;
   inventory = reward.inventory;
   if (gold) {
     salvage += gold;
@@ -200,8 +225,11 @@ function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
   } else {
     found.push(item.name);
     saveInventory();
+    if(first) guide(item.id);
   }
-  return gold ? item.name+' · Duplicate · +'+gold+' gold' : item.rarity.toUpperCase()+' · '+item.name;
+  const label = item.rarity.toUpperCase()+' · '+item.name;
+  if(first && source==='chest') return label+' · Yours to keep. Equip in Character after the run.';
+  return gold ? item.name+' · Duplicate · +'+gold+' gold' : label;
 }
 const shopButton = $<HTMLButtonElement>('shopB');
 
@@ -248,8 +276,32 @@ function updateShop(): void {
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
   heroCamp.update({ heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
+  if(firstGear) {
+    const note = document.createElement('div');
+    note.className='gear-guide';
+    const tip=document.createElement('span');
+    tip.textContent='Select a tile to compare stats. Equip applies the item to this hero next run. You can remove it for free.';
+    const skip=document.createElement('button');
+    skip.type='button';
+    skip.textContent='Got it';
+    skip.addEventListener('click',dismissGuide);
+    note.append(tip,skip);
+    camp.querySelector('.wardrobe header')?.after(note);
+  }
 }
-shopButton.addEventListener('click', () => { updateShop(); camp.showModal(); });
+function openCharacter() {
+  const item=ITEMS.find(i=>i.id===firstGear);
+  if(item) wardrobe.select(item,heroForLevel(selectedLevel));
+  heroCamp.openInventory();
+  camp.showModal();
+  updateShop();
+  camp.scrollTop=0;
+  if(item) camp.querySelector('.sheet-nav')?.scrollIntoView({block:'start'});
+  camp.querySelector<HTMLButtonElement>('.sheet-header button')?.focus({preventScroll:true});
+}
+shopButton.addEventListener('click',openCharacter);
+$('characterB').addEventListener('click',openCharacter);
+if(firstGear) $('characterB').textContent='Character · New';
 updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
@@ -654,6 +706,24 @@ function finishRun(s: GameState): void {
     : '';
   renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
+  document.getElementById('lootGuide')?.remove();
+  const first=ITEMS.find(i=>i.id===firstGear);
+  if(first) {
+    const panel=document.createElement('section');
+    panel.id='lootGuide';
+    const text=document.createElement('span');
+    text.textContent='First gear · '+first.name+'. Kept even after defeat. Compare it before your next run.';
+    const inspect=document.createElement('button');
+    inspect.type='button';
+    inspect.textContent='Inspect gear';
+    inspect.addEventListener('click',openCharacter);
+    const skip=document.createElement('button');
+    skip.type='button';
+    skip.textContent='Dismiss';
+    skip.addEventListener('click',dismissGuide);
+    panel.append(gearArt(first),text,inspect,skip);
+    $(s.phase==='won'?'wonText':'sum').after(panel);
+  }
 }
 
 const evolutionStatus = $('ev');

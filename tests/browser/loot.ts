@@ -14,6 +14,11 @@ try {
   game.gems=[];
   if(saved) {
     verify(game.equipment.length===1 && game.equipment[0]?.id===saved,'Комплект не применился после перезагрузки');
+    game.chests.push({x:0,y:0,collected:false});
+    document.querySelector('#introO')!.dispatchEvent(new PointerEvent('pointerdown'));
+    await frame();
+    verify(!document.querySelector('#loot')?.textContent?.includes('Yours to keep'),'Обучение повторилось');
+    verify(!localStorage.getItem('night-meadow-first-gear'),'Осталась подсказка о первом предмете');
     await reportBrowserResult();
   } else {
     game.chests.push({x:0,y:0,collected:false});
@@ -22,6 +27,7 @@ try {
     const id=JSON.parse(localStorage.getItem(key)!).owned[0];
     const item=ITEMS.find(i=>i.id===id)!;
     verify(document.querySelector('#loot')?.textContent?.includes(item.name)===true,'Не показана находка');
+    verify(document.querySelector('#loot')?.textContent?.includes('Yours to keep')===true,'Нет обучения в сундуке');
     click('#cards button');
     game.player.hp=1;
     game.fireTimer=10;
@@ -30,11 +36,14 @@ try {
     spawnEnemy(game,'golem',{x:0,y:0});
     await frame();
     verify(game.phase==='dead','Ожидалось поражение');
-    click('#menuB');
-    click('#shopB');
+    click('#lootGuide button');
+    verify(!!document.querySelector('.gear-guide'),'Нет обучения при первой примерке');
+    verify(!!document.querySelector('[data-preview="'+id+'"][aria-pressed=true]'),'Первая находка не выбрана');
+    verify(document.querySelectorAll('.sheet-stats b').length>=8,'Нет характеристик');
     click('[data-slot="'+item.slot+'"]');
     const selector='[data-item="'+id+'"]';
     click(selector);
+    verify(!document.querySelector('.gear-guide, #lootGuide'),'Обучение осталось после экипировки');
     verify(document.querySelector(selector)?.textContent==='Remove','Нет кнопки снятия');
     verify(JSON.parse(localStorage.getItem(key)!).equipped.mage[item.slot]===id,'Не сохранена экипировка');
     const camp=document.querySelector('#camp')!;

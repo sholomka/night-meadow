@@ -99,6 +99,7 @@ async function checkShop(): Promise<void> {
   expect(document.querySelector('#deadO')?.classList.contains('on') === true, "Забег должен завершиться: " + game.phase + ', HP ' + game.player.hp);
   document.querySelector<HTMLButtonElement>('#menuB')!.click();
   document.querySelector<HTMLButtonElement>('#shopB')!.click();
+  document.querySelector<HTMLButtonElement>('[data-page="Shop"]')!.click();
   const buyHeart = document.querySelector<HTMLButtonElement>('#camp [data-meta="heart"]')!;
   expect(!buyHeart.disabled, 'За забег должно хватить золота на покупку.');
   buyHeart.click();
