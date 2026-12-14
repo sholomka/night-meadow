@@ -1,4 +1,5 @@
 import type { Rng } from './rng';
+import type { Item } from './equipment';
 import type { ChapterId, HeroId } from './campaign';
 import type { LevelGoal, LevelId, Stars } from './levels';
 import type { UpgradeId } from './upgrades';
@@ -120,6 +121,7 @@ export interface Objective {
 }
 
 export interface GameState {
+  equipment: readonly Item[];
   chapterId: ChapterId;
   /** Уровень кампании; chapterId всегда совпадает с локацией этого уровня. */
   levelId: LevelId;

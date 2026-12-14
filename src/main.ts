@@ -18,6 +18,8 @@ import type { GameEvent, GameState } from './core/types';
 import { hasLunarEvolution, LUNAR_EVOLUTION_NAME, LUNAR_MAGNET_LEVEL } from './core/systems/evolution';
 import { UPGRADES, type UpgradeId } from './core/upgrades';
 import { InputController } from './input/input';
+import { awardItem, equip, parseInventory } from './core/equipment';
+import { Wardrobe } from './ui/inventory';
 import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
@@ -170,6 +172,37 @@ let metaPref: string | null = null;
 try { metaPref = localStorage.getItem(META_KEY); } catch { /* хранилище недоступно */ }
 let meta = parseMetaProgress(metaPref);
 const camp = $<HTMLDialogElement>('camp');
+const INVENTORY_KEY = 'night-meadow-equipment-v1';
+let inventoryRaw: string | null = null;
+try { inventoryRaw = localStorage.getItem(INVENTORY_KEY); } catch { /* Доступна только текущая сессия. */ }
+let inventory = parseInventory(inventoryRaw);
+function saveInventory() {
+  try { localStorage.setItem(INVENTORY_KEY, JSON.stringify(inventory)); } catch { /* Доступна только текущая сессия. */ }
+}
+const wardrobe = new Wardrobe((hero, id) => {
+  inventory = equip(inventory,hero,id);
+  saveInventory();
+  const scroll = camp.scrollTop;
+  updateShop();
+  camp.scrollTop = scroll;
+  camp.querySelector<HTMLButtonElement>(`[data-item="${id}"]`)?.focus({preventScroll:true});
+});
+const found: string[] = [];
+let salvage = 0;
+function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
+  const reward = awardItem(inventory,s,source);
+  const {item,gold} = reward;
+  inventory = reward.inventory;
+  if (gold) {
+    salvage += gold;
+    meta = {...meta, gold:meta.gold+gold};
+    saveMeta();
+  } else {
+    found.push(item.name);
+    saveInventory();
+  }
+  return gold ? item.name+' · Duplicate · +'+gold+' gold' : item.rarity.toUpperCase()+' · '+item.name;
+}
 const shopButton = $<HTMLButtonElement>('shopB');
 
 function saveMeta(): void {
@@ -214,7 +247,7 @@ function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId });
+  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
 }
 shopButton.addEventListener('click', () => { updateShop(); camp.showModal(); });
 updateShop();
@@ -288,6 +321,11 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  if (state) for (const e of events) if (e.type === 'chestOpened') {
+    const loot = collectItem(state,'chest');
+    if (e.reward === 'upgrade') $('loot').textContent = loot;
+    else showBanner(loot+' · Health restored');
+  }
   awardHero(events);
   for (const e of events) if (e.type === 'levelComplete') completion = e;
   runStats.record(events);
@@ -310,7 +348,6 @@ function announce(events: GameEvent[]): void {
     if (e.type === 'swarmWarning') showBanner(`A bat swarm is breaking in ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
     else if (e.type === 'eliteSpawn') showBanner('Something stepped out of the dark — it guards a chest');
     else if (e.type === 'chestOpened' && e.reward === 'upgrade') chestChoice = true;
-    else if (e.type === 'chestOpened') showBanner('Chest: your strength returns');
   }
 }
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -414,7 +451,10 @@ function startRun(levelId: LevelId = selectedLevel): void {
   lastPhase = null;
   shownChoices = null;
   completion = null;
-  state = createGame({ view: size, meta, heroProgress, levelId, heroId, campaign });
+  found.length = 0;
+  salvage = 0;
+  chestChoice = false;
+  state = createGame({ view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
@@ -458,7 +498,7 @@ function showCampaignEnd(): void {
 }
 
 /** Экран итогов уровня: место, звёзды с анимацией, награды, подпись Next. */
-function renderLevelResult(result: LevelResult): void {
+function renderLevelResult(result: LevelResult, loot:string): void {
   $('wonPlace').textContent = levelPlace(result.levelId);
   $('wonTitle').textContent = getLevel(result.levelId).name;
   const starsBox = $('wonStars');
@@ -475,7 +515,7 @@ function renderLevelResult(result: LevelResult): void {
       ? `${CHAPTERS.find(c => c.id === getLevel(result.levelId).chapterId)!.name} is safe. A new land awaits.`
       : 'Shadows melt in the first light. The path goes on.';
   const rewards = $('rewards');
-  const lines = [...result.rewards, ...heroRewardLines()];
+  const lines = [loot, ...result.rewards, ...heroRewardLines()];
   rewards.replaceChildren(...lines.map((text) => {
     const li = document.createElement('li');
     li.textContent = text;
@@ -582,6 +622,8 @@ function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
   box.replaceChildren(top);
   if (kinds.length) box.append(el('div', 'sec', 'Defeated'), kills);
   if (taken.length) box.append(el('div', 'sec', 'Upgrades'), ups);
+  if (found.length) box.append(el('div','sec','New equipment · Camp'),el('div','loot-line',found.join(' · ')));
+  if (salvage) box.append(el('div','loot-line',`Duplicate gear · +${salvage} gold`));
 }
 
 function finishRun(s: GameState): void {
@@ -600,7 +642,8 @@ function finishRun(s: GameState): void {
     campaign = toCampaign(levels);
     lastResult = levelResult(before, levels, s.levelId, stars, gold);
     selectedLevel = lastResult.next ?? s.levelId;
-    renderLevelResult(lastResult);
+    const loot = collectItem(s,s.objective.type === 'boss' ? 'boss' : 'clear');
+    renderLevelResult(lastResult,loot);
   }
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
@@ -642,7 +685,7 @@ function updateHud(s: GameState): void {
   }
   lastLevel = p.level;
   $('hpT').textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
-  $('gd').textContent = String(goldForRun(s));
+  $('gd').textContent = String(goldForRun(s) + salvage);
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
   document.querySelector('.hud')?.classList.toggle('low', p.hp > 0 && p.hp / p.maxHp <= 0.3);
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
@@ -666,6 +709,7 @@ function syncOverlay(s: GameState): void {
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
     $('lvlT').textContent = chestChoice ? 'The chest creaks open' : 'You grow stronger';
+    $('loot').hidden = !chestChoice;
     chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');

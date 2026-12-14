@@ -15,6 +15,7 @@ import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
+import { drawAdornments } from './adornments';
 import { CombatEffects } from './combat-effects';
 import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
@@ -513,6 +514,10 @@ export class Renderer {
     g.translate(x, y);
     g.scale(k, k);
     const light = drawHero(g, 0, 0, pose, look, gear);
+    if (state.equipment.length) {
+      g.translate(0,-Math.abs(Math.sin(h.walk))*2*h.run);
+      drawAdornments(g,state.equipment,look,state.time,p.facing);
+    }
     g.restore();
     this.drawRunOrbs(state, x, y, k, look, true);
     return scaled({ ...light, x: x + light.x, y: y + light.y });

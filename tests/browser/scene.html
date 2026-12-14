@@ -11,6 +11,7 @@ import { createGame } from '/src/core/game.ts';
 import { spawnEnemy } from '/src/core/systems/spawning.ts';
 import { damageEnemy } from '/src/core/systems/combat.ts';
 import { updateBossShooting } from '/src/core/systems/boss.ts';
+import { ITEMS } from '/src/core/equipment.ts';
 import { ULTIMATES } from '/src/core/systems/ultimate.ts';
 import { reportBrowserResult } from './report-result.ts';
 const params=new URLSearchParams(location.search);
@@ -28,6 +29,7 @@ try {
     state.view=scene.resize(width,height);
     if(state.view.h!==camera(width,height).h) throw Error('View mismatch');
     state.time=45.4;
+    state.equipment=ITEMS.filter(item=>item.rarity==='legendary');
     state.player.level=7;
     state.stats.orbitBlades=3;
     for(let n=0;n<18;n++){

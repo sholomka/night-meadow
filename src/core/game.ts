@@ -8,6 +8,7 @@ import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
 import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
+import { applyEquipment, loadout, type Inventory } from './equipment';
 import { applyHeroProgress, type HeroProgress } from './hero-progress';
 import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
@@ -40,6 +41,7 @@ export interface CreateGameOptions {
   meta?: MetaProgress;
   /** Таланты героев: применяются к новому забегу после мета-улучшений. */
   heroProgress?: HeroProgress;
+  inventory?: Inventory;
   view?: { w: number; h: number };
 }
 
@@ -49,6 +51,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const level = options.levelId ? getLevel(options.levelId)
     : LEVELS.find(l => l.chapterId === (options.chapterId ?? 'meadow'))!;
   const state: GameState = {
+    equipment: options.inventory ? loadout(options.inventory, options.heroId ?? 'mage') : [],
     chapterId: level.chapterId,
     levelId: level.id,
     objective: createObjective(level.goal),
@@ -96,6 +99,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   }
   if (options.meta) applyMetaUpgrades(state, options.meta);
   if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
+  if (state.equipment.length) applyEquipment(state,state.equipment);
   return state;
 }
 

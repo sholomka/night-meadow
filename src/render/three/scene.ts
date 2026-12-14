@@ -1,4 +1,5 @@
 import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
+import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
 import { CombatMotion, falling } from './combat-motion';
 import { BOSS_NAMES, ENEMIES } from '../../core/config';
@@ -209,7 +210,9 @@ export class Scene {
     const cast=s.fireTimer>0 ? Math.max(0,1-Math.max(0,elapsed)/.32) : 0;
     const pose=hero.pose(t,this.walk,this.run,Math.max(cast,this.gesture));
     const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
-    gpu.skins.add(hero,pose,0,0,heroScale(gear.tier,p.level),p.facing*.21,p.facing,flash);
+    const scale3d=heroScale(gear.tier,p.level);
+    const row=gpu.skins.add(hero,pose,0,0,scale3d,p.facing*.21,p.facing,flash);
+    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12));
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);
