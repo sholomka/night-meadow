@@ -24,7 +24,8 @@ try {
   const samples=new Set();
   for(const [i,chapter] of ids.entries()) {
     if(shot && i!==Number(params.get('shot'))) continue;
-    const state=createGame({levelId:chapter+'-3',heroId:['mage','warden','seer','knight'][i],seed:20});
+    const stage = params.get('stage') || '3';
+    const state=createGame({adventure:params.has('stage'),levelId:chapter+'-'+stage,heroId:['mage','warden','seer','knight'][i],seed:20});
     const width=shot?innerWidth:512, height=shot?innerHeight:360;
     state.view=scene.resize(width,height);
     if(state.view.h!==camera(width,height).h) throw Error('View mismatch');
@@ -50,6 +51,15 @@ try {
     if(gl.getError()!==gl.NO_ERROR || new Set(data).size<32) throw Error('Empty frame for '+chapter);
     samples.add(data.reduce((s,v)=>s+v,0));
     if(!shot) {
+      for (const n of [1,2,3]) {
+        const run=createGame({adventure:true,levelId:chapter+'-'+n,seed:20});
+        spawnEnemy(run,'boss',{x:120,y:-82});
+        scene.reset(run);
+        const snapshot=JSON.stringify(run);
+        scene.draw(run,null,50);
+        if(gl.getError()!==gl.NO_ERROR || JSON.stringify(run)!==snapshot) throw Error('Route frame failed '+run.levelId);
+      }
+      scene.reset(state);
       const events=[];
       damageEnemy(state,boss,boss.maxHp*.72,events);
       damageEnemy(state,state.enemies[0],999,events);

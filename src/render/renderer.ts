@@ -10,6 +10,8 @@
  * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
  * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
+import { drawGuide } from './route-guide';
+import { sentinel } from '../core/systems/encounters';
 import { BOSS, BOSS_NAMES, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
 import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
@@ -279,7 +281,8 @@ export class Renderer {
     this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
-    this.drawBossAnnouncement(BOSS_NAMES[biome.id]);
+    this.drawBossAnnouncement(state.adventure ? sentinel(state.levelId).name : BOSS_NAMES[biome.id]);
+    drawGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
 
     this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
     if (joystick) {

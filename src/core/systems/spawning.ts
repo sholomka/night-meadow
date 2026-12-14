@@ -1,12 +1,14 @@
 import { BALANCE, BOSS, CHAPTER_ENEMIES, ENEMIES, enemyHpMultiplier, enemyPool, extraSpawnChance, spawnInterval, wavePace } from '../config';
 import { difficultyTime } from '../levels';
 import { rollElite } from './elites';
+import { expeditionEnemy } from './encounters';
 import type { Enemy, EnemyKind, GameEvent, GameState, Vec } from '../types';
 
 /** Создаёт врага. Без координат — на окружности чуть за краем экрана. */
 export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy {
   const time = difficultyTime(state);
-  const k = kind ?? state.rng.pick([...enemyPool(time), ...CHAPTER_ENEMIES[state.chapterId]]);
+  const k = kind ?? (state.adventure ? expeditionEnemy(state, state.adventure.index)
+    : state.rng.pick([...enemyPool(time), ...CHAPTER_ENEMIES[state.chapterId]]));
   let pos = at;
   if (!pos) {
     const angle = state.rng.range(0, Math.PI * 2);

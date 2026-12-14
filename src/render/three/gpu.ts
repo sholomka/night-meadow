@@ -5,6 +5,15 @@ import type { Quality } from './quality';
 import { SkinBuffer } from './skin-buffer';
 import type { ChapterId } from '../../core/campaign';
 
+import type { LevelId } from '../../core/levels';
+
+const expeditionColors: Record<LevelId, readonly [number, number]> = {
+  'meadow-1': [0x34523c,0x829eaa], 'meadow-2': [0x30274b,0x915da3], 'meadow-3': [0x224336,0x519881],
+  'marsh-1': [0x1d3c47,0x5597a4], 'marsh-2': [0x34304c,0x9277aa], 'marsh-3': [0x344328,0x85944d],
+  'ruins-1': [0x513f33,0xbc855d], 'ruins-2': [0x323859,0x647fb9], 'ruins-3': [0x4e2937,0xb85766],
+  'peaks-1': [0x456880,0x8dded9], 'peaks-2': [0x374572,0x908edc], 'peaks-3': [0x486598,0xa0ccff],
+};
+
 const palettes = {
   meadow: [0x28463f,0x597ca2],
   marsh: [0x203d3d,0x458880],
@@ -162,7 +171,7 @@ export class WorldGPU {
     }
   };
 
-  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d') {
+  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d',level?:LevelId) {
     const gl=this.gl, size=this.resolution;
     this.skins.prepare();
     for (const shape of shapes) {
@@ -204,7 +213,7 @@ export class WorldGPU {
         gl.uniform4fv(loc('lamps[0]'),this.lamps);
         gl.uniform1i(loc('spellCount'),this.spellCount);
         if(this.spellCount) gl.uniform4fv(loc('spells[0]'),this.spells);
-        const [ground,mist]=palettes[chapter];
+        const [ground,mist]=level ? expeditionColors[level] : palettes[chapter];
         for (const [name,c] of [['ground',ground],['mist',mist]] as const) {
           gl.uniform3f(loc(name),(c>>16)/255,(c>>8&255)/255,(c&255)/255);
         }

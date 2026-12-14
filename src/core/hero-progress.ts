@@ -3,7 +3,7 @@
  * Чистые функции без DOM; числа баланса лежат в HERO_PROGRESS (config.ts).
  */
 import { HEROES, type HeroId } from './campaign';
-import { FROST_PULSE, HERO_PROGRESS } from './config';
+import { FROST_PULSE, HERO_PROGRESS, WAYPOINT_XP } from './config';
 import type { GameState } from './types';
 
 export const HERO_PROGRESS_KEY = 'night-meadow-heroes';
@@ -111,6 +111,12 @@ function boundedInt(value: unknown, limit: number): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.max(0, Math.min(limit, Math.floor(value)))
     : 0;
+}
+
+export function awardWaypoint(progress: HeroProgress, hero: HeroId): HeroProgress {
+  const record = progress[hero];
+  const xp = Math.min(MAX_XP, record.xp + WAYPOINT_XP);
+  return { ...progress, [hero]: { ...record, xp } };
 }
 
 const MAX_XP = Array.from({ length: HERO_PROGRESS.maxLevel - 1 }, (_, i) => xpForLevel(i + 1)).reduce((a, b) => a + b, 0);

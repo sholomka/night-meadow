@@ -1,5 +1,7 @@
 import '../../src/main';
-import { RUN_LENGTH } from '../../src/core/config';
+import { route } from '../../src/core/adventure';
+import { HERO_PROGRESS_KEY, parseHeroProgress } from '../../src/core/hero-progress';
+import { RUN_LENGTH, WAYPOINT_XP } from '../../src/core/config';
 import { LEVEL_PROGRESS_KEY, LEVELS } from '../../src/core/levels';
 import { game } from './upgrade-cards-fixture';
 import { reportBrowserResult } from './report-result';
@@ -101,7 +103,13 @@ try {
     // Новая кампания: открыт только первый уровень.
     check(node('marsh-1').disabled && node('meadow-2').disabled, 'Дальние уровни закрыты');
     check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
+    const mode = $('#playMode') as HTMLSelectElement;
+    check($('#levelCard .lc-goal').textContent?.includes('Thorn Stag') === true, 'Карточка показывает босса маршрута');
+    mode.value = 'classic';
+    mode.dispatchEvent(new Event('change'));
     check($('#levelCard .lc-goal').textContent === 'Survive 4:00', 'Карточка показывает цель первого уровня');
+    mode.value = 'adventure';
+    mode.dispatchEvent(new Event('change'));
     check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
     check(document.querySelectorAll('#worldMap .wm-region[data-state="hidden"]').length === 3, 'Три неоткрытые локации скрыты туманом');
     check(document.querySelectorAll('#worldMap .wm-fog').length === 3, 'Над неоткрытыми локациями лежит туман');
@@ -115,6 +123,15 @@ try {
     await frame();
     await frame();
     check(game.time > 0, 'После заставки уровень идёт');
+    const first = route(game.levelId)[0]!;
+    game.player.x = first.x;
+    game.player.y = first.y;
+    game.adventure!.progress = first.target - .001;
+    check(await until(() => game.phase === 'levelUp', 1500), 'Нет награды у фонаря');
+    check($('#loot').textContent?.includes(route(game.levelId)[1]!.name) === true, 'Нет имени следующей цели');
+    check(parseHeroProgress(localStorage.getItem(HERO_PROGRESS_KEY))[game.heroId].xp === WAYPOINT_XP, 'Опыт за цель не сохранён');
+    button('#cards .card').click();
+    await frame();
     for (const [time, label] of [[35, 'Rush in'], [45, 'Enemy rush'], [60, 'Regroup']] as const) {
       game.time = time;
       await frame();
