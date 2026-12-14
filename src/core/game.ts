@@ -24,6 +24,7 @@ import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
 
+import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 
 export { chooseUpgrade } from './systems/progression';
@@ -32,6 +33,7 @@ export { timeToDawn } from './systems/dawn';
 const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight: null } as const;
 
 export interface CreateGameOptions {
+  adventure?: boolean;
   /** Уровень кампании. Если задан, локация берётся из него, а chapterId игнорируется. */
   levelId?: LevelId;
   chapterId?: ChapterId;
@@ -54,7 +56,10 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     equipment: options.inventory ? loadout(options.inventory, options.heroId ?? 'mage') : [],
     chapterId: level.chapterId,
     levelId: level.id,
-    objective: createObjective(level.goal),
+    adventure: options.adventure ? createAdventure() : undefined,
+    objective: options.adventure
+      ? { type: 'boss', target: route(level.id).length, current: 0 }
+      : createObjective(level.goal),
     heroId: options.heroId ?? 'mage',
     charge: ULTIMATE_CHARGE.initial,
     time: 0,
@@ -125,7 +130,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateBossShooting(state, d, events);
   updateBossProjectiles(state, d, events);
   if (state.phase !== 'playing') return events;
-  updateObjective(state, events);
+  updateObjective(state, events, d);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
   updateChests(state, d, events);

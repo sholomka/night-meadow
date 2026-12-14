@@ -5,7 +5,7 @@ import './style.css';
 import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
-  awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
+  awardWaypoint, heroLevel, awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
   serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
 } from './core/hero-progress';
 import { HeroCamp } from './ui/hero-camp';
@@ -25,6 +25,8 @@ import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
+import { route } from './core/adventure';
+import { sentinel } from './core/systems/encounters';
 import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
@@ -378,6 +380,21 @@ function dispatch(events: GameEvent[]): void {
     if (e.reward === 'upgrade') $('loot').textContent = loot;
     else showBanner(loot+' · Health restored');
   }
+  if (state) for (const e of events) if (e.type === 'waypoint') {
+    const id = state.heroId;
+    const before = heroProgress[id];
+    heroProgress = awardWaypoint(heroProgress, id);
+    saveHeroProgress();
+    const gain = heroProgress[id].xp - before.xp;
+    routeXp += gain;
+    const rank = heroLevel(heroProgress[id]);
+    const promotion = rank > heroLevel(before) ? ' · Rank ' + rank + ' · +1 talent point' : '';
+    const next = route(state.levelId)[e.index]!;
+    const reward = gain ? '+' + gain + ' hero XP' : 'Max hero rank';
+    const message = reward + promotion + ' · Next: ' + next.name;
+    if (state.phase === 'levelUp') waypointChoice = message;
+    else showBanner(message);
+  }
   awardHero(events);
   for (const e of events) if (e.type === 'levelComplete') completion = e;
   runStats.record(events);
@@ -390,6 +407,8 @@ const runStats = new RunStats();
 
 /** Выбор улучшения открыт сундуком, а не новым уровнем: так и подписываем экран. */
 let chestChoice = false;
+let waypointChoice = '';
+let routeXp = 0;
 
 const SWARM_SIDE: Record<string, string> = { left: 'from the left', right: 'from the right', top: 'from above', bottom: 'from below' };
 
@@ -459,6 +478,15 @@ function renderChoices<T extends string>(
 const tallMap = matchMedia('(max-width: 600px)');
 tallMap.addEventListener('change', () => renderCampaign());
 
+const playMode = $('playMode') as HTMLSelectElement;
+try {
+  if (localStorage.getItem('nightMeadow.mode') === 'classic') playMode.value = 'classic';
+} catch { /* Хранилище недоступно. */ }
+playMode.addEventListener('change', () => {
+  try { localStorage.setItem('nightMeadow.mode', playMode.value); } catch { /* Только на эту сессию. */ }
+  renderCampaign();
+});
+
 function renderCampaign(journey: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
   const heroId = heroForLevel(selectedLevel);
@@ -473,6 +501,9 @@ function renderCampaign(journey: JourneyPlan | null = null): void {
     },
   });
   const card = levelCard(levels, selectedLevel);
+  if (playMode.value === 'adventure') {
+    card.goal = route(selectedLevel).length + ' sites · Defeat ' + sentinel(selectedLevel).name;
+  }
   renderLevelCard($('levelCard'), card);
   $('startB').textContent = card.playLabel;
   const total = starTotal(levels);
@@ -506,12 +537,15 @@ function startRun(levelId: LevelId = selectedLevel): void {
   found.length = 0;
   salvage = 0;
   chestChoice = false;
-  state = createGame({ view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  waypointChoice = '';
+  routeXp = 0;
+  state = createGame({ adventure: playMode.value === 'adventure', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
   const view = introFor(levelId, lastChapter, heroId, state.heroRank);
+  if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
   lastChapter = view.chapterId;
   showOverlay('intro');
   updateHud(state);
@@ -674,6 +708,7 @@ function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
   box.replaceChildren(top);
   if (kinds.length) box.append(el('div', 'sec', 'Defeated'), kills);
   if (taken.length) box.append(el('div', 'sec', 'Upgrades'), ups);
+  if (routeXp) box.append(el('div', 'loot-line', 'Sites secured · +' + routeXp + ' hero XP saved'));
   if (found.length) box.append(el('div','sec','New equipment · Camp'),el('div','loot-line',found.join(' · ')));
   if (salvage) box.append(el('div','loot-line',`Duplicate gear · +${salvage} gold`));
 }
@@ -704,6 +739,10 @@ function finishRun(s: GameState): void {
   $('wonSum').textContent = lastResult
     ? `You stood your ground for ${fmt(s.time)}. Campaign stars: \u2605 ${lastResult.totalStars} / ${lastResult.maxStars}.`
     : '';
+  if (s.adventure) {
+    $('sum').textContent = 'Reached ' + route(s.levelId)[s.adventure.index]!.name + ' · ' + fmt(s.time);
+    $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · ' + fmt(s.time) + ' · All sites secured';
+  }
   renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
   document.getElementById('lootGuide')?.remove();
@@ -762,7 +801,10 @@ function updateHud(s: GameState): void {
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  const goal = objectiveHud(s.objective, getLevel(s.levelId).goal, s.time);
+  const goal = s.adventure ? {
+    text: 'Site ' + (s.adventure.index + 1) + '/' + s.objective.target,
+    fraction: s.objective.current / s.objective.target,
+  } : objectiveHud(s.objective, getLevel(s.levelId).goal, s.time);
   $('objT').textContent = goal.text;
   $('objB').style.width = `${100 * goal.fraction}%`;
   $('bt').textContent = fmt(best);
@@ -778,8 +820,10 @@ function syncOverlay(s: GameState): void {
   lastPhase = s.phase;
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
-    $('lvlT').textContent = chestChoice ? 'The chest creaks open' : 'You grow stronger';
-    $('loot').hidden = !chestChoice;
+    $('lvlT').textContent = waypointChoice ? 'Site secured' : chestChoice ? 'The chest creaks open' : 'You grow stronger';
+    if (waypointChoice) $('loot').textContent = waypointChoice;
+    $('loot').hidden = !chestChoice && !waypointChoice;
+    waypointChoice = '';
     chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');

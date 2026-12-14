@@ -121,6 +121,7 @@ export interface Objective {
 }
 
 export interface GameState {
+  adventure?: import('./adventure').Adventure;
   equipment: readonly Item[];
   chapterId: ChapterId;
   /** Уровень кампании; chapterId всегда совпадает с локацией этого уровня. */
@@ -179,6 +180,7 @@ export type GameEvent =
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
   /** Цель уровня выполнена; приходит вместе с victory. */
+  | { type: 'waypoint'; index: number }
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */
   | { type: 'bossSpawn'; x: number; y: number }

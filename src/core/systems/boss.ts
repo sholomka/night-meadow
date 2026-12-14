@@ -1,17 +1,19 @@
-import { BALANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
+import { sentinel } from './encounters';
+import { ARENA_DISTANCE, BALANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { getLevel } from '../levels';
 import { spawnEnemy } from './spawning';
 
 /** Создаёт стража поляны за краем экрана и отправляет событие появления. */
-function spawnBoss(state: GameState): Enemy {
-  const angle = state.rng.range(0, Math.PI * 2);
-  const dist = Math.hypot(state.view.w, state.view.h) / 2 + BOSS.spawnOffset;
+function spawnBoss(state: GameState, arena?: { x: number; y: number }): Enemy {
+  const angle = arena ? Math.atan2(arena.y - state.player.y, arena.x - state.player.x)
+    : state.rng.range(0, Math.PI * 2);
+  const dist = arena ? ARENA_DISTANCE : Math.hypot(state.view.w, state.view.h) / 2 + BOSS.spawnOffset;
   const boss = spawnEnemy(state, 'boss', {
     x: state.player.x + Math.cos(angle) * dist,
     y: state.player.y + Math.sin(angle) * dist,
   });
-  const hp = BOSS_BY_CHAPTER[state.chapterId].hp;
+  const hp = state.adventure ? sentinel(state.levelId).hp : BOSS_BY_CHAPTER[state.chapterId].hp;
   boss.hp = hp;
   boss.maxHp = hp;
   boss.shotTimer = BOSS.firstShotDelay;
@@ -21,10 +23,15 @@ function spawnBoss(state: GameState): Enemy {
 }
 
 export function updateBossSpawning(state: GameState, events: GameEvent[]): void {
+  if (state.adventure) return;
   if (state.objective.type !== 'boss' || state.bossSpawnIndex > 0) return;
   const { goal } = getLevel(state.levelId);
   if (goal.type !== 'boss' || state.time < goal.spawnAt) return;
-  const boss = spawnBoss(state);
+  summonBoss(state, events);
+}
+
+export function summonBoss(state: GameState, events: GameEvent[], arena?: { x: number; y: number }): void {
+  const boss = spawnBoss(state, arena);
   state.bossSpawnIndex++;
   events.push({ type: 'bossSpawn', x: boss.x, y: boss.y });
 }
@@ -87,7 +94,7 @@ function updateBossPhase(state: GameState, boss: Enemy, dt: number, events: Game
 }
 
 export function updateBossShooting(state: GameState, dt: number, events: GameEvent[]): void {
-  const pattern = BOSS_BY_CHAPTER[state.chapterId];
+  const pattern = state.adventure ? sentinel(state.levelId) : BOSS_BY_CHAPTER[state.chapterId];
   const p = state.player;
   for (const e of state.enemies) {
     if (e.dead || e.kind !== 'boss') continue;

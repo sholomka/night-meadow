@@ -2,6 +2,11 @@ import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
 import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
 import { CombatMotion, falling } from './combat-motion';
+import { route } from '../../core/adventure';
+import { sentinel } from '../../core/systems/encounters';
+import { drawGuide } from '../route-guide';
+import { monarch } from './monarchs';
+import { expedition } from './expedition';
 import { BOSS_NAMES, ENEMIES } from '../../core/config';
 import { orbitBladePosition } from '../../core/systems/weapons';
 import type { Joystick } from '../../input/input';
@@ -123,10 +128,11 @@ export class Scene {
   }
 
   private monster(kind:EnemyKind,s:GameState) {
-    const key=kind==='boss'?s.chapterId:kind;
+    const special=kind==='boss' && s.adventure && !s.levelId.endsWith('-3');
+    const key=special?s.levelId:kind==='boss'?s.chapterId:kind;
     let model=this.monsters.get(key);
     if(!model) {
-      model=kind!=='boss' ? creature(kind) :
+      model=kind!=='boss' ? creature(kind) : special ? monarch(s.levelId) :
         s.chapterId==='meadow' ? guardian() : overlord(s.chapterId);
       this.monsters.set(key,model);
     }
@@ -158,6 +164,7 @@ export class Scene {
     this.lastFrame=t;
     gpu.begin(p.x,p.y,w/2,h/2);
     landscape(emit,s,w/2,h/2);
+    if (s.adventure) expedition(emit,s,route(s.levelId),s.adventure.index,w/2,h/2);
     for (const gem of s.gems) if (visible(gem)) {
       emit('gem',gem.value>=5?0xff95ef:0x50fce6,gem.x,7+Math.sin(t*3+gem.x),gem.y,4,7,4,t,0,0,.72);
     }
@@ -240,7 +247,7 @@ export class Scene {
       emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,'fire',.8,lights);
     }
-    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined);
     this.overlay(s,scale,stick,joyRadius);
   }
 
@@ -300,6 +307,7 @@ export class Scene {
       }
     }
     drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    drawGuide(g,s,x,y,k,sin,w,h);
     this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
     const labels:Vec[]=[];
     for (const f of this.effects) {
@@ -315,7 +323,7 @@ export class Scene {
         g.fillStyle='#ffd696';
         for(let i=0;i<6;i++) g.fillRect(x(e)+Math.cos(i*1.05)*24*(1-a),y(e,18)+Math.sin(i*1.05)*24*(1-a),3,3);
       }
-      if (e.type==='bossSpawn') label(BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
+      if (e.type==='bossSpawn') label(s.adventure?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
       if (e.type==='playerHit') { g.strokeStyle='#f02444';g.lineWidth=9;g.strokeRect(0,0,w,h); }
     }
     g.globalAlpha=1;

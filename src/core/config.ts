@@ -63,6 +63,91 @@ export const BOSS_NAMES: Record<ChapterId, string> = {
   peaks: 'Heart of Winter',
 };
 
+// Повторы задают вес. После старта к основному составу добавляются подкрепления.
+type Regular = Exclude<EnemyKind, 'boss'>;
+type Encounter = {
+  pool: readonly Regular[];
+  reinforcements: readonly Regular[];
+  // Координаты в строю относительно героя: вперёд и вбок, в шагах строя.
+  squad: readonly [Regular, number, number][];
+};
+
+export const FORMATION = { distance: 300, spacing: 56 } as const;
+
+export const ENCOUNTERS: Record<import('./levels').LevelId, Encounter> = {
+  'meadow-1': {
+    pool: ['slime', 'slime', 'slime', 'rotcap', 'bat'],
+    reinforcements: ['rotcap', 'bat'],
+    squad: [['slime', 0, -1], ['rotcap', 0, 1]],
+  },
+  'meadow-2': {
+    pool: ['bat', 'bat', 'bat', 'slime', 'rotcap'],
+    reinforcements: ['bat', 'ghost'],
+    squad: [['bat', 1, -1], ['bat', 0, 0], ['bat', 1, 1]],
+  },
+  'meadow-3': {
+    pool: ['rotcap', 'rotcap', 'slime', 'bat', 'ghost'],
+    reinforcements: ['golem', 'slime'],
+    squad: [['rotcap', 0, -1], ['golem', 1, 0], ['rotcap', 0, 1]],
+  },
+  'marsh-1': {
+    pool: ['slime', 'slime', 'lurker', 'lurker', 'bat'],
+    reinforcements: ['ghost', 'slime'],
+    squad: [['lurker', 0, 0], ['slime', 1, 1], ['slime', 2, 2]],
+  },
+  'marsh-2': {
+    pool: ['ghost', 'ghost', 'bat', 'slime', 'lurker'],
+    reinforcements: ['ghost', 'lurker'],
+    squad: [['ghost', 0, -2], ['lurker', 1, 0], ['ghost', 2, 2]],
+  },
+  'marsh-3': {
+    pool: ['lurker', 'lurker', 'ghost', 'slime', 'bat', 'bat'],
+    reinforcements: ['golem', 'ghost'],
+    squad: [['lurker', 0, -1], ['lurker', 0, 1], ['ghost', 1, -2], ['ghost', 1, 2]],
+  },
+  'ruins-1': {
+    pool: ['slime', 'slime', 'gargoyle', 'bat', 'bat', 'golem'],
+    reinforcements: ['gargoyle', 'slime'],
+    squad: [['gargoyle', 0, -2], ['golem', 0, 0], ['gargoyle', 0, 2]],
+  },
+  'ruins-2': {
+    pool: ['gargoyle', 'ghost', 'ghost', 'slime', 'bat', 'bat'],
+    reinforcements: ['gargoyle', 'golem'],
+    squad: [['gargoyle', 0, -1], ['ghost', 1, -1], ['gargoyle', 0, 1], ['ghost', 1, 1]],
+  },
+  'ruins-3': {
+    pool: ['gargoyle', 'gargoyle', 'golem', 'slime', 'bat', 'bat', 'ghost'],
+    reinforcements: ['golem', 'slime', 'ghost'],
+    squad: [['golem', 0, 0], ['gargoyle', 1, -1], ['gargoyle', 1, 1], ['ghost', 2, 0]],
+  },
+  'peaks-1': {
+    pool: ['wraith', 'bat', 'slime', 'slime', 'bat', 'iceGolem'],
+    reinforcements: ['wraith', 'ghost'],
+    squad: [['iceGolem', 0, -2], ['wraith', 1, 1], ['wraith', 1, 2]],
+  },
+  'peaks-2': {
+    pool: ['wraith', 'wraith', 'bat', 'ghost', 'ghost', 'slime'],
+    reinforcements: ['iceGolem', 'wraith'],
+    squad: [['bat', 0, -2], ['wraith', 1, -1], ['wraith', 2, 1], ['bat', 0, 2]],
+  },
+  'peaks-3': {
+    pool: ['iceGolem', 'wraith', 'wraith', 'bat', 'bat', 'slime', 'ghost'],
+    reinforcements: ['iceGolem', 'wraith', 'bat'],
+    squad: [['wraith', 0, -2], ['iceGolem', 1, 0], ['wraith', 0, 2], ['ghost', 2, 0]],
+  },
+};
+
+export const SENTINELS = {
+  'meadow-1': { name: 'Thorn Stag', hp: 120, cooldown: 3.4, angles: [-0.38, 0.38], speed: 115 },
+  'meadow-2': { name: 'Nightwing', hp: 150, cooldown: 3.1, angles: [-0.5, 0, 0.5], speed: 125 },
+  'marsh-1': { name: 'Mire Colossus', hp: 190, cooldown: 3.8, angles: [-0.65, 0, 0.65], speed: 110 },
+  'marsh-2': { name: 'Lantern Witch', hp: 205, cooldown: 3.6, angles: [-0.55, -0.2, 0.2, 0.55], speed: 120 },
+  'ruins-1': { name: 'Gate Sentinel', hp: 230, cooldown: 3.5, angles: [-0.45, -0.12, 0.12, 0.45], speed: 135 },
+  'ruins-2': { name: 'Sphinx', hp: 245, cooldown: 3.9, angles: [-0.75, -0.28, 0, 0.28, 0.75], speed: 130 },
+  'peaks-1': { name: 'Glacier Wolf', hp: 275, cooldown: 3, angles: [-0.22, 0, 0.22], speed: 155 },
+  'peaks-2': { name: 'Storm Raven', hp: 295, cooldown: 3.6, angles: [-0.6, -0.3, 0, 0.3, 0.6], speed: 160 },
+} as const;
+
 export const BOSS = {
   spawnOffset: 80,
   /** Задержка перед первым выстрелом после появления. */
@@ -318,6 +403,9 @@ export const eliteChance = (t: number): number =>
     : Math.min(ELITE.maxChance, ELITE.baseChance + (t - ELITE.startTime) * ELITE.chancePerSecond);
 
 /** Прокачка героев между уровнями: опыт героя, очки талантов и дерево талантов. */
+export const WAYPOINT_XP = 12;
+export const ARENA_DISTANCE = 165;
+
 export const HERO_PROGRESS = {
   maxLevel: 12,
   /** Опыт, нужный для перехода с уровня `level` на следующий. */
@@ -428,3 +516,10 @@ export const EQUIPMENT = [
   { id: 'eye', name: 'Eye of the Abyss', slot: 'relic', rarity: 'legendary', color: '#fa8466',
     bonus: ['crit', 15], cost: ['health', -8] },
 ] as const;
+
+// Радиусы охоты учитывают дальность полёта снарядов от центра площадки.
+export const ADVENTURE = {
+  radius: { entry: 125, visit: 95, hold: 535, hunt: 680, boss: 230 },
+  seconds: { seal: 20, brief: 45, standard: 60, long: 75, siege: 90 },
+  kills: { small: 80, medium: 125, large: 175, horde: 230 },
+} as const;
