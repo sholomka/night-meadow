@@ -64,6 +64,8 @@ export class WorldGPU {
   private z = 0;
   private lamps = new Float32Array(6*4);
   private lampCount = 0;
+  private spells=new Float32Array(5*4);
+  private spellCount=0;
   private uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   constructor(private gl: GL) {
     this.color = program(gl,fragment);
@@ -71,7 +73,8 @@ export class WorldGPU {
     this.skins=new SkinBuffer(gl);
     for (const program of [this.color, this.shadow]) {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
-      names.push('skinned','actor','facing','bones[0]','fabrics');
+      names.push('skinned','firstRow','poses','fabrics');
+      names.push('spells[0]','spellCount');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -98,7 +101,17 @@ export class WorldGPU {
     for (const shape of shapes) this.batches[shape].count=0;
     this.x=x; this.z=z;
     this.lamps.fill(0); this.lampCount=0;
+    this.spellCount=0;
     this.emit('box',0,x,-2,z,w+200,2,h+200,0,0,0,-1);
+  }
+
+  spell(x:number,z:number,kind:'fire'|'ice'|'arc'|'danger',strength:number,limit:number) {
+    if(this.spellCount>=limit || strength<=0) return;
+    const i=4*this.spellCount++;
+    this.spells[i]=x-this.x;
+    this.spells[i+1]=z-this.z;
+    this.spells[i+2]=kind==='fire'?0:kind==='ice'?1:kind==='arc'?2:3;
+    this.spells[i+3]=strength;
   }
 
   emit = (shape:Shape,color:number,x:number,y:number,z:number,rx:number,ry:number,rz:number,
@@ -123,6 +136,7 @@ export class WorldGPU {
 
   render(chapter:ChapterId,time:number,width:number,height:number) {
     const gl=this.gl, size=this.resolution;
+    this.skins.prepare();
     for (const shape of shapes) {
       const b=this.batches[shape];
       if (!b.count) continue;
@@ -139,6 +153,7 @@ export class WorldGPU {
       const uniforms=this.uniforms.get(p)!;
       const loc=(s:string)=>uniforms.get(s) ?? null;
       gl.uniform1i(loc('shadowPass'),shadows?1:0);
+      gl.uniform1i(loc('poses'),2);
       gl.uniform2f(loc('extent'),width,height);
       gl.uniform2f(loc('sunExtent'),width+130,height/.743145+130);
       gl.bindTexture(gl.TEXTURE_2D,shadows?null:this.map);
@@ -148,6 +163,8 @@ export class WorldGPU {
         gl.uniform2f(loc('origin'),this.x,this.z);
         gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
         gl.uniform4fv(loc('lamps[0]'),this.lamps);
+        gl.uniform1i(loc('spellCount'),this.spellCount);
+        if(this.spellCount) gl.uniform4fv(loc('spells[0]'),this.spells);
         const [ground,mist]=palettes[chapter];
         for (const [name,c] of [['ground',ground],['mist',mist]] as const) {
           gl.uniform3f(loc(name),(c>>16)/255,(c>>8&255)/255,(c&255)/255);

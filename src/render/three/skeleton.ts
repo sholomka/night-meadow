@@ -15,13 +15,13 @@ export interface Skin {
 
 // Матрицы в порядке столбцов WebGL. Поворот каждой кости происходит вокруг
 // её исходного центра, поэтому в исходной позе все матрицы единичные.
-export function skinMatrices(bones: readonly Bone[], angles: Float32Array, out: Float32Array) {
+export function skinMatrices(bones: readonly Bone[], angles: Float32Array, out: Float32Array, start=0) {
   for (let i=0;i<bones.length;i++) {
     const {parent,x,y,z}=bones[i]!;
     const a=angles[3*i]!, b=angles[3*i+1]!, c=angles[3*i+2]!;
     const sx=Math.sin(a), cx=Math.cos(a), sy=Math.sin(b), cy=Math.cos(b), sz=Math.sin(c), cz=Math.cos(c);
-    const offset=i*16;
-    const p=parent*16;
+    const offset=start+i*16;
+    const p=start+parent*16;
     function column(j:number,u:number,v:number,w:number) {
       const k=offset+j*4;
       out[k]=parent<0 ? u : out[p]!*u+out[p+4]!*v+out[p+8]!*w;

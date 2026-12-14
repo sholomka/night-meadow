@@ -19,56 +19,91 @@ function upload(gl:GL, model:Skin) {
   return vao;
 }
 
-interface Instance {
+interface Batch {
   vao:WebGLVertexArrayObject;
   count:number;
-  transforms:Float32Array;
-  x:number; z:number; scale:number; yaw:number; mirror:number; flash:number;
+  mirror:number;
+  instances:number;
+  first:number;
+  rows:Float32Array[];
 }
 
+// Строка текстуры содержит две записи для положения и до 30 матриц костей.
+const width=2+30*4, stride=width*4;
 export class SkinBuffer {
-  private meshes=new Map<Skin,WebGLVertexArrayObject>();
-  private frames:Instance[]=[];
-  private active=0;
-  private texture:WebGLTexture;
+  private meshes=new Map<Skin,Batch>();
+  private palette:WebGLTexture;
+  private pixels=new Float32Array(stride*32);
+  private used=0;
 
   constructor(private gl:GL) {
     const size=128;
-    this.texture=gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY,this.texture);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());
     gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,size,size,8,0,gl.RGBA,gl.UNSIGNED_BYTE,materialLayers(size));
     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    this.palette=gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,this.palette);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    this.allocate();
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  begin() { this.active=0; }
-
-  add(model:Skin, angles:Float32Array, x:number,z:number,scale:number,yaw:number,mirror:number,flash:number) {
-    let vao=this.meshes.get(model);
-    if(!vao) {
-      vao=upload(this.gl,model);
-      this.meshes.set(model,vao);
-    }
-    const index=this.active++;
-    const transforms=this.frames[index]?.transforms ?? new Float32Array(30*16);
-    skinMatrices(model.bones,angles,transforms);
-    this.frames[index]={vao,transforms,count:model.indices.length,x,z,scale,yaw,mirror,flash};
+  private allocate() {
+    const gl=this.gl;
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,width,this.pixels.length/stride,0,gl.RGBA,gl.FLOAT,null);
   }
 
-  // И тень, и цвет используют одну вычисленную позу.
+  begin() {
+    this.used=0;
+    for (const batch of this.meshes.values()) batch.instances=0;
+  }
+
+  add(model:Skin, angles:Float32Array, x:number,z:number,scale:number,yaw:number,mirror:number,flash:number) {
+    let b=this.meshes.get(model);
+    if(!b) {
+      b={vao:upload(this.gl,model),count:model.indices.length,instances:0,first:0,mirror,rows:[]};
+      this.meshes.set(model,b);
+    }
+    // У повторяющихся моделей один знак масштаба. Отражается только герой.
+    b.mirror=mirror;
+    const row=b.rows[b.instances++]??=new Float32Array(stride);
+    row[0]=x; row[1]=z; row[2]=scale; row[3]=flash;
+    row[4]=mirror; row[5]=yaw;
+    skinMatrices(model.bones,angles,row,8);
+    this.used++;
+  }
+
+  prepare() {
+    if(!this.used) return;
+    const gl=this.gl;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,this.palette);
+    if(this.used*stride>this.pixels.length) {
+      this.pixels=new Float32Array(stride*2**Math.ceil(Math.log2(this.used)));
+      this.allocate();
+    }
+    let index=0;
+    for(const b of this.meshes.values()) {
+      b.first=index;
+      for(let i=0;i<b.instances;i++) this.pixels.set(b.rows[i]!,stride*index++);
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,this.used,gl.RGBA,gl.FLOAT,this.pixels);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
   draw(loc:Location, shadow:boolean) {
     const gl=this.gl;
-    for(let i=0;i<this.active;i++) {
-      const m=this.frames[i]!;
+    for(const m of this.meshes.values()) {
+      if(!m.instances) continue;
       gl.bindVertexArray(m.vao);
       gl.frontFace(shadow !== (m.mirror<0) ? gl.CW : gl.CCW);
       gl.uniform1i(loc('skinned'),1);
-      gl.uniform4f(loc('actor'),m.x,m.z,m.scale,m.flash);
-      gl.uniform2f(loc('facing'),m.mirror,m.yaw);
-      gl.uniformMatrix4fv(loc('bones[0]'),false,m.transforms);
-      gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
+      gl.uniform1i(loc('firstRow'),m.first);
+      gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,m.instances);
     }
     gl.uniform1i(loc('skinned'),0);
   }

@@ -9,9 +9,15 @@ layout(location=6) in vec3 uvLayer;
 layout(location=7) in vec2 pigment;
 layout(location=8) in vec3 joints;
 uniform bool skinned;
-uniform mat4 bones[30];
-uniform vec4 actor;
-uniform vec2 facing;
+uniform highp sampler2D poses;
+uniform int firstRow;
+vec4 entry(int column) {
+  return texelFetch(poses,ivec2(column,firstRow+gl_InstanceID),0);
+}
+mat4 bone(float index) {
+  int i=2+int(index)*4;
+  return mat4(entry(i),entry(i+1),entry(i+2),entry(i+3));
+}
 out vec3 texCoord;
 uniform vec2 extent;
 uniform vec2 sunExtent;
@@ -34,7 +40,10 @@ void main() {
   vec3 p;
   texCoord=uvLayer;
   if(skinned) {
-    mat4 skin=bones[int(joints.x)]*(1.-joints.z)+bones[int(joints.y)]*joints.z;
+    vec4 actor=entry(0);
+    vec2 facing=entry(1).xy;
+    mat4 skin=bone(joints.x);
+    if(joints.z>0.) skin=skin*(1.-joints.z)+bone(joints.y)*joints.z;
     p=(skin*vec4(position,1.)).xyz;
     vec3 n=mat3(skin)*normal;
     p.x*=facing.x;
@@ -87,6 +96,8 @@ uniform vec3 ground;
 uniform vec3 mist;
 uniform float time;
 uniform vec4 lamps[6];
+uniform vec4 spells[5];
+uniform int spellCount;
 uniform bool meadow;
 uniform bool timber;
 out vec4 pixel;
@@ -237,6 +248,20 @@ void main() {
       col+=vec3(1.,.44,.08)*lamps[i].z*.64/(1.+dot(d,d)*.012);
     }
   }
+  // Высота источника сохраняет рельеф, даже когда заклинание прямо над землёй.
+  for(int i=0;i<spellCount;i++) {
+    vec4 source=spells[i];
+    vec3 d=vec3(source.x-p.x,20.-p.y,source.y-p.z);
+    float d2=dot(d,d);
+    int kind=int(source.z);
+    float falloff=max(0.,1.-d2/(kind==1 ? 18000. : 4600.));
+    if(falloff>0.) {
+      vec3 hue=kind==0 ? vec3(1.,.32,.055) : kind==1 ? vec3(.12,.74,1.)
+              : kind==2 ? vec3(.46,.51,1.) : vec3(1.,.055,.15);
+      float diffuse=max(0.,dot(n,d)*inversesqrt(max(.01,d2)));
+      col+=hue*source.w*falloff*falloff*(.1+.36*diffuse)*(.62+albedo);
+    }
+  }
   float glow=clamp(material.a,0.,1.);
   col=mix(col,albedo*1.22,glow);
   if(meadow && glow>.5) {
@@ -248,6 +273,8 @@ void main() {
     float contact=exp(-dot(p.xz,p.xz*vec2(.004,.009)));
     if(land) col*=1.-.54*contact;
     else col+=vec3(.22,.48,.62)*edge*max(0.,dot(n,sunDir))*(1.-glow);
+  }
+  if(meadow || skinned) {
     // Переход на светах сохраняет оттенки лица и золотой отделки.
     vec3 hot=max(col-.62,vec3(0.));
     col+=hot/(1.+hot*2.5)-hot;

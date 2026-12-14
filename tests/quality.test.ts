@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest';
+import { createGame } from '../src/core/game';
+import { spawnEnemy } from '../src/core/systems/spawning';
+import { Crowd } from '../src/render/three/quality';
+
+it('keeps the boss, nearby threats and elites detailed without sorting game state',()=>{
+  const s=createGame();
+  const add=(x:number)=>spawnEnemy(s,'bat',{x,y:0});
+  const far=add(160), close=add(42), elite=add(90), mid=add(60);
+  elite.elite=true;
+  const boss=spawnEnemy(s,'boss',{x:130,y:0});
+  const dead=add(0);
+  dead.dead=true;
+  const offscreen=add(-900);
+  const original=s.enemies.slice();
+  const crowd=new Crowd();
+  const visible=crowd.collect(s.enemies,s.player,400,400,2);
+  expect(visible).not.toContain(dead);
+  expect(visible).not.toContain(offscreen);
+  expect(visible).toContain(far);
+  expect(visible.filter(e=>crowd.detailed(e))).toEqual([boss,elite,close]);
+  expect(s.enemies).toEqual(original);
+  mid.x=41;
+  crowd.collect(s.enemies,s.player,400,400,2);
+  expect(crowd.detailed(close)).toBe(true);
+  mid.x=18;
+  crowd.collect(s.enemies,s.player,400,400,2);
+  expect(crowd.detailed(mid)).toBe(true);
+  expect(crowd.detailed(close)).toBe(false);
+});
