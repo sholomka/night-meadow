@@ -12,6 +12,21 @@ const sin = .743145, cos = .66913, tau = Math.PI*2;
 type Effect = { event: GameEvent; remaining: number; duration: number };
 const life = { enemyHit:.56, enemyKilled:.44, playerHit:.42, frostPulse:.66, lightning:.2, bossSpawn:2.5 };
 
+function firefly() {
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=48;
+  const ctx=tile.getContext('2d')!;
+  const glow=ctx.createRadialGradient(24,24,0,24,24,24);
+  glow.addColorStop(0,'#ffffe4');
+  glow.addColorStop(.095,'#fbffae');
+  glow.addColorStop(.15,'#cdf86488');
+  glow.addColorStop(.4,'#a5e54d38');
+  glow.addColorStop(1,'#80e04500');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,48,48);
+  return tile;
+}
+
 export function camera(width:number,height:number) {
   const scale=Math.min(1.38,Math.max(.84,Math.min(width,height)/410));
   return { scale, w:width/scale, h:height/(scale*sin) };
@@ -34,6 +49,7 @@ export class Scene {
   private look=-10;
   private reduced=matchMedia('(prefers-reduced-motion: reduce)');
   private lastFrame=-1;
+  private mote=firefly();
   constructor(private canvas:HTMLCanvasElement, overlay:HTMLCanvasElement) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
     if (!gl) throw Error('WebGL 2 unavailable');
@@ -148,7 +164,18 @@ export class Scene {
     const snow=s.chapterId==='peaks';
     const tick=this.reduced.matches?0:t;
     g.fillStyle=snow?'#e1faff':s.chapterId==='ruins'?'#ffac59':'#c3ffc0';
-    for (let i=0;i<(snow?110:46);i++) {
+    if (s.chapterId==='meadow') {
+      // Положение привязано к миру. Запас за краем скрывает перенос частицы.
+      const wrap=(v:number,size:number)=>((v%(size+48)+size+48)%(size+48))-24;
+      for (let i=0;i<38;i++) {
+        const a=i*13.9+tick*(.55+.13*(i%5));
+        const fx=wrap(i*.618034*(w+48)-p.x*k+Math.cos(a)*12,w);
+        const fy=wrap(i*.414214*(h+48)-p.y*k*sin+Math.sin(a*1.3)*8,h);
+        const r=6+i%9;
+        g.globalAlpha=.12+.76*(.5+.5*Math.sin(a*1.9))**2;
+        g.drawImage(this.mote,fx-r,fy-r,2*r,2*r);
+      }
+    } else for (let i=0;i<(snow?110:46);i++) {
       const a=i*73.9+tick;
       g.globalAlpha=.35+.33*Math.sin(a);
       g.fillRect(((i*381.39+Math.cos(a)*8-tick*(snow?27:4))%w+w)%w,((i*97.3+tick*(snow?51:-6))%h+h)%h,1.6,snow?3:1.6);

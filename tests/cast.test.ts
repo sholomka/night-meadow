@@ -30,6 +30,34 @@ function monster(kind: Enemy['kind']): Enemy {
 }
 
 describe('3D cast', () => {
+  it('keeps the mage cloak moving and the glowing crystal clear of the face at every tier', () => {
+    const state = createGame();
+    state.heroId = 'mage';
+    const render = (run: number) => capture(emit => heroModel(emit, state, 0, run));
+    for (const rank of [1, 3, 6, 9, 12]) {
+      state.heroRank = rank;
+      for (const facing of [-1, 1] as const) {
+        state.player.facing = facing;
+        state.time = 0;
+        const idle = render(0);
+        const running = render(1);
+        state.time = 0.6;
+        const breathing = render(0);
+        const cloak = (parts: Part[]) => parts.filter(p => p[0] === 'gem' && p[1] === 0x121939).map(p => p[9] ?? 0);
+        expect(cloak(idle)).toHaveLength(2);
+        expect(cloak(breathing)).not.toEqual(cloak(idle));
+        expect(Math.min(...cloak(running))).toBeGreaterThan(Math.max(...cloak(idle)));
+        for (const parts of [idle, running, breathing]) {
+          expect(parts.length).toBeLessThan(100);
+          const crystal = parts.find(p => p[0] === 'gem' && p[1] === 0x27ecff && p[5] >= 5);
+          expect(crystal).toBeDefined();
+          expect((crystal![2] - state.player.x)*facing).toBeGreaterThan(20);
+          expect(crystal![11]).toBeGreaterThan(0.7);
+        }
+      }
+    }
+  });
+
   for (const { id } of HEROES) {
     it(`animates ${id} and adds gear at every appearance tier`, () => {
       const state = createGame();
