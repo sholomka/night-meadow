@@ -65,6 +65,20 @@ try {
     const delta=road.reduce((s,v,i)=>s+Math.abs(v-shifted[i]),0)/road.length;
     if(delta>6 || new Set(road).size<24) throw Error('Paving lost world coordinates');
     if(lit.reduce((s,v,i)=>s+(i%4===0?v-road[i]:0),0)<32*16*15) throw Error('No lantern light');
+    // Один и тот же объект над ручьём меняет только цвет. В выборке виден лишь его зеркальный образ.
+    function reflectedRed(color,quality) {
+      gpu.begin(192,0,160,170);
+      gpu.emit('box',color,192,32,-29,14,12,8);
+      gpu.render('marsh',2.3,160,120,quality);
+      const patch=new Uint8Array(16*10*4);
+      ctx.readPixels(152,101,16,10,ctx.RGBA,ctx.UNSIGNED_BYTE,patch);
+      if(ctx.getError()!==ctx.NO_ERROR) throw Error('Failed to sample water');
+      return patch.reduce((sum,v,i)=>sum+(i%4===0?v:0),0)/160;
+    }
+    for(const mode of ['3d','3d-high','3d-lite']) {
+      const red=reflectedRed(0xff0000,mode)-reflectedRed(0x0000ff,mode);
+      if(mode==='3d-lite'?red!==0:red<10) throw Error('Unexpected reflection in '+mode+': '+red);
+    }
     // Время освещения фиксировано. Разницу дают только сетки, позы и их тени.
     function renderPose(model, scale, facing, action) {
       gpu.begin(0,0,100,100);

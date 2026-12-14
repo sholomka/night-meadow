@@ -21,7 +21,9 @@ mat4 bone(float index) {
 out vec3 texCoord;
 uniform vec2 extent;
 uniform vec2 sunExtent;
+uniform vec2 shadowOffset;
 uniform bool shadowPass;
+uniform bool reflected;
 uniform bool foliage;
 uniform float time;
 out vec3 surface;
@@ -67,8 +69,9 @@ void main() {
     material=tint;
   }
   localPos=p;
-  vec3 sun=vec3((p.xz+vec2(.65,.55)*p.y)/sunExtent, -p.y/512.);
+  vec3 sun=vec3((p.xz+shadowOffset+vec2(.65,.55)*p.y)/sunExtent, -p.y/512.);
   shadowCoord=sun*.5+.5;
+  if(reflected) p.y=-p.y;
   gl_Position=shadowPass ? vec4(sun,1.) :
     vec4(p.x/extent.x,(p.y*.66913-p.z*.743145-14.)/extent.y, -(p.y*.743145+p.z*.66913)/4096.,1.);
 }`;
@@ -76,6 +79,19 @@ void main() {
 export const depth = `#version 300 es
 precision highp float;
 void main() {}`;
+
+// В отражении достаточно силуэтов, цвета и свечения без повторного расчёта освещения.
+export const mirror = `#version 300 es
+precision highp float;
+in vec3 localPos;
+in vec3 worldNormal;
+in vec4 material;
+out vec4 pixel;
+void main() {
+  if(material.a<0. || localPos.y<0.) discard;
+  float light=max(0.,dot(normalize(worldNormal),normalize(vec3(-.65,1.,-.55))));
+  pixel=vec4(material.rgb*(.46+.47*light+material.a),1.);
+}`;
 
 export const fragment = `#version 300 es
 precision highp float;
@@ -88,6 +104,10 @@ in vec4 material;
 in vec3 shadowCoord;
 uniform sampler2DShadow sunMap;
 uniform highp sampler2DArray fabrics;
+uniform highp sampler2DArray terrain;
+uniform sampler2D reflection;
+uniform bool detailed;
+uniform float flood;
 uniform bool skinned;
 in vec3 texCoord;
 uniform vec2 origin;
@@ -100,6 +120,7 @@ uniform vec4 spells[5];
 uniform int spellCount;
 uniform bool meadow;
 uniform bool timber;
+uniform bool masonry;
 out vec4 pixel;
 
 float hash(vec2 p) {
@@ -169,10 +190,38 @@ vec3 clearing(vec2 uv, float cloud) {
 float lightMask() {
   vec3 sc=shadowCoord;
   sc.z-=.002;
-  vec2 d=.58/vec2(textureSize(sunMap,0));
-  return .25*(texture(sunMap,sc+vec3(d,0)) + texture(sunMap,sc-vec3(d,0))
+  vec2 d=(detailed?.87:.58)/vec2(textureSize(sunMap,0));
+  float mask=.25*(texture(sunMap,sc+vec3(d,0)) + texture(sunMap,sc-vec3(d,0))
               +texture(sunMap,sc+vec3(d.x,-d.y,0))+texture(sunMap,sc+vec3(-d.x,d.y,0)));
+  if(detailed && material.a<0.) {
+    vec3 dx=vec3(d.x*2.,0.,0.), dy=vec3(0.,d.y*2.,0.);
+    float fringe=texture(sunMap,sc+dx)+texture(sunMap,sc-dx)+texture(sunMap,sc+dy)+texture(sunMap,sc-dy);
+    mask=mask*.6+fringe*.1;
+  }
+  return mask;
 }
+// Русло проходит сбоку от стартового круга. Шум берегов привязан к миру.
+float shore(vec2 uv) {
+  float bend=uv.x+sin(uv.y*.011)*44.+sin(uv.y*.028)*13.;
+  float stream=abs(mod(bend+103.,590.)-295.)/116.;
+  float bank=noise(uv*.017)*.32+noise(uv*.069)*.125+noise(uv*.23)*.04;
+  float channel=stream+bank+flood-.57;
+  return max(channel,(119.-length(uv))*.055);
+}
+
+// Несколько срезов вдоль луча камеры. Низкая дымка огибает верхушки и рассеивается у героя.
+float valleyMist(vec2 uv,float height) {
+  vec2 drift=time*vec2(.024,-.009);
+  float density=0.;
+  for(int i=0;i<3;i++) {
+    float h=9.+float(i)*17.;
+    vec2 sampleAt=uv+vec2(0.,(h-height)*.9004);
+    float fog=noise(sampleAt*vec2(.008,.016)+drift+float(i)*4.37);
+    density+=smoothstep(.38,.88,fog)*smoothstep(-9.,9.,h-height)*(1.-h*.014);
+  }
+  return density;
+}
+
 void main() {
   vec3 p=localPos;
   vec2 uv=origin+p.xz;
@@ -199,6 +248,17 @@ void main() {
   } else if(timber) {
     float grain=noise(vec2(surface.x+surface.z,surface.y*.14));
     albedo*=1.+(grain-.5)*.94;
+  } else if(masonry && !land && material.a==0.) {
+    // Проекция по трём осям сохраняет рисунок трещин на своде и боковых гранях.
+    vec3 weights=n*n;
+    vec3 pos=vec3(uv.x,p.y,uv.y)/93.;
+    vec4 stonework=texture(terrain,vec3(pos.zy,2.))*weights.x
+                  +texture(terrain,vec3(pos.xz,2.))*weights.y
+                  +texture(terrain,vec3(pos.xy,2.))*weights.z;
+    float lichen=noise(uv*.12+p.y*.08);
+    albedo*=clamp(.79+(stonework.r-.5)*1.95+.19*lichen,.38,1.32);
+    albedo=mix(albedo,ground*.75,smoothstep(.57,.84,lichen)*.58*max(n.y,0.));
+    gloss=.15;
   } else if(meadow && !land) {
     gloss=smoothstep(.45,.9,albedo.r)*smoothstep(.1,.45,albedo.r-albedo.b)*.52;
   } else if(land) {
@@ -217,17 +277,51 @@ void main() {
     float seal=max(1.-smoothstep(.3,1.4,cut),runes*(1.-smoothstep(2.,3.,abs(r-92.))));
     albedo+=vec3(.14,.28,.29)*seal*smoothstep(.25,.55,patchiness);
   }
+  float water=0.;
+  vec2 ripple=vec2(0.);
+  if(land) {
+    float bank=shore(uv);
+    water=1.-smoothstep(.447,.54,bank);
+    float track=abs(uv.x+sin(uv.y*.013)*47.+sin(uv.y*.031)*8.);
+    float paving=max(1.-smoothstep(19.,48.,track),1.-smoothstep(10.,15.,abs(length(uv)-91.)));
+    float grass=smoothstep(.29,.64,noise(uv*.029))*(1.-paving);
+    vec2 st=uv/141.;
+    vec4 texel=mix(texture(terrain,vec3(st,1.)),texture(terrain,vec3(st,0.)),grass);
+    texel=mix(texel,texture(terrain,vec3(st*1.45,2.)),paving);
+    albedo*=mix(vec3(1.),texel.rgb*2.,.84);
+    vec2 slope=vec2(dFdx(texel.a),-dFdy(texel.a));
+    n=normalize(n+vec3(slope.x,0.,slope.y)*1.5);
+    float wet=1.-smoothstep(.51,.68,bank);
+    albedo*=1.-wet*.34;
+    gloss+=wet*.37;
+    if(water>0.) {
+      vec2 wave=uv*vec2(.067,.18);
+      wave.y+=.62*sin(uv.x*.082+time*.79)+.23*sin(uv.x*.23-time);
+      ripple=vec2(noise(wave+time*.34),noise(wave*1.73-time*.47))-.5;
+      n=normalize(mix(n,vec3(ripple.x*.27,1.,ripple.y*.36),water));
+      albedo=mix(albedo,ground*vec3(.21,.41,.53),water);
+      gloss=mix(gloss,.95,water);
+    }
+  }
   vec3 sunDir=normalize(vec3(-.65,1.,-.55));
   float visibility=lightMask();
   float sun=visibility*max(0.,dot(n,sunDir));
   vec3 viewDir=vec3(0.,.743145,.66913);
   float edge=pow(1.-clamp(dot(viewDir,n),0.,1.),3.);
   vec3 col=albedo*(vec3(.38,.41,.54)+vec3(.69,.85,1.05)*sun+.14*n.y);
-  if(meadow || skinned) {
+  if(meadow || skinned || land) {
     float highlight=max(0.,dot(n,normalize(sunDir+viewDir)));
     col+=vec3(.58,.8,1.)*gloss*visibility*pow(highlight,42.);
     if(foliage) col+=albedo*vec3(.35,.52,.24)*visibility*(1.-sun);
     if(!land) col*=.67+.33*smoothstep(0.,12.,p.y);
+  }
+  if(water>0.) {
+    vec2 projected=vec2(p.x,-p.z*.743145-14.)+ripple*vec2(3.,7.);
+    vec4 reflected=detailed?textureLod(reflection,.5+.5*projected/extent,0.):vec4(0.);
+    vec3 sky=mist*(.34+.42*cloud)+vec3(.33,.56,.67)*smoothstep(.34,.49,ripple.y);
+    vec3 lake=sky*(1.-reflected.a)+reflected.rgb;
+    col+=lake*water*(.38+.28*visibility);
+    col+=vec3(.24,.45,.48)*water*(1.-water)*(.8+ripple.x);
   }
   col+=mist*edge*(land ? .02 : .43);
   vec3 toHero=vec3(0.,65.,28.)-p;
@@ -268,7 +362,7 @@ void main() {
     float facet=.7+.45*max(0.,dot(n,sunDir))+.45*edge;
     col*=mix(1.,facet,glow);
   }
-  if(meadow) {
+  if(land || meadow) {
     // Подсветка контура со стороны луны и мягкая тень у ног.
     float contact=exp(-dot(p.xz,p.xz*vec2(.004,.009)));
     if(land) col*=1.-.54*contact;
@@ -282,7 +376,11 @@ void main() {
   float horizon=smoothstep(.1,1.35,-p.z*.743145/extent.y);
   float fade=smoothstep(.24,1.55,length(p.xz*vec2(1.,.743145)/extent));
   col=mix(col,mist,.08*cloud+(.18+.35*cloud)*horizon);
-  if(meadow) {
+  if(detailed) {
+    float haze=valleyMist(uv,p.y)*smoothstep(36.,205.,length(p.xz));
+    col=mix(col,mist*(.85+.53*visibility),haze*(.13+.16*horizon)*(1.-glow));
+  }
+  if(meadow || detailed) {
     float ray=uv.x-(uv.y-p.y*.9)*.54;
     float shafts=noise(vec2(ray*.016,time*.022));
     col+=vec3(.22,.32,.38)*smoothstep(.46,.93,shafts)*(.13+.87*horizon)*cloud;

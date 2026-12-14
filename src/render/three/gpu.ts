@@ -1,5 +1,7 @@
 import { mesh, shapes, type Shape } from './geometry';
-import { vertex, depth, fragment } from './shaders';
+import { vertex, depth, fragment, mirror } from './shaders';
+import { terrainPixels } from './terrain';
+import type { Quality } from './quality';
 import { SkinBuffer } from './skin-buffer';
 import type { ChapterId } from '../../core/campaign';
 
@@ -51,12 +53,17 @@ class Batch {
   }
 }
 
-/** Два прохода с одними буферами экземпляров: карта глубины луны и цветной кадр. */
+const flood = {meadow:.52, marsh:.38, ruins:.61, peaks:.57};
+const mirrorSize=384;
+
+/** Одна поза на все проходы: тень, отражение и основной кадр. */
 export class WorldGPU {
   readonly skins:SkinBuffer;
   private batches = {} as Record<Shape,Batch>;
   private color: WebGLProgram;
   private shadow: WebGLProgram;
+  private mirror: WebGLProgram;
+  private pool: WebGLFramebuffer;
   private map: WebGLTexture;
   private fb: WebGLFramebuffer;
   private resolution: number;
@@ -70,11 +77,32 @@ export class WorldGPU {
   constructor(private gl: GL) {
     this.color = program(gl,fragment);
     this.shadow = program(gl,depth);
+    this.mirror = program(gl,mirror);
     this.skins=new SkinBuffer(gl);
-    for (const program of [this.color, this.shadow]) {
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,256,256,3,0,gl.RGBA,gl.UNSIGNED_BYTE,terrainPixels(256));
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.activeTexture(gl.TEXTURE4);
+    const water=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,water);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,mirrorSize,mirrorSize);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+    this.pool=gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.pool);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,water,0);
+    const depthBuffer=gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depthBuffer);
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,mirrorSize,mirrorSize);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depthBuffer);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Reflection buffer unavailable');
+    gl.activeTexture(gl.TEXTURE0);
+    for (const program of [this.color, this.shadow,this.mirror]) {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
       names.push('skinned','firstRow','poses','fabrics');
       names.push('spells[0]','spellCount');
+      names.push('terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -134,7 +162,7 @@ export class WorldGPU {
     }
   };
 
-  render(chapter:ChapterId,time:number,width:number,height:number) {
+  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d') {
     const gl=this.gl, size=this.resolution;
     this.skins.prepare();
     for (const shape of shapes) {
@@ -143,22 +171,33 @@ export class WorldGPU {
       gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);
       gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STREAM_DRAW,0,b.count*stride);
     }
-    for (const shadows of [true,false]) {
-      const p=shadows?this.shadow:this.color;
-      gl.frontFace(shadows?gl.CW:gl.CCW);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,shadows?this.fb:null);
-      gl.viewport(0,0,shadows?size:gl.drawingBufferWidth,shadows?size:gl.drawingBufferHeight);
+    for (const p of [this.shadow,this.mirror,this.color]) {
+      const shadows=p===this.shadow, reflected=p===this.mirror;
+      if(reflected && quality==='3d-lite') continue;
+      gl.frontFace(shadows||reflected?gl.CW:gl.CCW);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,shadows?this.fb:reflected?this.pool:null);
+      const side=shadows?size:reflected?mirrorSize:0;
+      gl.viewport(0,0,side||gl.drawingBufferWidth,side||gl.drawingBufferHeight);
+      if(!shadows) gl.clearColor(0,0,0,reflected?0:1);
       gl.clear(shadows?gl.DEPTH_BUFFER_BIT:gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(p);
       const uniforms=this.uniforms.get(p)!;
       const loc=(s:string)=>uniforms.get(s) ?? null;
       gl.uniform1i(loc('shadowPass'),shadows?1:0);
+      gl.uniform1i(loc('reflected'),reflected?1:0);
       gl.uniform1i(loc('poses'),2);
       gl.uniform2f(loc('extent'),width,height);
       gl.uniform2f(loc('sunExtent'),width+130,height/.743145+130);
+      // Привязка сетки карты теней к миру убирает дрожание при движении камеры.
+      const dx=2*(width+130)/size, dz=2*(height/.743145+130)/size;
+      gl.uniform2f(loc('shadowOffset'),this.x-Math.round(this.x/dx)*dx,this.z-Math.round(this.z/dz)*dz);
       gl.bindTexture(gl.TEXTURE_2D,shadows?null:this.map);
       gl.uniform1f(loc('time'),time);
-      if (!shadows) {
+      if (p===this.color) {
+        gl.uniform1i(loc('terrain'),3);
+        gl.uniform1i(loc('reflection'),4);
+        gl.uniform1i(loc('detailed'),quality==='3d-lite'?0:1);
+        gl.uniform1f(loc('flood'),flood[chapter]);
         gl.uniform1i(loc('fabrics'),1);
         gl.uniform2f(loc('origin'),this.x,this.z);
         gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
@@ -176,11 +215,12 @@ export class WorldGPU {
         gl.bindVertexArray(b.vao);
         gl.uniform1i(loc('foliage'),shape==='foliage'?1:0);
         if(!shadows) gl.uniform1i(loc('timber'),shape==='timber'?1:0);
+        if(p===this.color) gl.uniform1i(loc('masonry'),shape==='box'||shape==='drum'||shape==='rock'?1:0);
         if (shape==='foliage') gl.disable(gl.CULL_FACE);
         gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.count);
         if (shape==='foliage') gl.enable(gl.CULL_FACE);
       }
-      this.skins.draw(loc,shadows);
+      if(!reflected || quality==='3d-high') this.skins.draw(loc,shadows||reflected);
     }
     gl.bindVertexArray(null);
   }
