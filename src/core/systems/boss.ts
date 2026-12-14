@@ -35,7 +35,8 @@ export function updateBossShooting(state: GameState, dt: number, events: GameEve
     if (e.dead || e.kind !== 'boss') continue;
     e.shotTimer = (e.shotTimer ?? pattern.cooldown) - dt;
     if (e.shotTimer > 0) continue;
-    e.shotTimer += pattern.cooldown;
+    const enraged = e.hp <= e.maxHp * BOSS.enrageHpFraction;
+    e.shotTimer += pattern.cooldown * (enraged ? BOSS.enrageCooldownMultiplier : 1);
 
     const aim = Math.atan2(p.y - e.y, p.x - e.x);
     for (const offset of pattern.angles) {

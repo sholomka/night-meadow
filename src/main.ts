@@ -2,7 +2,7 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
-import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES } from './core/config';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
   awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
@@ -535,10 +535,21 @@ function finishRun(s: GameState): void {
 }
 
 const evolutionStatus = $('ev');
+const waveStatus = $('wave');
 const xpBar = document.querySelector<HTMLElement>('.bar.xp')!;
 let lastLevel = 1;
 
 function updateHud(s: GameState): void {
+  const wave = wavePace(s.time);
+  waveStatus.hidden = s.phase !== 'playing' || wave.phase === 'normal';
+  if (!waveStatus.hidden) {
+    const label = wave.phase === 'warning' ? 'Rush in' : wave.phase === 'rush' ? 'Enemy rush' : 'Regroup';
+    const text = `${label} ${wave.seconds}s`;
+    if (waveStatus.textContent !== text) {
+      waveStatus.dataset.phase = wave.phase;
+      waveStatus.textContent = text;
+    }
+  }
   const evolved = hasLunarEvolution(s);
   if (evolutionStatus.hidden === evolved) {
     evolutionStatus.hidden = !evolved;

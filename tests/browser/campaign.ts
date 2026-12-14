@@ -95,7 +95,7 @@ try {
     // Новая кампания: открыт только первый уровень.
     check(node('marsh-1').disabled && node('meadow-2').disabled, 'Дальние уровни закрыты');
     check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
-    check($('#levelCard .lc-goal').textContent === 'Survive 2:30', 'Карточка показывает цель первого уровня');
+    check($('#levelCard .lc-goal').textContent === 'Survive 4:00', 'Карточка показывает цель первого уровня');
     check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
     check(document.querySelectorAll('#worldMap .wm-region[data-state="hidden"]').length === 3, 'Три неоткрытые локации скрыты туманом');
     check(document.querySelectorAll('#worldMap .wm-fog').length === 3, 'Над неоткрытыми локациями лежит туман');
@@ -109,6 +109,11 @@ try {
     await frame();
     await frame();
     check(game.time > 0, 'После заставки уровень идёт');
+    for (const [time, label] of [[35, 'Rush in'], [45, 'Enemy rush'], [60, 'Regroup']] as const) {
+      game.time = time;
+      await frame();
+      check(!$('#wave').hidden && $('#wave').textContent?.startsWith(label) === true, 'Нет подсказки ' + label);
+    }
     await win(1);
     check(litStars() === 3, 'Полное здоровье даёт три звезды');
     check(saved()['meadow-1'] === 3, 'Звёзды уровня сохраняются');

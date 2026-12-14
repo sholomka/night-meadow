@@ -9,6 +9,21 @@ if (goal.type !== 'boss') throw new Error('Expected boss goal');
 const spawnTime = goal.spawnAt;
 
 describe('Страж поляны (Босс)', () => {
+  it('после потери половины здоровья босс сокращает паузу между залпами', () => {
+    const state = createGame({ levelId: 'meadow-3', seed: 42 });
+    state.time = spawnTime;
+    const idle = { moveX: 0, moveY: 0 };
+    step(state, idle, 0);
+    const boss = state.enemies.find(e => e.kind === 'boss')!;
+    boss.shotTimer = 0;
+    step(state, idle, 0);
+    expect(boss.shotTimer).toBe(BOSS_BY_CHAPTER.meadow.cooldown);
+    boss.hp = boss.maxHp / 2;
+    boss.shotTimer = 0;
+    step(state, idle, 0);
+    expect(boss.shotTimer).toBeCloseTo(BOSS_BY_CHAPTER.meadow.cooldown * BOSS.enrageCooldownMultiplier);
+  });
+
   it('отсутствует в обычном пуле врагов', () => {
     for (const time of [0, 60, 180, 360, 540, 1000]) {
       const pool = enemyPool(time);

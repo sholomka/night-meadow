@@ -61,13 +61,16 @@ export const BOSS = {
   projectileLife: 4,
   projectileRadius: 8,
   projectileDamage: 12,
+  enrageHpFraction: 0.5,
+  enrageCooldownMultiplier: 0.65,
+  reinforcementRate: 0.55,
 } as const;
 
 export const BOSS_BY_CHAPTER = {
-  meadow: { hp: 55, cooldown: 2.6, angles: [0], speed: 150 },
-  marsh: { hp: 70, cooldown: 3.2, angles: [-0.18, 0.18], speed: 135 },
-  ruins: { hp: 75, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
-  peaks: { hp: 100, cooldown: 3.4, angles: [-0.24, -0.08, 0.08, 0.24], speed: 175 },
+  meadow: { hp: 180, cooldown: 2.6, angles: [0], speed: 150 },
+  marsh: { hp: 220, cooldown: 3.2, angles: [-0.18, 0.18], speed: 135 },
+  ruins: { hp: 260, cooldown: 3.8, angles: [-0.35, 0, 0.35], speed: 125 },
+  peaks: { hp: 320, cooldown: 3.4, angles: [-0.24, -0.08, 0.08, 0.24], speed: 175 },
 } as const;
 
 export const GHOST_MOVEMENT = {
@@ -128,6 +131,22 @@ export const LUNAR_EVOLUTION = {
 
 /** Пауза между появлениями врагов: со временем короче. */
 export const spawnInterval = (t: number): number => Math.max(0.25, 0.85 - t / 500);
+
+const WAVE = { period: 60, rushAt: 40, warning: 5, ramp: 5, recovery: 12, fullPowerAt: 210 };
+
+/** Последние 20 секунд минуты — натиск, затем передышка для сбора кристаллов. */
+export function wavePace(time: number) {
+  const second = time % WAVE.period;
+  if (time >= WAVE.period && second < WAVE.recovery) {
+    return { phase: 'recovery', spawnRate: 0.45, speed: 1, seconds: Math.ceil(WAVE.recovery - second) };
+  }
+  const untilRush = WAVE.rushAt - second;
+  if (untilRush > 0) {
+    return { phase: untilRush <= WAVE.warning ? 'warning' : 'normal', spawnRate: 1, speed: 1, seconds: Math.ceil(untilRush) };
+  }
+  const strength = Math.min(1, -untilRush / WAVE.ramp) * Math.min(1, (time + 30) / (WAVE.fullPowerAt + 30));
+  return { phase: 'rush', spawnRate: 1 + 0.5 * strength, speed: 1 + 0.5 * strength, seconds: Math.ceil(WAVE.period - second) };
+}
 
 /** Вероятность, что вместе с врагом появится ещё один. */
 export const extraSpawnChance = (t: number): number => (t > 30 ? 0.3 : 0);
