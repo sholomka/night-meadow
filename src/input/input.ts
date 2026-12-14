@@ -89,8 +89,20 @@ export class InputController {
       if (dir) this.held.delete(dir);
     });
     addEventListener('blur', () => this.clear());
+    addEventListener('pagehide', () => this.clear());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.clear();
+    });
+    matchMedia('(orientation: portrait)').addEventListener('change', () => this.clear());
+
+    // У панелей своя прокрутка. Не передаём жест глобальному блокировщику поля в main.ts.
+    surface.addEventListener('touchmove', (e) => {
+      if (e.target instanceof Element && e.target.closest('.over.on')) e.stopPropagation();
+    }, { passive: true });
 
     surface.addEventListener('pointerdown', (e) => {
+      // Второй палец может нажимать кнопки, но не перехватывает движение.
+      if (this.active || e.button !== 0) return;
       if (e.target !== surface && !(e.target instanceof HTMLCanvasElement)) return;
       const r = surface.getBoundingClientRect();
       const x = e.clientX - r.left;
@@ -119,6 +131,7 @@ export class InputController {
     };
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
+    surface.addEventListener('lostpointercapture', end);
   }
 
   read(): Input {
@@ -139,6 +152,10 @@ export class InputController {
 
   clear(): void {
     this.held.clear();
+    const pointer = this.active?.pointerId;
     this.active = null;
+    if (pointer !== undefined && this.surface.hasPointerCapture(pointer)) {
+      this.surface.releasePointerCapture(pointer);
+    }
   }
 }

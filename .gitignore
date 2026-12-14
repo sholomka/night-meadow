@@ -7,3 +7,10 @@ coverage/
 
 # Логи и ответы агентов из scripts/
 .agent-logs/
+
+android/*.jks
+android/*.keystore
+android/app/*.jks
+android/app/*.keystore
+ios/**/*.xcuserstate
+*.ipa

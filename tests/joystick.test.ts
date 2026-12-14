@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { followJoystick, type Joystick } from '../src/input/input';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clampJoystick, fixedJoystickBase, followJoystick, inFixedZone, InputController, type Joystick } from '../src/input/input';
 
 const stick = (dx: number, dy: number): Joystick => ({ x0: 100, y0: 100, dx, dy, pointerId: 1 });
 
@@ -29,8 +29,6 @@ describe('followJoystick', () => {
   });
 });
 
-import { clampJoystick, fixedJoystickBase, inFixedZone } from '../src/input/input';
-
 describe('фиксированный джойстик', () => {
   it('стоит в левом нижнем углу поля', () => {
     const b = fixedJoystickBase(400, 700, 56);
@@ -55,5 +53,49 @@ describe('фиксированный джойстик', () => {
     const j = { x0: 84, y0: 616, dx: 200, dy: 0, pointerId: 1 };
     clampJoystick(j, 56);
     expect(j).toMatchObject({ x0: 84, y0: 616, dx: 56, dy: 0 });
+  });
+});
+
+describe('InputController', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function setup() {
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    const orientation = new EventTarget();
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    vi.stubGlobal('matchMedia', () => orientation);
+    const captured = new Set<number>();
+    const surface = Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      setPointerCapture: (id: number) => captured.add(id),
+      hasPointerCapture: (id: number) => captured.has(id),
+      releasePointerCapture: (id: number) => captured.delete(id),
+    });
+    const input = new InputController(surface as unknown as HTMLElement);
+    const pointer = (type: string, pointerId: number, clientX: number) =>
+      surface.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY: 100, button: 0 }));
+    pointer('pointerdown', 1, 100);
+    pointer('pointermove', 1, 160);
+    return { input, pointer, page, captured, orientation };
+  }
+
+  it('второй палец не перехватывает движение', () => {
+    const { input, pointer } = setup();
+    pointer('pointerdown', 2, 200);
+    pointer('pointermove', 2, 100);
+    pointer('pointerup', 2, 100);
+    expect(input.read()).toEqual({ moveX: 1, moveY: 0 });
+    pointer('lostpointercapture', 1, 160);
+    expect(input.joystick).toBeNull();
+  });
+
+  it.each(['visibilitychange', 'pagehide', 'blur', 'change'])('сбрасывает ввод при %s', (type) => {
+    const { input, page, captured, orientation } = setup();
+    page.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
+    page.hidden = true;
+    (type === 'change' ? orientation : page).dispatchEvent(new Event(type));
+    expect(captured.size).toBe(0);
+    expect(input.read()).toEqual({ moveX: 0, moveY: 0 });
   });
 });

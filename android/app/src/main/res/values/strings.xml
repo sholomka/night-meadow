@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Night Meadow</string>
+    <string name="title_activity_main">Night Meadow</string>
+    <string name="package_name">com.sholomka.nightmeadow</string>
+    <string name="custom_url_scheme">com.sholomka.nightmeadow</string>
+</resources>
