@@ -1,4 +1,5 @@
 import { materialLayers } from './materials';
+import type { Motion } from './combat-motion';
 import { skinMatrices, type Skin } from './skeleton';
 
 type GL = WebGL2RenderingContext;
@@ -28,8 +29,8 @@ interface Batch {
   rows:Float32Array[];
 }
 
-// Строка текстуры содержит две записи для положения и до 30 матриц костей.
-const width=2+30*4, stride=width*4;
+// Три записи для положения, наклона и распада, затем до 30 матриц костей.
+const width=3+30*4, stride=width*4;
 export class SkinBuffer {
   private meshes=new Map<Skin,Batch>();
   private palette:WebGLTexture;
@@ -62,7 +63,7 @@ export class SkinBuffer {
     for (const batch of this.meshes.values()) batch.instances=0;
   }
 
-  add(model:Skin, angles:Float32Array, x:number,z:number,scale:number,yaw:number,mirror:number,flash:number) {
+  add(model:Skin, angles:Float32Array, x:number,z:number,scale:number,yaw:number,mirror:number,flash:number,motion?:Motion) {
     let b=this.meshes.get(model);
     if(!b) {
       b={vao:upload(this.gl,model),count:model.indices.length,instances:0,first:0,mirror,rows:[]};
@@ -73,7 +74,9 @@ export class SkinBuffer {
     const row=b.rows[b.instances++]??=new Float32Array(stride);
     row[0]=x; row[1]=z; row[2]=scale; row[3]=flash;
     row[4]=mirror; row[5]=yaw;
-    skinMatrices(model.bones,angles,row,8);
+    row[8]=motion?.pitch??0; row[9]=motion?.roll??0;
+    row[10]=motion?.lift??0; row[11]=motion?.dissolve??0;
+    skinMatrices(model.bones,angles,row,12);
     this.used++;
   }
 

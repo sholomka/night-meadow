@@ -64,6 +64,9 @@ export interface Enemy extends Vec {
   knockback?: { vx: number; vy: number };
   /** Пауза перед следующим выстрелом; есть только у босса. */
   shotTimer?: number;
+  bossPhase?: 1 | 2 | 3;
+  hazardTimer?: number;
+  hazards?: Array<{ x: number; y: number; radius: number; remaining: number; duration: number }>;
   /** Элитный враг: крупнее, крепче, роняет сундук. */
   elite?: boolean;
   /** Летучая мышь роя: летит по прямой с этой скоростью и не преследует героя. */
@@ -122,6 +125,7 @@ export interface GameState {
   levelId: LevelId;
   objective: Objective;
   heroId: HeroId;
+  charge: number;
   time: number;
   phase: Phase;
   player: Player;
@@ -154,14 +158,16 @@ export interface GameState {
 
 /** Направление движения от -1 до 1 по каждой оси. */
 export interface Input {
+  ultimate?: boolean;
   moveX: number;
   moveY: number;
 }
 
 /** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
 export type GameEvent =
+  | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'enemyHit'; x: number; y: number; amount: number }
-  | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind }
+  | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; radius?: number; phase?: number }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }
   | { type: 'gameOver' }
@@ -174,6 +180,8 @@ export type GameEvent =
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */
   | { type: 'bossSpawn'; x: number; y: number }
+  | { type: 'bossPhase'; phase: 2 | 3 }
+  | { type: 'bossImpact'; x: number; y: number; radius: number }
   /** Страж поляны выстрелил медленным снарядом. */
   | { type: 'bossShot'; x: number; y: number }
   | { type: 'fireRing'; x: number; y: number; maxRadius: number; evolved: boolean }

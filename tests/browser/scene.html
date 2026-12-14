@@ -9,6 +9,9 @@ import { archmage } from '/src/render/three/archmage.ts';
 import { guardian } from '/src/render/three/guardian.ts';
 import { createGame } from '/src/core/game.ts';
 import { spawnEnemy } from '/src/core/systems/spawning.ts';
+import { damageEnemy } from '/src/core/systems/combat.ts';
+import { updateBossShooting } from '/src/core/systems/boss.ts';
+import { ULTIMATES } from '/src/core/systems/ultimate.ts';
 import { reportBrowserResult } from './report-result.ts';
 const params=new URLSearchParams(location.search);
 const shot=params.has('shot');
@@ -34,7 +37,7 @@ try {
       if(n===4)e.elite=true;
       state.gems.push({x:Math.sin(a)*r*.83,y:Math.cos(a)*r*.72,collected:false,value:2});
     }
-    spawnEnemy(state,'boss',{x:120,y:-82});
+    const boss=spawnEnemy(state,'boss',{x:120,y:-82});
     state.projectiles.push({x:37,y:-14,vx:360,vy:-120});
     scene.reset(state);
     const before=JSON.stringify(state);
@@ -44,6 +47,28 @@ try {
     gl.readPixels(Math.floor(canvas.width/2)-32,Math.floor(canvas.height/2)-32,64,64,gl.RGBA,gl.UNSIGNED_BYTE,data);
     if(gl.getError()!==gl.NO_ERROR || new Set(data).size<32) throw Error('Empty frame for '+chapter);
     samples.add(data.reduce((s,v)=>s+v,0));
+    if(!shot) {
+      const events=[];
+      damageEnemy(state,boss,boss.maxHp*.72,events);
+      damageEnemy(state,state.enemies[0],999,events);
+      updateBossShooting(state,.01,events);
+      events.push({type:'ultimate',hero:state.heroId,x:0,y:0,radius:ULTIMATES[state.heroId].radius});
+      scene.handleEvents(events);
+      state.time+=.06;
+      scene.updateEffects(.06);
+      scene.draw(state,null,50);
+      state.time+=.1;
+      scene.updateEffects(.1);
+      const snapshot=JSON.stringify(state);
+      scene.draw(state,null,50);
+      if(gl.getError()!==gl.NO_ERROR || JSON.stringify(state)!==snapshot) throw Error('Combat frame failed '+chapter);
+      const hud=document.querySelector('#hud');
+      const ctx=hud.getContext('2d');
+      const pixels=ctx.getImageData(0,0,hud.width,hud.height).data;
+      let red=0;
+      for(let j=0;j<pixels.length;j+=4) if(pixels[j]>230 && pixels[j+1]<110 && pixels[j+2]<100 && pixels[j+3]>190) red++;
+      if(red<180) throw Error('Missing hazard outlines '+chapter);
+    }
   }
   if(!shot && samples.size!==4) throw Error('Identical scenes');
   if(!shot) {

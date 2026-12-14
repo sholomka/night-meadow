@@ -1,4 +1,6 @@
-import type { GameEvent, GameState, Vec } from '../../core/types';
+import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
+import { CombatEffects } from '../combat-effects';
+import { CombatMotion, falling } from './combat-motion';
 import { BOSS_NAMES, ENEMIES } from '../../core/config';
 import { orbitBladePosition } from '../../core/systems/weapons';
 import type { Joystick } from '../../input/input';
@@ -43,6 +45,7 @@ export function camera(width:number,height:number) {
 
 /** Отдельный прозрачный холст сохраняет резкость текста при ограниченном разрешении 3D. */
 export class Scene {
+  private combat = new CombatEffects();
   quality:Quality='3d';
   private gpu:WorldGPU;
   private g:CanvasRenderingContext2D;
@@ -63,6 +66,7 @@ export class Scene {
   private heroes=new Map<string,Skin>();
   private monsters=new Map<string,Skin>();
   private crowd=new Crowd();
+  private motion=new CombatMotion();
   private slam=0;
   private gesture=0;
   constructor(private canvas:HTMLCanvasElement, overlay:HTMLCanvasElement) {
@@ -89,6 +93,8 @@ export class Scene {
   reset(s:GameState) {
     this.lastFrame=-1;
     this.effects=[];
+    this.combat.reset();
+    this.motion.clear();
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
     this.slam=this.gesture=0;
@@ -97,17 +103,33 @@ export class Scene {
     this.pulse=this.look=-10;
   }
   handleEvents(events:GameEvent[]) {
+    this.combat.handle(events);
     for (const event of events) {
-      if(event.type==='bossShot') this.slam=1;
-      if(event.type==='lightning'||event.type==='frostPulse') this.gesture=1;
+      this.motion.record(event,this.previous,this.quality);
+      if(event.type==='bossShot'||event.type==='bossImpact') this.slam=1;
+      if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate') this.gesture=1;
       const duration=life[event.type as keyof typeof life];
-      if (duration) this.effects.push({event,duration,remaining:duration});
+      if (!duration) continue;
+      if (this.effects.length>=128 && (event.type==='enemyHit'||event.type==='enemyKilled')) continue;
+      this.effects.push({event,duration,remaining:duration});
     }
   }
   updateEffects(dt:number) {
+    if(this.motion.advance(dt,this.quality)) this.lastFrame=-1;
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
+  }
+
+  private monster(kind:EnemyKind,s:GameState) {
+    const key=kind==='boss'?s.chapterId:kind;
+    let model=this.monsters.get(key);
+    if(!model) {
+      model=kind!=='boss' ? creature(kind) :
+        s.chapterId==='meadow' ? guardian() : overlord(s.chapterId);
+      this.monsters.set(key,model);
+    }
+    return model;
   }
 
   draw(s:GameState,stick:Joystick|null,joyRadius:number) {
@@ -118,6 +140,7 @@ export class Scene {
     const dist=Math.hypot(p.x-this.previous.x,p.y-this.previous.y);
     const dt=t-this.previous.time;
     if (dt>0) {
+      this.motion.advanceHits(dt);
       this.run+=(Math.min(1,dist/(dt*p.speed))-this.run)*Math.min(1,dt*14);
       this.walk+=dist*.1;
       this.previous={x:p.x,y:p.y,time:t};
@@ -144,29 +167,37 @@ export class Scene {
     }
     const profile=profiles[this.quality];
     for(const e of this.crowd.collect(s.enemies,p,w,h,profile.detail)) {
+      const recoil=this.motion.recoil(e,p,this.reduced.matches);
       if(!this.crowd.detailed(e)) {
-        enemyModel(emit,e,s);
+        // У дальних моделей наклоняем центры деталей вокруг основания.
+        if(!recoil) enemyModel(emit,e,s);
+        else enemyModel((shape,color,x,y,z,rx,ry,rz,yaw,pitch=0,roll=0,glow)=>
+          emit(shape,color,x-y*recoil.roll,y+(x-e.x)*recoil.roll-(z-e.y)*recoil.pitch,
+            z+y*recoil.pitch,rx,ry,rz,yaw,pitch+recoil.pitch,roll+recoil.roll,glow),e,s);
         continue;
       }
       const boss=e.kind==='boss';
-      const key=boss ? s.chapterId : e.kind;
-      let model=this.monsters.get(key);
-      if(!model) {
-        model=e.kind!=='boss' ? creature(e.kind) :
-          s.chapterId==='meadow' ? guardian() : overlord(s.chapterId);
-        this.monsters.set(key,model);
-      }
+      const model=this.monster(e.kind,s);
       const dx=e.x-p.x, dz=e.y-p.y, r=enemyRadius(e);
       const turn=-.52*Math.tanh(dx/60);
       const pace=boss ? 4 : Math.min(15,ENEMIES[e.kind].speed*.13);
       const attack=boss ? this.slam : Math.max(0,1-(Math.hypot(dx,dz)-r-8)/28);
       const angles=model.pose(t+e.phase,t*pace+e.phase,e.frostTime ? .44 : .86,attack);
-      gpu.skins.add(model,angles,dx,dz,r/10,turn,1,e.flash>0 ? .65 : 0);
+      gpu.skins.add(model,angles,dx,dz,r/10,turn,1,e.flash>0 ? .65 : 0,recoil);
       if(e.elite) {
         const height=r*2.35+Math.sin(t*5+e.phase);
         for(const i of [-1,0,1]) emit('gem',i===0?0xffefac:0xffae33,e.x+i*r*.3,
           height-Math.abs(i)*2,e.y,2,4,2,0,0,-i*.45,.9);
       }
+    }
+    for(const fall of this.motion.falls) {
+      const e=fall.event;
+      if(!visible(e)) continue;
+      const model=this.monster(e.kind,s), phase=e.phase??0;
+      const pose=model.pose(phase,phase,0,0);
+      const m=falling(fall,this.reduced.matches);
+      gpu.skins.add(model,pose,m.x-p.x,m.z-p.y,(e.radius??ENEMIES[e.kind].radius)/10,
+        fall.turn,1,Math.max(0,.7-fall.age*6),m);
     }
     const key=s.heroId+gear.tier;
     let hero=this.heroes.get(key);
@@ -189,6 +220,7 @@ export class Scene {
       emit('gem',gear.lunar?0xffdc66:0xb6efff,b.x,17,b.y,6,3,14,-b.angle,0,0,.86);
     }
     const lights=this.reduced.matches ? 0 : profile.lights;
+    if(lights) this.combat.illuminate(gpu,t,lights);
     for(const f of this.effects) {
       const e=f.event;
       if(e.type==='frostPulse') gpu.spell(e.x,e.y,'ice',f.remaining/f.duration,lights);
@@ -265,11 +297,18 @@ export class Scene {
       }
     }
     drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
+    const labels:Vec[]=[];
     for (const f of this.effects) {
       const e=f.event,a=f.remaining/f.duration;
       g.globalAlpha=Math.min(1,a*2);
-      if (e.type==='enemyHit') label(String(Math.round(e.amount*10)/10),x(e),y(e,36)-26*(1-a),'#fff5cd');
-      if (e.type==='enemyKilled') {
+      if (e.type==='enemyHit' && labels.length<(w<480?8:16)) {
+        const px=x(e), py=y(e,36)-(this.reduced.matches?0:26*(1-a));
+        if(px<0 || px>w || py<0 || py>h || labels.some(v=>Math.abs(v.x-px)<28 && Math.abs(v.y-py)<16)) continue;
+        labels.push({x:px,y:py});
+        label(String(Math.round(e.amount*10)/10),px,py,'#fff5cd');
+      }
+      if (e.type==='enemyKilled' && !this.reduced.matches) {
         g.fillStyle='#ffd696';
         for(let i=0;i<6;i++) g.fillRect(x(e)+Math.cos(i*1.05)*24*(1-a),y(e,18)+Math.sin(i*1.05)*24*(1-a),3,3);
       }

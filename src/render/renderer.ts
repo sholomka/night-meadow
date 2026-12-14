@@ -15,6 +15,7 @@ import { enemyRadius } from '../core/systems/elites';
 import type { Enemy, GameEvent, GameState } from '../core/types';
 import { orbitBladePosition } from '../core/systems/weapons';
 import { hasLunarEvolution } from '../core/systems/evolution';
+import { CombatEffects } from './combat-effects';
 import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
 import { CreatureSprites } from './creatures';
@@ -65,6 +66,7 @@ const TEXT_COLOR = HORROR.bone;
 const CANVAS_FONT = '"Philosopher", "Inter", sans-serif';
 
 export class Renderer {
+  private combat = new CombatEffects();
   private g: CanvasRenderingContext2D;
   private w = 800;
   private h = 500;
@@ -132,6 +134,7 @@ export class Renderer {
   }
 
   reset(state: GameState): void {
+    this.combat.reset();
     this.camX = state.player.x;
     this.camY = state.player.y;
     this.texts = [];
@@ -149,6 +152,7 @@ export class Renderer {
   }
 
   handleEvents(events: GameEvent[]): void {
+    this.combat.handle(events);
     for (const ev of events) {
       if (ev.type === 'enemyHit') {
         this.texts.push({ x: ev.x, y: ev.y - 10, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
@@ -276,6 +280,7 @@ export class Renderer {
     this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
     this.drawBossAnnouncement(BOSS_NAMES[biome.id]);
 
+    this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
       const k = Math.min(joyRadius, len) / len;

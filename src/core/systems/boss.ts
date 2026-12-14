@@ -1,4 +1,4 @@
-import { BALANCE, BOSS, BOSS_BY_CHAPTER, PLAYER_START } from '../config';
+import { BALANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { getLevel } from '../levels';
 import { spawnEnemy } from './spawning';
@@ -15,6 +15,8 @@ function spawnBoss(state: GameState): Enemy {
   boss.hp = hp;
   boss.maxHp = hp;
   boss.shotTimer = BOSS.firstShotDelay;
+  boss.bossPhase = 1;
+  boss.hazards = [];
   return boss;
 }
 
@@ -27,12 +29,70 @@ export function updateBossSpawning(state: GameState, events: GameEvent[]): void 
   events.push({ type: 'bossSpawn', x: boss.x, y: boss.y });
 }
 
-/** Страж поляны периодически стреляет медленным снарядом в сторону героя. */
+function hitPlayer(state: GameState, amount: number, events: GameEvent[]): void {
+  const p = state.player;
+  if (p.invuln > 0) return;
+  p.hp = Math.max(0, p.hp - amount);
+  p.invuln = BALANCE.contactInvuln;
+  events.push({ type: 'playerHit', amount });
+  if (p.hp === 0) {
+    state.phase = 'dead';
+    events.push({ type: 'gameOver' });
+  }
+}
+
+function warnHazards(state: GameState, boss: Enemy, phase: 2 | 3): void {
+  const { x, y } = state.player;
+  const aim = Math.atan2(y - boss.y, x - boss.x);
+  const cos = Math.cos(aim);
+  const sin = Math.sin(aim);
+  const { radius, extra, final } = BOSS_HAZARDS.patterns[state.chapterId];
+  const duration = BOSS_HAZARDS.duration[phase];
+  const offsets = [[0, 0], ...extra, ...(phase === 3 ? final : [])] as const;
+  boss.hazards = offsets.map(([forward, side]) => ({
+    x: x + forward * cos - side * sin,
+    y: y + forward * sin + side * cos,
+    radius, remaining: duration, duration,
+  }));
+  boss.hazardTimer = BOSS_HAZARDS.cooldown[phase];
+}
+
+function updateBossPhase(state: GameState, boss: Enemy, dt: number, events: GameEvent[]): void {
+  const hp = boss.hp / boss.maxHp;
+  const phase = hp <= BOSS_HAZARDS.thirdPhaseHp ? 3 : hp <= BOSS_HAZARDS.secondPhaseHp ? 2 : 1;
+  if (phase === 1) return;
+  if (phase !== boss.bossPhase) {
+    boss.bossPhase = phase;
+    events.push({ type: 'bossPhase', phase });
+    boss.hazardTimer = 0;
+  }
+
+  // Все круги волны срабатывают одновременно, даже при смене фазы во время замаха.
+  boss.hazardTimer = (boss.hazardTimer ?? 0) - dt;
+  if (boss.hazards?.length) {
+    let hit = false;
+    for (const circle of boss.hazards) {
+      circle.remaining -= dt;
+      if (circle.remaining > 0) continue;
+      const { x, y, radius } = circle;
+      events.push({ type: 'bossImpact', x, y, radius });
+      if (Math.hypot(state.player.x - x, state.player.y - y) < radius + PLAYER_START.radius) hit = true;
+    }
+    if (boss.hazards[0]!.remaining <= 0) boss.hazards = [];
+    if (hit) hitPlayer(state, BOSS_HAZARDS.damage, events);
+  }
+  if (state.phase === 'playing' && !boss.hazards?.length && boss.hazardTimer <= 0) {
+    warnHazards(state, boss, phase);
+  }
+}
+
 export function updateBossShooting(state: GameState, dt: number, events: GameEvent[]): void {
   const pattern = BOSS_BY_CHAPTER[state.chapterId];
   const p = state.player;
   for (const e of state.enemies) {
     if (e.dead || e.kind !== 'boss') continue;
+    updateBossPhase(state, e, dt, events);
+    if (state.phase === 'dead') return;
     e.shotTimer = (e.shotTimer ?? pattern.cooldown) - dt;
     if (e.shotTimer > 0) continue;
     const enraged = e.hp <= e.maxHp * BOSS.enrageHpFraction;
@@ -54,7 +114,7 @@ export function updateBossShooting(state: GameState, dt: number, events: GameEve
 
 /** Движение вражеских снарядов и попадание по герою с учётом его неуязвимости. */
 export function updateBossProjectiles(state: GameState, dt: number, events: GameEvent[]): void {
-  if (state.bossProjectiles.length === 0) return;
+  if (state.phase === 'dead' || state.bossProjectiles.length === 0) return;
   const p = state.player;
   const hitRadius = BOSS.projectileRadius + PLAYER_START.radius;
   for (const b of state.bossProjectiles) {
@@ -65,16 +125,8 @@ export function updateBossProjectiles(state: GameState, dt: number, events: Game
     if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 >= hitRadius * hitRadius) continue;
 
     b.life = 0;
-    if (p.invuln > 0) continue;
-    p.hp -= BOSS.projectileDamage;
-    p.invuln = BALANCE.contactInvuln;
-    events.push({ type: 'playerHit', amount: BOSS.projectileDamage });
-    if (p.hp <= 0) {
-      p.hp = 0;
-      state.phase = 'dead';
-      events.push({ type: 'gameOver' });
-      break;
-    }
+    hitPlayer(state, BOSS.projectileDamage, events);
+    if (p.hp === 0) break;
   }
   state.bossProjectiles = state.bossProjectiles.filter((b) => b.life > 0);
 }

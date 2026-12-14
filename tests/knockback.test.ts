@@ -28,6 +28,19 @@ function runKnockbackToEnd(e: Enemy, dt: number): void {
 }
 
 describe('отбрасывание врагов', () => {
+  it('сильнее отбрасывает при тяжёлом ударе, элита и боссы сопротивляются', () => {
+    const s = quietGame();
+    const hit = (damage: number, kind: 'boss' | 'golem', elite = false) => {
+      const enemy = spawnEnemy(s, kind, {x: 80, y: 0});
+      enemy.elite = elite;
+      damageEnemy(s, enemy, damage, []);
+      return enemy.knockback!.vx;
+    };
+    expect(hit(9,'golem')).toBeGreaterThan(hit(1,'golem'));
+    expect(hit(9,'golem',true)).toBeLessThan(hit(9,'golem'));
+    expect(hit(9,'boss')).toBeLessThan(hit(9,'golem',true));
+  });
+
   it('попадание по живому врагу толкает его от героя', () => {
     const s = quietGame();
     const e = tough(s, 50);

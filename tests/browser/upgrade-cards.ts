@@ -68,6 +68,20 @@ async function checkUpgradeCards(): Promise<void> {
   expect(game.phase === 'playing' && !overlay.classList.contains('on'), 'После второго выбора игра продолжается.');
 }
 
+async function checkUltimate(): Promise<void> {
+  const button = document.querySelector<HTMLButtonElement>('#ultimate')!;
+  const frame = () => new Promise<number>(requestAnimationFrame);
+  for (const keyboard of [true,false]) {
+    game.charge = 1;
+    await frame();
+    expect(!button.hidden && !button.disabled && button.offsetWidth >= 44, 'Нет доступной кнопки способности.');
+    if (keyboard) window.dispatchEvent(new KeyboardEvent('keydown', {code:'KeyQ'}));
+    else button.click();
+    await frame();
+    expect(game.charge < .05 && button.disabled, 'Способность не израсходовала заряд.');
+  }
+}
+
 async function checkShop(): Promise<void> {
   const maxHp = game.player.maxHp;
   game.player.hp = 1;
@@ -100,6 +114,7 @@ const result = document.createElement('pre');
 document.body.append(result);
 try {
   await checkUpgradeCards();
+  await checkUltimate();
   await checkShop();
   result.id = 'browser-test-passed';
   await reportBrowserResult();

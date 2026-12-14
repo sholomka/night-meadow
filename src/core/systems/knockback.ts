@@ -6,7 +6,7 @@ import type { Enemy, GameState } from '../types';
  * Складывается с уже идущим импульсом и ограничивается потолком скорости, чтобы серия
  * попаданий не разгоняла врага бесконечно.
  */
-export function applyKnockback(state: GameState, enemy: Enemy): void {
+export function applyKnockback(state: GameState, enemy: Enemy, damage = 0): void {
   const p = state.player;
   const dx = enemy.x - p.x;
   const dy = enemy.y - p.y;
@@ -15,8 +15,11 @@ export function applyKnockback(state: GameState, enemy: Enemy): void {
   const nx = dx / d;
   const ny = dy / d;
   const current = enemy.knockback;
-  let vx = (current?.vx ?? 0) + nx * KNOCKBACK.impulse;
-  let vy = (current?.vy ?? 0) + ny * KNOCKBACK.impulse;
+  const bonus = Math.min(KNOCKBACK.maxBonus, Math.max(0, damage - KNOCKBACK.heavyThreshold) * KNOCKBACK.bonusPerDamage);
+  const response = enemy.kind === 'boss' ? KNOCKBACK.bossResponse : enemy.elite ? KNOCKBACK.eliteResponse : 1;
+  const impulse = (KNOCKBACK.impulse + bonus) * response;
+  let vx = (current?.vx ?? 0) + nx * impulse;
+  let vy = (current?.vy ?? 0) + ny * impulse;
   const speed = Math.hypot(vx, vy);
   if (speed > KNOCKBACK.maxSpeed) {
     const scale = KNOCKBACK.maxSpeed / speed;

@@ -213,6 +213,19 @@ export class SoundPlayer {
       case 'fireRing':
         this.burst(t, 0.24, 720, 0.24);
         break;
+      case 'ultimate':
+        this.burst(t, .42, 900, .18);
+        this.tone(t, 186, 46, .48, 'sine', .32);
+        [294,440,587,880].forEach((hz,i) => this.tone(t+.045*i, hz*.8, hz, .46, 'triangle', .12));
+        break;
+      case 'bossPhase':
+        this.tone(t, 168, 70, .62, 'triangle', .28);
+        this.tone(t+.14, 150, 68, .55, 'triangle', .22);
+        break;
+      case 'bossImpact':
+        this.burst(t, .29, 370, .26);
+        this.tone(t, 128, 40, .25, 'sine', .3);
+        break;
       case 'bossShot':
         // свист медленного снаряда: падающий синус и узкий шум, не удар по герою
         this.tone(t, 640, 210, 0.14, 'sine', 0.2);
