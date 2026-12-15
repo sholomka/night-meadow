@@ -15,6 +15,7 @@ import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
+import { initMagic, updateMagic } from './systems/magic';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
 import { updateFrostPulse } from './systems/frost';
@@ -108,7 +109,10 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   if (options.meta) applyMetaUpgrades(state, options.meta);
   if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   if (state.equipment.length) applyEquipment(state,state.equipment);
-  if (options.story && state.chapterId === 'meadow') startStory(state, options.checkpoint);
+  if (options.story && state.chapterId === 'meadow') {
+    startStory(state, options.checkpoint);
+    initMagic(state);
+  }
   return state;
 }
 
@@ -130,6 +134,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   }
   const previousKills = state.kills;
   updateWeapons(state, d, events, input.attack);
+  if (state.magic) updateMagic(state, input, d, events);
   updateLightning(state, d, events);
   updateFireRing(state, d, events);
   updateFrostPulse(state, d, events);

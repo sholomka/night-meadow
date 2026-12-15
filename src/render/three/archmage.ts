@@ -100,8 +100,10 @@ export function archmage(tier: number) {
   function robe(a: number, j: number, inset=0): Sample {
     const [y,w,d] = profile[j]!, x = sin(a), z = cos(a);
     const loose = max(0,(27-y)/22);
-    const fold = inset + (.18+loose*.78)*cos(10*a+.38*sin(y*.3)) + .3*loose*cos(6*a);
-    const lift = loose*loose*(3*z + .7*cos(8*a));
+    const pleat = 10*a+.46*sin(y*.27+2*x)+.7*loose*x;
+    const fold = inset + (.2+loose*.93)*(cos(pleat)-.21*cos(2*pleat))
+      + .36*loose*cos(5*a+.6) + .24*sin(4*a+y*.8)*(1-loose);
+    const lift = loose*loose*(3*z + .76*cos(8*a)+.8*x);
     const bind: Binding = y >= 27 ? [root,spine,min(1,(y-27)/6)] :
       [root,limbs[x<0 ? 0 : 1]!.skirt,min(1,loose*1.35)*min(1,Math.abs(x)*4)];
     return [[x*(w+fold),y+lift,z*(d+fold)-loose*1.2],bind];
@@ -112,19 +114,19 @@ export function archmage(tier: number) {
   for (const s of [-1,1]) {
     // Золотая строчка на груди и ветви вдоль швов юбки.
     for (const offset of [0,.12]) {
-      surface(2,5,false,(u,j) => robe(s*(.29+offset+j*.14)+(u-.5)*.045,10+j,.32),gold);
+      surface(1,5,false,(u,j) => robe(s*(.29+offset+j*.14)+(u-.5)*.045,10+j,.32),gold);
     }
     for (let k=0;k<3;k++) {
       const start = .46+k*.52;
       for(const sign of [-1,1]) {
-        surface(2,6,false,(u,j) => {
+        surface(1,6,false,(u,j) => {
           const arc = .13*sin(PI*j/6)*sign;
           return robe(s*(start+.2*j/6+arc)+(u-.5)*.031,j+2,.36);
         },k===0 ? gold : silk);
       }
     }
     for (const edge of [0,.16]) {
-      surface(2,8,false,(u,j) => robe(s*(.19+edge+.09*sin(j*.47))+(u-.5)*.043,j,.33),trim);
+      surface(1,8,false,(u,j) => robe(s*(.19+edge+.09*sin(j*.47))+(u-.5)*.043,j,.33),trim);
     }
     surface(4,8,false,(u,j) => robe(s*(.27+.09*sin(j*.47))+(u-.5)*.16,j,.26),night);
   }
@@ -137,11 +139,23 @@ export function archmage(tier: number) {
     },gold);
   }
 
+  // Две косые драпировки сходятся под пряжкой. Гребни сходят на нет у боковых швов.
+  for (const s of [-1,1]) {
+    surface(14,7,false,(u,j) => {
+      const t=j/7, a=(u-.5)*2.8;
+      const y=30+6*t+(3.4+s*2.7*sin(a))*Math.abs(sin(a));
+      const ridge=[.08,.42,.55,.13,.61,.76,.26,.04][j]!;
+      const r=sin(PI*u)*(ridge+.44+s*.25);
+      return [[(6.7+.13*(y-30)+r)*sin(a),y,(5.32+r)*cos(a)],
+        [root,spine,min(1,(y-27)/6)]];
+    },j => j===0 ? trim : j===3 ? night : s>0 ? [0,0x293979] : blue);
+  }
   // Плащ с фестонами, более тяжёлый и медленный, чем полы мантии.
   for (const side of [-1,1]) surface(32,10,false,(u,j) => {
     const t=j/10, x=side*(u*2-1);
-    return [[x*(8+9*t),42-34*t+t*t*(4*x*x+1.2*cos(12*PI*u)),
-      -4-.08*side-9*t+3*x*x+(1+t)*cos(14*PI*u)], [spine,train,t]];
+    const flute=7*PI*x+.65*sin(4*t+3*x);
+    return [[x*(8+8*t)+1.4*t*t,42-34*t+t*t*(4*x*x-1.2*cos(flute)),
+      -4-.08*side-9*t+3*x*x+(.8+1.2*t)*cos(flute)], [spine,train,t*t*(2-t)]];
   },j => j===9 ? trim : tier>=1 && j===8 ? silk : night);
   const buckle: Binding = [root,spine,.33];
   sweep(buckle,gold,[[0,26,5,.06],[0,29,5.25,2.7,.95],[0,32,5,.06]],4);
@@ -206,24 +220,43 @@ export function archmage(tier: number) {
   const mask = ([x,y,z]: Point): Point => [x,49+y*cos(tilt)+z*sin(tilt),1+z*cos(tilt)-y*sin(tilt)];
   sweep(spine,skin,[[0,41,0,3],[0,47,1,2.9]]);
   sweep(head,hair,[[0,-6,-1,2],[0,-3,-1,4.6],[0,1,-1,5],[0,5,-1,3]],14,mask);
-  sweep(head,skin,[[0,-4,1,1.9,2],[0,-2.5,1,3.4,3.2],[0,-.8,1,4.2,3.6],
-    [0,.45,1,3.95,3.35],[0,1.4,1,4.1,3.6],[0,4,1,3.6,3]],20,mask);
-  sweep(head,[2,0xef9f76],[[0,-1.7,4.4,.38],[0,-1.25,5,.88,.79],
-    [0,-.5,4.8,.64,.65],[0,1.3,4,.45]],9,mask);
+  // Скулы, впадины глазниц и надбровные дуги сформированы на общей сетке.
+  const face = [
+    [-4.6,1.7,3.2,0],[-3.4,3,3.4,-.14],[-2,3.53,3.38,-.24],
+    [-1.1,3.87,3.5,.19],[-.65,3.91,3.5,.26],[.12,3.82,3.44,-.38],
+    [.78,3.97,3.6,.15],[1.45,3.98,3.56,.04],[3.9,3.65,3,0],
+  ] as const;
+  surface(24,face.length-1,true,(u,j) => {
+    const [y,w,d,relief]=face[j]!, a=tau*u, x=w*sin(a);
+    const cheek=max(0,cos(a))*sin(2*a)**2;
+    return [mask([x,y,1+d*cos(a)+relief*cheek]),head];
+  },skin);
+  const shadow: Finish = [2,0x793f35], warm: Finish = [2,0xe29b73];
+  sweep(head,warm,[[0,-1.93,4.36,.26],[0,-1.55,5.08,.61,.8],
+    [0,-1.17,5.16,.65,.95],[0,.2,4.57,.43,.63],[0,1.16,4.2,.53]],10,mask,
+    [0,0,1],() => [0,1,0]);
+  sweep(head,shadow,[[0,-3.04,5,.06],[0,-2.83,5.17,1.24,.23],[0,-2.67,5,.06]],8,mask);
   const whiskers = (j: number): Binding => [head,beard,min(1,j/3)];
   sweep(whiskers,hair,[[0,-2,3,3.2,1.2],[0,-4,3.3,3.7,2],[0,-7,3,3,1.75],
     [-.4,-10,2.2,2,1],[-1,-13,1,.08]],14,mask);
   for(const s of [-1,1]) {
     const feature = (paint: Finish, path: Section[]) => sweep(head,paint,path,8,mask);
-    feature(ink,[[s*.55,0,4.31,.1],[s*1.6,.1,4.22,.62,.44],[s*3,.32,3.5,.07]]);
-    feature(ice,[[s*.9,.02,4.59,.04],[s*1.6,.1,4.62,.31,.2],[s*2.5,.26,4.15,.04]]);
+    feature(warm,[[s*.52,-1.86,4.65,.17],[s*.68,-1.61,4.84,.38],[s*.61,-1.29,4.67,.17]]);
+    feature(shadow,[[s*.8,-.25,4.36,.035],[s*1.65,-.48,4.12,.12],[s*2.95,-.16,3.55,.03]]);
+    feature(ink,[[s*.6,0,4.34,.06],[s*1.62,.1,4.08,.48,.41],[s*2.95,.32,3.44,.04]]);
+    feature([2,0xe4d6bb,.14],[[s*.82,.02,4.48,.035],[s*1.62,.08,4.37,.28,.22],[s*2.6,.22,3.85,.03]]);
+    feature([7,0x239ca8,.36],[[s*1.6,-.19,4.52,.04],[s*1.6,.08,4.55,.26,.14],[s*1.6,.34,4.5,.04]]);
+    feature(ink,[[s*1.6,-.12,4.66,.025],[s*1.6,.08,4.69,.12,.06],[s*1.6,.28,4.65,.025]]);
+    feature(ice,[[s*1.6-.08,.1,4.74,.02],[s*1.6-.08,.17,4.75,.066],[s*1.6-.08,.24,4.74,.02]]);
     feature(silver,[[s*.35,.46,4.6,.2],[s*1.4,.85,4.5,.51],[s*2.6,1.18,4,.44],[s*4,1.15,3,.04]]);
     feature(hair,[[s*3.8,2,1,1,2],[s*4,0,1,1.2,2.1],[s*4,-3,1.6,1,1.7],[s*3,-6,2,.07]]);
     feature(silver,[[s*.1,-1.9,4.7,.43],[s*1.3,-2.15,5,.84],[s*2.8,-3,4.6,.61],[s*3.4,-4.4,4,.06]]);
     for(let i=0;i<3;i++) {
-      const x=s*(.55+i*1.1), y=-12+i*1.7;
-      sweep(whiskers,i===1 ? [3,0xb7c9da] : silver,[[x,-3,4.3,.55],[x,-5,4.6-i*.32,.94],
-        [x*.9,-7,4.2-i*.31,.72],[x*.5-.3,y+1,3,.46],[x*.5-.9,y,2.4,.04]],6,mask);
+      const x=s*(.55+i*1.1), y=-12.6+i*1.7+.43*s;
+      sweep(whiskers,i===1 ? [3,0x98a5bf] : silver,[[x,-3.28,4.52,.55],[x,-5,4.6-i*.32,.94],
+        [x*.9+.35,-7,4.2-i*.31,.72],[x*.5-.3,y+1,3,.46],[x*.5-.9,y,2.4,.04]],6,mask);
+      sweep(whiskers,[3,0xdbe1e6],[[x,-3.6,5.16-i*.28,.03],[x+.19,-5,5.48-i*.32,.14],
+        [x*.9+.35,-7,4.9-i*.31,.11],[x*.5-.32,y+.87,3.42,.02]],4,mask);
     }
   }
 
@@ -266,7 +299,17 @@ export function archmage(tier: number) {
     [0,17,0,1.9],[0,19,0,2.1],[0,21,0,.4],
   ],10,grip);
   sweep(staff,cyan,[[0,-30,0,.05],[0,-27,0,1.7],[0,-25,0,.45]],6,grip);
+  // Витая инкрустация сужается вместе с древком под оправой.
+  for (const phase of [0,PI]) {
+    surface(1,24,false,(u,j) => {
+      const t=j/24, a=phase+tau*2*t+.28*u, r=1.57-.35*t;
+      return [grip([r*sin(a),5+10*t,r*cos(a)]),staff];
+    },trim);
+  }
   for(const s of [-1,1]) {
+    sweep(staff,j => j===1 ? bronze : trim,[[s*.6,18,1,.25],[s*3.3,20,1.6,.64],
+      [s*4.8,22,1.65,.48],[s*4,24,1.3,.07]],6,grip);
+    sweep(staff,cyan,[[s*3,19,2,.03],[s*3.4,20,2.1,.49],[s*4,21,2,.03]],5,grip);
     sweep(staff,j => j===2 ? night : gold,[[0,17,0,.65],[s*3,19,0,1.8,1.3],
       [s*6,22,0,1.55],[s*7.1,25,0,1.45],[s*7.4,28,0,1.05],[s*6.6,31,0,.6],[s*5,33,0,.04]],8,grip);
     sweep(staff,cyan,[[s*4,21,1,.04],[s*6.7,24,1.2,.82],[s*7.4,28,1,.04]],5,grip);
@@ -286,9 +329,10 @@ export function archmage(tier: number) {
     turn(root,0,.09*step,.045*sway);
     turn(spine,.025*breath+.16*run-.12*action,-.21*step-.28*action,-.07*sway);
     turn(head,-.03*breath-.11*run-.08*action,.11*step+.25*action,.035*sin(time*1.6));
-    turn(beard,.06*breath+.12*run,.08*sway,.1*step);
+    const lag=sin(walk-.65)*run;
+    turn(beard,.043*sin(time*2.7-.5)+.12*run+.08*action,.08*sway,.1*lag);
     turn(tip,.09*sin(time*3),.1*step,.13*breath+.17*sway);
-    turn(train,.16+.49*run+.06*breath,.13*sway,.08*step);
+    turn(train,.16+.42*run+.05*sin(time*2.7-.9)+.06*step*sway,.13*sway,.08*lag);
     for(const {s,thigh,knee,arm,elbow,skirt} of limbs) {
       const lift=max(0,s*sway);
       turn(thigh,-s*step*.57-.34*lift);

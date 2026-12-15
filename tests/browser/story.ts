@@ -46,6 +46,15 @@ try {
     await frame();
     check(game.fireTimer>0,'Потеряно касание атаки');
     game.projectiles=[];
+    const slots = document.querySelectorAll<HTMLButtonElement>('#spellbar button');
+    check(slots.length===5 && button('#ultimate').hidden,'Не отображается панель заклинаний');
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit2'}));
+    await frame();
+    check(game.magic && game.magic.mana<game.magic.maxMana && slots[1]!.disabled,'Не сработала ледяная волна');
+    game.player.hp-=10;
+    slots[3]!.click();
+    await frame();
+    check(game.player.hp===game.player.maxHp && slots[3]!.disabled,'Не сработало лечение');
     for (const i of [0,1,3]) {
       const site = area('village').sites[i]!;
       game.player.x=site.x; game.player.y=site.y;

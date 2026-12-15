@@ -69,7 +69,7 @@ async function checkUpgradeCards(): Promise<void> {
 }
 
 async function checkUltimate(): Promise<void> {
-  const button = document.querySelector<HTMLButtonElement>('#ultimate')!;
+  const button = document.querySelector<HTMLButtonElement>(game.magic ? '#spellbar button:last-child' : '#ultimate')!;
   const frame = () => new Promise<number>(requestAnimationFrame);
   for (const keyboard of [true,false]) {
     game.charge = 1;

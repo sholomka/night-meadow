@@ -34,6 +34,7 @@ export function characterStats(state: GameState, preview: GameState = state): St
     line('magnet', 'Pickup radius', s => s.stats.magnet),
     line('regen', 'Regen', s => s.stats.regen, ' HP/s'),
   ];
+  if (state.magic) lines.push(line('mana', 'Max mana', s => s.magic?.maxMana ?? 0));
   const heroes = [state.heroId, preview.heroId];
   if (heroes.includes('mage')) lines.push(line('pierce', 'Spark pierce', s => s.stats.pierce));
   if (heroes.includes('warden')) lines.push(line('orbitBlades', 'Lunar blades', s => s.stats.orbitBlades));

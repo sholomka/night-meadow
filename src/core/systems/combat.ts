@@ -10,10 +10,11 @@ import { applyKnockback } from './knockback';
 export function damageEnemy(state: GameState, enemy: Enemy, amount: number, events: GameEvent[]): void {
   if (enemy.dead) return;
   // Крит бросает кубик только когда шанс есть: старые забеги остаются детерминированными.
-  if (state.stats.critChance > 0 && state.rng.next() < state.stats.critChance) amount *= HERO_PROGRESS.critMultiplier;
+  const critical = state.stats.critChance > 0 && state.rng.next() < state.stats.critChance;
+  if (critical) amount *= HERO_PROGRESS.critMultiplier;
   enemy.hp -= amount;
   enemy.flash = 0.08;
-  events.push({ type: 'enemyHit', x: enemy.x, y: enemy.y, amount });
+  events.push({ type: 'enemyHit', x: enemy.x, y: enemy.y, amount, ...(critical && { critical }) });
   if (enemy.hp > 0) {
     applyKnockback(state, enemy, amount);
     return;

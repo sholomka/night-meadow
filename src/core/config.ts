@@ -187,6 +187,14 @@ export const FROST_PULSE = {
   speedMultiplier: 0.5,
 } as const;
 
+export const MAGIC = { mana:100, perRank:2, regen:5, crit:.08 };
+export const SPELLS = [
+  { name:'Ember Lance', cost:16, cooldown:2, radius:22, range:420, power:3 },
+  { name:'Frost Nova', cost:24, cooldown:6, radius:165, slow:3, power:1.6 },
+  { name:'Chain Storm', cost:32, cooldown:5, radius:270, jump:155, targets:6, power:2.4 },
+  { name:'Lifebloom', cost:38, cooldown:14, radius:60, heal:.25 },
+] as const;
+
 export const STATS_START: Readonly<Stats> = {
   // Слизень первой минуты умирает с двух попаданий, а не с трёх: иначе толпа растёт быстрее, чем маг убивает.
   damage: 3,

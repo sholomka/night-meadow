@@ -121,6 +121,7 @@ export interface Objective {
 }
 
 export interface GameState {
+  magic?: { mana:number; maxMana:number; cooldowns:number[] };
   story?: import('./story').Story;
   adventure?: import('./adventure').Adventure;
   equipment: readonly Item[];
@@ -166,6 +167,7 @@ export interface Input {
   attack?: true | Vec;
   interact?: boolean;
   dash?: boolean;
+  spell?: number;
   ultimate?: boolean;
   moveX: number;
   moveY: number;
@@ -174,7 +176,8 @@ export interface Input {
 /** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
 export type GameEvent =
   | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
-  | { type: 'enemyHit'; x: number; y: number; amount: number }
+  | { type: 'spell'; slot:number; x:number; y:number; radius:number; points:Vec[] }
+  | { type: 'enemyHit'; x: number; y: number; amount: number; critical?:boolean }
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; radius?: number; phase?: number }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }

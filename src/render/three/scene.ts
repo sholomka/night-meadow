@@ -1,3 +1,4 @@
+import { SpellEffects } from '../grimoire';
 import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
 import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
@@ -54,6 +55,7 @@ export function camera(width:number,height:number) {
 
 /** Отдельный прозрачный холст сохраняет резкость текста при ограниченном разрешении 3D. */
 export class Scene {
+  private spells = new SpellEffects();
   private combat = new CombatEffects();
   quality:Quality='3d';
   private gpu:WorldGPU;
@@ -103,6 +105,7 @@ export class Scene {
     this.lastFrame=-1;
     this.effects=[];
     this.combat.reset();
+    this.spells.reset();
     this.motion.clear();
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
@@ -113,10 +116,11 @@ export class Scene {
   }
   handleEvents(events:GameEvent[]) {
     this.combat.handle(events);
+    for (const e of events) if (e.type === 'spell') this.spells.add(e);
     for (const event of events) {
       this.motion.record(event,this.previous,this.quality);
       if(event.type==='bossShot'||event.type==='bossImpact') this.slam=1;
-      if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate') this.gesture=1;
+      if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate'||event.type==='spell') this.gesture=1;
       const duration=life[event.type as keyof typeof life];
       if (!duration) continue;
       if (this.effects.length>=128 && (event.type==='enemyHit'||event.type==='enemyKilled')) continue;
@@ -124,6 +128,7 @@ export class Scene {
     }
   }
   updateEffects(dt:number) {
+    this.spells.update(dt);
     if(this.motion.advance(dt,this.quality)) this.lastFrame=-1;
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
@@ -332,6 +337,7 @@ export class Scene {
     storyGuide(g,s,x,y,k,sin,w,h);
     drawGuide(g,s,x,y,k,sin,w,h);
     this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
+    this.spells.draw(g,x,y,k,sin,this.reduced.matches);
     const labels:Vec[]=[];
     for (const f of this.effects) {
       const e=f.event,a=f.remaining/f.duration;
@@ -340,7 +346,9 @@ export class Scene {
         const px=x(e), py=y(e,36)-(this.reduced.matches?0:26*(1-a));
         if(px<0 || px>w || py<0 || py>h || labels.some(v=>Math.abs(v.x-px)<28 && Math.abs(v.y-py)<16)) continue;
         labels.push({x:px,y:py});
-        label(String(Math.round(e.amount*10)/10),px,py,'#fff5cd');
+        const amount = String(Math.round(e.amount*10)/10);
+        if (e.critical) label('CRIT '+amount,px,py,'#ffc347',19);
+        else label(amount,px,py,'#fff5cd');
       }
       if (e.type==='enemyKilled' && !this.reduced.matches) {
         g.fillStyle='#ffd696';

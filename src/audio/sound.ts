@@ -213,6 +213,10 @@ export class SoundPlayer {
       case 'fireRing':
         this.burst(t, 0.24, 720, 0.24);
         break;
+      case 'spell':
+        this.tone(t, 175, 660, .18, 'triangle', .17);
+        this.tone(t+.06, 440, 880, .28, 'sine', .09);
+        break;
       case 'ultimate':
         this.burst(t, .42, 900, .18);
         this.tone(t, 186, 46, .48, 'sine', .32);

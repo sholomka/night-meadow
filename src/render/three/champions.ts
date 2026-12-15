@@ -98,7 +98,9 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
   loft(j=>j<4?hem:j<7?[mantle,hem,(7-j)/4]:[chest,mantle,(9-j)/2],
     j=>j===0||j===2&&tier>=1?trim:j===1||j===8?edge:cloth,32,drops.length,(u,j)=>{
       const t=drops[j]!, a=2*PI*u, x=sin(a);
-      return [x*(8+t*(seer?8:5)),40-length*t,-4-10*t+cos(a)*.56+(j===0||t===0?0:(1+t)*.65*cos(6*x))];
+      const fold=(1+t)*.65*cos(6*x);
+      return [x*(8+t*(seer?8:5)),40-length*t,
+        -4-10*t+cos(a)*.56+(j===0||t===0?0:fold)];
     });
 
   const skirtBottom=seer?5:warden?17:14;
@@ -110,10 +112,24 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
     const a=2*PI*u, y=skirt[j]!, t=(28-y)/(28-skirtBottom), fold=j===0?0:.55*t*cos(8*a);
     return [sin(a)*(6.6+t*(seer?5.4:3)+fold),y,cos(a)*(5+t*(seer?4:2)+fold)];
   });
-  shape(chest,j=>j===0||j===4?trim:j===1?boot:armor,[0,0,0],
-    [[26,6.8,5.3],[26.7,7,5.4],[29,6.7,5.3],[33,7,5.2],[37,seer?8:9.5,6],[38,9,5.8],[41,4,3.8]],16);
-  band(chest,skin,[0,42,0],3,2.4);
-  band(chest,cloth,[0,41,0],5,1.3,4.7);
+  shape(chest,j=>j===0?trim:j===1?boot:silk,[0,0,0],
+    [[26,6.8,5.3],[26.7,7,5.4],[29,6.55,5.3],[31,5.8,4.6],[36,7.7,5.1],[38,8,5],[41,3,3]],16);
+  // Перекрывающиеся пластины сходятся клином на груди, у провидицы ткань идёт наискось.
+  for(let i=0;i<3;i++) {
+    const upper=i===2;
+    loft(chest,j=>j===0?ink:j===1?(seer?edge:trim):upper?armor:seer?cloth:armor,16,5,(u,j)=>{
+      const a=2*PI*u, x=sin(a), z=cos(a);
+      const flare=[0,.44,.49,.24,-.36][j]!;
+      const rise=upper?[0,.28,.7,3.8,7.1][j]!:[0,.24,.56,1.43,3.5][j]!;
+      const slope=seer?(i%2?1:-1)*1.48*x:1.55*x*x;
+      const w=upper?(j===4?4.65:j===3?seer?8:9.25:7.46):6.37+i*.48;
+      const d=upper?(j===4?4.42:j===3?5.96:5.42):5.16+i*.18;
+      return [x*(w+flare),28.66+i*2.35+rise+(j===4?0:slope),z*(d+flare)];
+    });
+  }
+  band(chest,skin,[0,42,0],2.65,2.4);
+  shape(chest,j=>j===1?trim:j===3?edge:cloth,[0,40,0],
+    [[-.7,5.62,4.86],[0,5.86,5],[.36,5.85,5],[1.5,4.6,4.3],[2,4.87,4.53]],12,[.13,1,-.14]);
   leaf(chest,trim,[0,25,5.4],[0,31,5.5],2.7,1);
   leaf(chest,gem,[0,26,6.3],[0,30,6.3],1.3,.65);
   leaf(chest,trim,[0,31,5.7],[0,41,5.4],3.2,1.2);
@@ -122,12 +138,25 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
   if(tier>=1) leaf(root,edge,[0,skirtBottom,seer?9.35:7.5],[0,26,6],1.45,.45);
 
   // Лицо целиком наклоняется вместе с открытым шлемом или капюшоном.
-  oval(head,skin,[0,47,2],seer?4.7:5,5.75,4.65,14);
+  // Подбородок выдвинут вперёд, под скулами и над веками профиль уходит в тень.
+  const face: [number,number,number,number][]=[
+    [42,1.35,1.5,4.1],[42.65,seer?2.16:2.9,2.7,3.55],
+    [44.3,seer?3.34:4,3.84,2.6],[45.94,4.43,4.45,2],
+    [46.58,4.64,4.6,2],[47.48,4.51,4.22,2],[48.28,4.68,4.66,2],
+    [50,4.42,4.23,1.85],[52.4,2.32,2.56,1.6],
+  ];
+  loft(head,skin,16,face.length,(u,j)=>{
+    const [y,w,d,z]=face[j]!, a=2*PI*u;
+    return [w*sin(a),y,z+d*cos(a)];
+  });
   oval(head,hair,[0,48,-1],5.4,5.5,4.6,12);
-  leaf(head,skin,[0,45.4,6.65],[0,48.6,6.3],.86,1);
-  oval(head,[2,0x793943],[0,44.55,6.15],1.2,.23,.3,6);
+  shape(head,skin,[0,45.26,6.5],[[0,.44,.41],[.38,seer?.7:.93,1.1],
+    [.81,.55,.88],[2.99,.38,.28]],8,[0,1,-.07]);
+  oval(head,[2,seer?0xaf455c:0x904c48],[0,44.06,6.29],.96,.29,.26,8);
+  const brow: Paint=[3,knight?0x554653:0x291822];
   if(!seer) {
-    leaf(head,hair,[0,40.5,4.1],[0,44.3,5.65],3,1.3,10);
+    shape(head,hair,[0,43.5,5],[[knight?-3.15:-2.3,.46,.54],[-1.2,2.14,1.41],
+      [0,2.65,1.23],[.5,1.28,.94]],10);
     shape(head,armor,[0,0,0],[[48.9,6.35,6.7],[51,6.2,6.4],[53,4.9,4.8],[54,2.4,3]],14);
     band(head,trim,[0,49.5,.4],6.55,.47,6.85);
   } else {
@@ -145,9 +174,9 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
 
   for(const {s,thigh,knee,arm,elbow,hand} of limbs) {
     const x=s*4;
-    shape(thigh,silk,[x,0,0],[[13,2.4],[18,3.35],[24,3.65],[26,2.9]]);
+    shape(thigh,silk,[x,0,0],[[13,2.24],[16,2.58,2.92],[21,3.42,3.81],[24,3.65],[26,2.9]]);
     shape(knee,j=>j===1||j===3?trim:j===2?armor:boot,[x,0,0],
-      [[2,2.5],[4,2.6],[5,2.65],[11,3.1],[12,3.2],[15,2.55]]);
+      [[2,2.5],[4,2.21],[4.6,2.32],[10.7,3.06,3.42],[11.3,3.16],[13,2.52],[15,2.55]]);
     oval(knee,boot,[x,2.4,1.6],3,2.15,4.7);
     band(knee,ink,[x,.66,1.6],3.1,.55,4.8);
     leaf(knee,armor,[x,9,2.7],[x,16,2.4],2.8,1.3);
@@ -155,17 +184,25 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
     leaf(chest,trim,[0,34,6],[s*8,39,3.45],.76,.7);
     if(tier>=2) leaf(chest,edge,[0,31,5.4],[s*7,36,4.35],1,.65);
 
-    shape(arm,cloth,[s*12,29,1],[[0,2.4],[4,3],[8,3.55],[11,2.2]],10,[-s*.4,1,-.1]);
+    // Боковые полы следуют за шагом, пряжки остаются на поясе.
+    const panel: Bind=[root,limbs[s<0?0:1]!.tail,.68];
+    const tip: Point=[s*(seer?8:6.7),skirtBottom+1,seer?7.46:5.69];
+    leaf(panel,seer?armor:boot,[s*4,27,4.6],tip,2.53,1.12,8);
+    leaf(panel,seer?edge:trim,[s*4,26,5.53],[tip[0],tip[1]+.8,tip[2]+.38],.45,.42);
+    for(let i=0;i<3;i++) oval(chest,trim,[s*(3+i*1.22),27.77,4.93-i*.76],.33,.34,.33,5);
+    shape(arm,j=>j===1?trim:j===3?silk:cloth,[s*12,29,1],
+      [[0,2.4],[2,2.65],[2.5,2.7],[3,2.51],[3.58,2.94],[6,3.19,3.54],[9,3.32],[11,2.2]],10,[-s*.4,1,-.1]);
     oval([arm,elbow,.45],boot,[s*12,30,1],2.8,2.85,2.9);
-    shape(elbow,j=>j===0||j===3?trim:j===1?armor:cloth,[s*15,28,9],
-      [[0,2.3],[1,2.5],[5,seer?3.8:3],[7,3],[8,3.15]],10,[-s*3,2,-8]);
+    shape(elbow,j=>j===0||j===5?trim:j===2||j===4?boot:armor,[s*15,28,9],
+      [[0,2.14],[.68,2.38],[2,2.21],[2.67,2.5],[5,seer?3.8:3],[6,3],[6.58,3.25],[8,2.47]],10,[-s*3,2,-8]);
     oval(hand,seer?skin:boot,[s*15,28,9],2.6,2.5,2.65);
     oval(hand,seer?skin:boot,[s*13.4,29.3,10],1.1,1.3,1.55,6);
     for(let i=0;i<3;i++) oval(hand,seer?skin:ink,[s*15,26.8+i*1.1,11],1.7,.61,.8,6);
 
     const r=(seer?3.7:5)+tier*.24;
-    shape([chest,arm,.65],j=>j===0?trim:j===1?cloth:seer?cloth:armor,[s*10,37,0],
-      [[-3,r,r],[-2,r+.25,r+.25],[0,r,r],[2,r*.83,r*.9],[3.5,r*.42,r*.5]],12,[s*.25,1,0]);
+    shape([chest,arm,.65],j=>j===0||j===3?trim:j===2?silk:seer?cloth:armor,[s*10,37,0],
+      [[-4,r*.89],[-3.53,r*.92],[-2.28,r*.86],[-1.94,r+.25],[-1.47,r+.32],
+        [0,r],[2,r*.83,r*.9],[3.5,r*.42,r*.5]],12,[s*.25,1,0]);
     if(tier>=1) leaf(arm,trim,[s*10,34,4],[s*13,41,2],1.85,1.1);
     if(tier>=2) {
       leaf(arm,gem,[s*10,35,4.8],[s*13,41.6,2.85],1.23,.9);
@@ -177,15 +214,22 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
       if(tier===4) leaf(chest,gem,[s*(13+i*2),40-i*3,-5],[s*(17+i*2.7),49-i*4,-10],.86,.75);
     }
 
-    oval(head,ink,[s*2.13,47.38,6.17],1.48,.9,.55);
-    oval(head,gem,[s*2.13,47.32,6.6],.97,.55,.31);
-    leaf(head,hair,[s*.6,48.04,6.68],[s*4,48.85,5.45],.44,.45);
+    // Миндалевидный разрез глаз, светлая радужка и тёмная линия верхнего века.
+    leaf(head,ink,[s*.52,47.02,6.26],[s*3.86,47.6,4.86],.67,.59,8);
+    leaf(head,[2,0xd1beb1],[s*.81,47.07,6.52],[s*3.38,47.43,5.55],.41,.42,8);
+    oval(head,gem,[s*1.89,47.23,6.38],.38,.42,.26,6);
+    oval(head,ink,[s*1.86,47.25,6.59],.15,.29,.1,5);
+    leaf(head,brow,[s*.48,seer?48.36:47.77,6.68],[s*3.96,48.77,4.84],seer?.29:.47,.46);
+    leaf(head,[2,seer?0x67253d:0x512d31],[0,44.36,6.51],[s*1.33,44.2,6.17],.16,.19);
     if(seer) {
+      leaf(head,[2,0x732f51],[s*3.01,46.84,5.63],[s*2.42,44.76,5.65],.21,.23);
       leaf(head,cloth,[s*6,39,1],[s*4.8,53,1.5],2.9,5.2,10);
       leaf(head,hair,[s*4,40,5.6],[s*4.55,51,4],1.45,1.6);
       leaf(head,trim,[s*5.5,45,5.5],[s*2,52.7,6],.73,.55);
       leaf(crest,gold,[s*6.25,40.4,5],[s*5.7,46,5.5],1.03,.82);
     } else {
+      leaf(head,hair,[s*.16,45.02,6.62],[s*2.51,43.36,5.58],.48,.53);
+      leaf(head,brow,[s*.36,43.36,6.18],[s*1.1,41.28,5.68],.42,.39);
       leaf(head,hair,[s*.5,42,5],[s*4.35,46.6,4.6],1.5,1.15);
       oval(head,armor,[s*5,47,0],1.6,3.85,4.6);
       leaf(head,steel,[s*3.85,41.7,4.35],[s*5.5,50,4],1.85,1.52);
@@ -238,16 +282,18 @@ export function champion(id: 'warden'|'seer'|'knight', tier: number): Skin {
       angles[3*b]=x; angles[3*b+1]=y; angles[3*b+2]=z;
     }
     const breath=sin(time*2.6), stride=sin(walk)*run, sway=cos(walk)*run;
-    turn(root,0,.09*stride,.04*sway);
-    turn(chest,.12*run+.03*breath+.08*action,-.21*stride-.25*action,-.06*sway);
-    turn(head,-.54-.1*run-.03*breath,.13*stride+.21*action,.035*sin(time*1.7));
+    const weight=seer?.72:warden?1.12:1;
+    const impact=cos(2*walk)*run*weight;
+    turn(root,.026*impact,.09*stride,.04*sway);
+    turn(chest,.12*run+.03*breath+.08*action,-.21*stride-.25*action,-.06*sway+.025*breath);
+    turn(head,-.54-.1*run-.03*breath-.02*impact,.13*stride+.21*action+.055*sin(time*1.32),.035*sin(time*1.7));
     turn(crest,.09*breath+.14*run,.09*sway,.1*stride);
     turn(mantle,.09+.49*run+.065*breath,.12*sway,.08*stride);
-    turn(hem,.12*sin(time*3-1)+.14*run,.18*stride,.14*sway);
+    turn(hem,.12*sin(time*3-1)+.14*run+.08*sin(2*walk-.8)*run,.18*stride,.14*sway);
     for(const {s,thigh,knee,arm,elbow,hand,tail} of limbs) {
       const lift=max(0,s*sway);
-      turn(thigh,-s*.54*stride-.37*lift);
-      turn(knee,.81*lift);
+      turn(thigh,-s*.54*stride-.37*lift-.055*weight,0,s*.035*weight);
+      turn(knee,.81*lift+.085*weight+.08*max(0,-s*stride));
       turn(tail,-s*(seer?.25:.41)*stride-.12*lift+.04*sin(time*3+s),.07*stride,s*.08*run);
       if(s>0) {
         turn(arm,.15*stride-(seer?.66:.43)*action,0,.05+.1*action);

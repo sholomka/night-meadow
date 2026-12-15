@@ -2,6 +2,10 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
+import './spellbar.css';
+import { Spellbar } from './ui/spellbar';
+import { SPELLS } from './core/config';
+import { ULTIMATES } from './core/systems/ultimate';
 import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
@@ -77,6 +81,8 @@ let interact = false, dash = false;
 action.onclick = () => { interact = true; };
 dodge.onclick = () => { dash = true; };
 
+let requested:number|undefined;
+const spellbar = new Spellbar($('spellbar'), slot => { requested = slot; });
 const ultimate = new UltimateButton($<HTMLButtonElement>('ultimate'));
 const surface = $<HTMLCanvasElement>('c');
 const world = $<HTMLCanvasElement>('world3d');
@@ -296,7 +302,7 @@ function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
+  heroCamp.update({ story:playMode.value === 'story' && !!journey(selectedLevel), heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
   if(firstGear) {
     const note = document.createElement('div');
     note.className='gear-guide';
@@ -323,7 +329,6 @@ function openCharacter() {
 shopButton.addEventListener('click',openCharacter);
 $('characterB').addEventListener('click',openCharacter);
 if(firstGear) $('characterB').textContent='Character · New';
-updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
 let volumePref: string | null = null;
@@ -519,6 +524,7 @@ try {
 playMode.addEventListener('change', () => {
   try { localStorage.setItem('nightMeadow.mode', playMode.value); } catch { /* Только на эту сессию. */ }
   renderCampaign();
+  updateShop();
 });
 
 function checkpointKey(level: LevelId, hero: string) { return 'nightMeadow.story.1.' + level + '.' + hero; }
@@ -554,8 +560,8 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   const pair = journey(selectedLevel);
   const story = playMode.value === 'story' && pair;
   $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
-    'Hold Attack or drag it to aim.' : 'Click to aim and fire. Hold F to attack the closest enemy.') : 'Your hero attacks automatically.';
-  $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · Q ultimate' : 'Spells automatically seek enemies.';
+    'Hold Attack or drag to aim. Tap spells to spend mana.' : 'Click to aim and fire. Hold F to target. Cast spells with 1–4.') : 'Your hero attacks automatically.';
+  $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
   const resume = story && passage(selectedLevel, heroId);
   $('restartStory').hidden = !resume;
   playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
@@ -579,10 +585,13 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `Clear all three stages of a land: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
 }
 renderCampaign(takeJourney());
+updateShop();
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
     ultimate.hide();
+    spellbar.hide();
+    requested = undefined;
     attack.show(false);
     action.hidden = dodge.hidden = true;
     interact = dash = false;
@@ -927,7 +936,18 @@ function frame(now: number): void {
     if (!intro.active) {
       const current = state;
       const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
-      dispatch(step(state, { ...input.read(), attack:fire, ultimate: ultimate.consume(), interact, dash }, dt));
+      const slot = requested;
+      const events = step(state, {
+        ...input.read(), attack:fire, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+      }, dt);
+      dispatch(events);
+      if (slot !== undefined && slot < 4 && state.magic && state.phase === 'playing'
+          && !events.some(e => e.type === 'spell') && !state.magic.cooldowns[slot]) {
+        const message = state.magic.mana < SPELLS[slot]!.cost ? 'Not enough mana'
+          : slot === 3 ? 'Health is full' : 'No target in sight';
+        showBanner(message,1100);
+      }
+      requested = undefined;
       interact = dash = false;
       if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
@@ -935,8 +955,19 @@ function frame(now: number): void {
     renderer.updateEffects(dt);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
-    if (state.phase === 'playing' && !intro.active) ultimate.update(state);
+    const playing = state.phase === 'playing' && !intro.active;
+    if (playing && !state.magic) ultimate.update(state);
     else ultimate.hide();
+    const magic = state.magic;
+    if (playing && magic) {
+      spellbar.update({
+        mana:magic.mana, maxMana:magic.maxMana, hero:state.heroId,
+        ultimate:ULTIMATES[state.heroId].name, charge:state.charge,
+        skills:SPELLS.map(({name,cost,cooldown},i) => ({
+          name,cost,duration:cooldown,remaining:magic.cooldowns[i]!,
+        })),
+      });
+    } else spellbar.hide();
     attack.show(!!state.story && state.phase === 'playing' && !intro.active,
       1-Math.min(1,state.fireTimer/state.stats.cooldown));
     if (state.story && state.phase === 'playing' && !intro.active) {
@@ -995,7 +1026,13 @@ addEventListener('keydown', (e) => {
       else dash = true;
     }
   }
-  if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) ultimate.request();
+  if (state.phase === 'playing' && !intro.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (state.magic && /^Digit[1-4]$/.test(e.code)) requested = Number(e.code.slice(5))-1;
+    if (e.code === 'KeyQ') {
+      if (state.magic) requested = 4;
+      else ultimate.request();
+    }
+  }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
   if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
 });

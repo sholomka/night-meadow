@@ -10,6 +10,7 @@
  * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
  * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
+import { SpellEffects } from './grimoire';
 import { flatTown, storyGuide } from './story-guide';
 import { drawGuide } from './route-guide';
 import { sentinel } from '../core/systems/encounters';
@@ -37,7 +38,7 @@ import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
 
 import { drawFireRing } from './fire-ring';
 
-interface FloatText { x: number; y: number; text: string; life: number }
+interface FloatText { critical?: boolean; x: number; y: number; text: string; life: number }
 /** Момент, когда герой в забеге перешёл на новую ступень облика. Время — игровое. */
 interface Ascension { start: number; name: string }
 /** Длительность вспышки нового облика, секунды игрового времени. */
@@ -70,6 +71,7 @@ const TEXT_COLOR = HORROR.bone;
 const CANVAS_FONT = '"Philosopher", "Inter", sans-serif';
 
 export class Renderer {
+  private spells = new SpellEffects();
   private combat = new CombatEffects();
   private g: CanvasRenderingContext2D;
   private w = 800;
@@ -143,6 +145,7 @@ export class Renderer {
 
   reset(state: GameState): void {
     this.combat.reset();
+    this.spells.reset();
     this.camX = state.player.x;
     this.camY = state.player.y;
     this.texts = [];
@@ -161,9 +164,10 @@ export class Renderer {
 
   handleEvents(events: GameEvent[]): void {
     this.combat.handle(events);
+    for (const e of events) if (e.type === 'spell') this.spells.add(e);
     for (const ev of events) {
       if (ev.type === 'enemyHit') {
-        this.texts.push({ x: ev.x, y: ev.y - 10, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
+        this.texts.push({ x: ev.x, y: ev.y - 10, critical: ev.critical, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
         this.effects.hit(ev.x, ev.y);
       } else if (ev.type === 'enemyKilled') {
         const def = ENEMIES[ev.kind];
@@ -182,6 +186,7 @@ export class Renderer {
 
   /** Анимация эффектов идёт и на паузе выбора улучшения, поэтому отдельно от логики. */
   updateEffects(dt: number): void {
+    this.spells.update(dt);
     for (const t of this.texts) { t.life -= dt; t.y -= 30 * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     this.effects.update(dt);
@@ -272,7 +277,17 @@ export class Renderer {
     this.drawBlades(state, ox, oy);
 
     g.font = `bold 14px ${CANVAS_FONT}`; g.textAlign = 'center'; g.fillStyle = TEXT_COLOR;
-    for (const tx of this.texts) { g.globalAlpha = Math.min(1, tx.life * 3); g.fillText(tx.text, tx.x + ox, tx.y + oy); }
+    for (const tx of this.texts) {
+      g.globalAlpha = Math.min(1, tx.life * 3);
+      if (tx.critical) {
+        g.save();
+        g.font = `bold 19px ${CANVAS_FONT}`;
+        g.fillStyle = '#ffc347'; g.strokeStyle = '#260d04'; g.lineWidth = 3;
+        g.strokeText('CRIT '+tx.text, tx.x + ox, tx.y + oy);
+        g.fillText('CRIT '+tx.text, tx.x + ox, tx.y + oy);
+        g.restore();
+      } else g.fillText(tx.text, tx.x + ox, tx.y + oy);
+    }
     g.globalAlpha = 1;
 
     const danger = lowHealthIntensity(p.hp, p.maxHp) * (1 - dawn * 0.6);
@@ -292,6 +307,7 @@ export class Renderer {
     drawGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
 
     this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
+    this.spells.draw(g,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
     if (joystick) {
       const len = Math.hypot(joystick.dx, joystick.dy) || 1;
       const k = Math.min(joyRadius, len) / len;

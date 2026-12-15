@@ -108,7 +108,7 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
     : verbs[goal.kind]+' '+goal.name;
   if (nearby(s,q) === goal && !puzzle && !foe && !guard) { g.restore(); return; }
   const span = Math.min(300,w-152);
-  g.translate(w/2,h-27);
+  g.translate(w/2,h-(w>=610 || (w>h && h<=500) ? 113 : 27));
   g.fillStyle='#080e1ad9'; g.strokeStyle='#b89a6499'; g.lineWidth=1;
   g.beginPath(); g.roundRect(-span/2,-19,span,38,10); g.fill(); g.stroke();
   g.textAlign='center'; g.font='bold 15px Georgia, serif'; g.fillStyle=foe?'#ffad94':'#ffe6ad';
