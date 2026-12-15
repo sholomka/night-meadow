@@ -83,3 +83,15 @@
 @media(min-width:761px) and (max-width:950px) {
   .sheet-pane .camp-tree { grid-template-columns:1fr; }
 }
+.gear-slots { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.gear-slots button { position:relative; overflow:hidden; min-width:0; }
+.gear-slots svg { position:absolute; width:60px; right:-10px; top:-5px; opacity:.2; }
+.gear-slots :is(small,b) { position:relative; overflow-wrap:anywhere; }
+.gear-set { display:grid; gap:3px; margin-top:10px; padding-top:9px; border-top:1px solid #ffffff24; font:12px/1.45 Inter,sans-serif; color:#bac3cf; }
+.gear-set b { font-size:13px; color:#ffdaa0; }
+.gear-set summary { padding:7px 0; cursor:pointer; color:#bcdff9; }
+.gear-set details button { margin:2px 0; }
+@media(max-width:480px) {
+  .gear-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .gear-slots small { letter-spacing:0; }
+}

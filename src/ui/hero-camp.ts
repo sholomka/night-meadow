@@ -2,6 +2,7 @@
  * Экран лагеря: портрет героя, уровень и опыт, дерево талантов и общие улучшения за золото.
  * Модуль только рисует и сообщает о выборах игрока; сохранение и состояние ведёт main.ts.
  */
+import { runeTree } from './runes';
 import { HEROES, isHeroUnlocked, type CampaignProgress, type HeroId } from '../core/campaign';
 import { HERO_PROGRESS, META_BALANCE } from '../core/config';
 import {
@@ -239,16 +240,18 @@ export class HeroCamp {
     const talentsPage=h('section','sheet-talents');
     talentsPage.append(tree,reset);
     const pages = new Map([['Talents',talentsPage],['Shop',shop]]);
+    pages.set('Runes',runeTree(heroId,xp.level));
     if(gear) pages.set('Inventory',gear);
     if(!pages.has(this.page)) this.page='Talents';
     const pane=h('div','sheet-pane');
     const nav=h('nav','sheet-nav');
+    nav.style.gridTemplateColumns='repeat('+pages.size+',minmax(0,1fr))';
     const select=(key:string)=>{
       this.page=key;
       for(const [id,body] of pages) body.hidden=id!==key;
       for(const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.page===key));
     };
-    for(const key of ['Inventory','Talents','Shop']) {
+    for(const key of ['Inventory','Talents','Runes','Shop']) {
       if(!pages.has(key)) continue;
       const button=h('button','',key==='Talents' && points ? key+' · '+points : key);
       button.type='button';

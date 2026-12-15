@@ -1,8 +1,9 @@
 import { HEROES, type HeroId } from './campaign';
-import { EQUIPMENT, EQUIPMENT_GOLD, EQUIPMENT_WEIGHTS } from './config';
+import { EQUIPMENT_GOLD, EQUIPMENT_WEIGHTS } from './config';
+import { GEAR, LEGENDARY, SETS, type Modifier } from './gear-config';
 import type { GameState } from './types';
 
-const SLOTS = ['crown', 'mantle', 'relic'] as const;
+export const SLOTS = ['crown', 'mantle', 'relic', 'weapon', 'armor', 'ring', 'amulet'] as const;
 const RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
 export type Slot = typeof SLOTS[number];
 export type Rarity = typeof RARITIES[number];
@@ -19,19 +20,40 @@ export type Inventory = {
   equipped: Record<HeroId, Partial<Record<Slot, string>>>;
 };
 
-type Modifier = typeof EQUIPMENT[number]['bonus' | 'cost'];
-
 function describe([stat, value]: Modifier): string {
   const units = {
+    pierce: ' spark pierce', orbitBlades: ' lunar blade', lightningLevel: ' lightning level', projectiles: ' spark per shot',
     damage: '% spark and blade damage', speed: '% move speed', cooldown: '% shot cooldown',
     health: ' max HP', magnet: ' pickup radius', regen: ' HP/s', crit: '% crit chance',
   };
   return (value > 0 ? '+' : '') + value + units[stat];
 }
 
-export const ITEMS: readonly Item[] = EQUIPMENT.map(({ bonus, cost, ...item }) => ({
-  ...item, description: [describe(bonus), describe(cost)].join(', '),
-}));
+function legendary(entry: typeof GEAR[number], count: number) {
+  if (entry.rarity !== 'legendary') return;
+  const [name, [stat, value], perPiece] = LEGENDARY[entry.id];
+  const modifier: Modifier = [stat, value * (perPiece ? count : 1)];
+  return { modifier, text: name + ' · ' + describe([stat,value]) + (perPiece ? ' per equipped item' : '') };
+}
+
+export const ITEMS: readonly Item[] = GEAR.map(entry => {
+  const { bonus, cost, ...item } = entry;
+  const effect = legendary(entry, 1);
+  return { ...item, description: [describe(bonus), describe(cost)].join(', ') + (effect ? '. ' + effect.text : '') };
+});
+
+export function gearSets(items: readonly Item[]) {
+  const ids = new Set(items.map(item => item.id));
+  return SETS.map(({ name, pieces, bonuses }) => {
+    const count = pieces.filter(id => ids.has(id)).length;
+    return {
+      name, pieces, count,
+      bonuses: bonuses.map(([required, modifier]) => ({
+        required, modifier, active: count >= required, text: describe(modifier),
+      })),
+    };
+  });
+}
 
 const byId = new Map(ITEMS.map(item => [item.id, item]));
 
@@ -73,6 +95,10 @@ export function loadout(inv: Inventory, hero: HeroId): Item[] {
 
 function applyModifier({ player, stats }: GameState, [stat, value]: Modifier): void {
   switch (stat) {
+    case 'pierce':
+    case 'orbitBlades':
+    case 'lightningLevel':
+    case 'projectiles': stats[stat] += value; break;
     case 'damage': stats.damage *= 1 + value / 100; break;
     case 'speed': player.speed *= 1 + value / 100; break;
     case 'cooldown': stats.cooldown *= 1 + value / 100; break;
@@ -90,10 +116,15 @@ function applyModifier({ player, stats }: GameState, [stat, value]: Modifier): v
 
 export function applyEquipment(state: GameState, items: readonly Item[]): void {
   for (const item of items) {
-    const entry = EQUIPMENT.find(candidate => candidate.id === item.id);
+    const entry = GEAR.find(candidate => candidate.id === item.id);
     if (!entry) continue;
     applyModifier(state, entry.bonus);
     applyModifier(state, entry.cost);
+    const effect = legendary(entry, items.length);
+    if (effect) applyModifier(state, effect.modifier);
+  }
+  for (const set of gearSets(items)) {
+    for (const bonus of set.bonuses) if (bonus.active) applyModifier(state, bonus.modifier);
   }
 }
 

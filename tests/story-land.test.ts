@@ -87,6 +87,17 @@ it('renders repeatable distinct landscapes with animated water and finite transf
   expect(new Set(scenes).size).toBe(6);
 });
 
+it('anchors reed beds to outdoor banks while the wind moves their blades', () => {
+  const blocks: Area['blocks'] = [{kind:'water', x:500,y:500,w:350,h:340}];
+  const reeds = (time: number, x: number, zone: Area['zone'] = 'bridge') =>
+    draw({blocks, zone}, [], x, time).filter(m => m[0]==='cone' && m[5]===1.65);
+  const still = reeds(0,500);
+  expect(still.length).toBeGreaterThan(0);
+  expect(reeds(0,540)).toEqual(still);
+  expect(reeds(1,500).map(m => m[10])).not.toEqual(still.map(m => m[10]));
+  expect(reeds(0,500,'crypt')).toHaveLength(0);
+});
+
 it('reserves sites and obstacle bases before exhausting the instance budget', () => {
   const blocks = Array.from({ length: 240 }, (_,i) =>
     ({ kind: 'tree' as const, x: 200+i%20*30, y: 260+Math.floor(i/20)*32, w: 22, h: 22 }));

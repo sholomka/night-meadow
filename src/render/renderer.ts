@@ -27,7 +27,8 @@ import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
 import { BIOMES, chapterLook } from './biomes';
 import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
-import { Weather } from './weather';
+import { drawHamlet } from './hamlet';
+import { drawWeather, Weather } from './weather';
 import { HERO_LIGHT, drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import type { HeroId } from '../core/campaign';
 import { getLevel } from '../core/levels';
@@ -302,8 +303,12 @@ export class Renderer {
     this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
+    if (state.story) {
+      drawHamlet(g,state,v=>v.x+ox,v=>v.y+oy,1,1);
+      drawWeather(g,state,W,H,this.reducedMotion);
+    }
     storyGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
-    this.drawBossAnnouncement(state.adventure || state.story ? sentinel(state.levelId).name : BOSS_NAMES[biome.id]);
+    if (!state.story) this.drawBossAnnouncement(state.adventure ? sentinel(state.levelId).name : BOSS_NAMES[biome.id]);
     drawGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
 
     this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);

@@ -1,3 +1,4 @@
+import type { GameState } from '../core/types';
 /**
  * Погода локации: светлячки над поляной, косой дождь над топью, пепел и искры в руинах,
  * метель с порывами в горах. Частицы живут только в рендерере, состояние игры не трогают.
@@ -209,4 +210,42 @@ export class Weather {
     if (p.x < -PAD) p.x += spanX; else if (p.x > this.w + PAD) p.x -= spanX;
     if (p.y < -PAD) p.y += spanY; else if (p.y > this.h + PAD) p.y -= spanY;
   }
+}
+
+
+export function drawWeather(g: CanvasRenderingContext2D, s: GameState, w: number, h: number, reduced: boolean): void {
+  const zone = s.story?.zone;
+  if (!zone || w <= 0 || h <= 0) return;
+  const outside = zone === 'bridge' || zone === 'forest' || zone === 'village';
+  const t = reduced ? 0 : s.time;
+  const tint = zone === 'lair' ? '226,109,66' : zone === 'temple' ? '217,183,243' : '162,210,227';
+  g.save();
+  // Полосы тумана у краёв оставляют открытым центр боя.
+  const fog = g.createLinearGradient(0, 0, 0, h);
+  fog.addColorStop(0, `rgba(${tint},.16)`);
+  fog.addColorStop(.38 + .06 * Math.sin(t * .29), `rgba(${tint},0)`);
+  fog.addColorStop(.7, `rgba(${tint},0)`);
+  fog.addColorStop(1, `rgba(${tint},.09)`);
+  g.fillStyle = fog;
+  g.fillRect(0, 0, w, h);
+  if (outside && !reduced) {
+    // Два общих пути на весь дождь. Положение зависит только от времени симуляции.
+    const density = zone === 'bridge' ? 1 : zone === 'forest' ? .65 : .4;
+    const count = Math.ceil(Math.min(128, w * h / 6600) * density);
+    for (let layer = 0; layer < 2; layer++) {
+      const fall = t * (360 + 260 * layer);
+      const length = 8 + layer * 7;
+      g.strokeStyle = layer ? 'rgba(204,231,255,.31)' : 'rgba(178,215,245,.18)';
+      g.lineWidth = layer ? 1.15 : .8;
+      g.beginPath();
+      for (let i = layer; i < count; i += 2) {
+        const x = ((i * .618034 % 1) * (w + 8) + fall * .22) % (w + 8) - 4;
+        const y = ((i * .414214 % 1) * (h + length) + fall) % (h + length) - length;
+        g.moveTo(x, y);
+        g.lineTo(x + length * .22, y + length);
+      }
+      g.stroke();
+    }
+  }
+  g.restore();
 }

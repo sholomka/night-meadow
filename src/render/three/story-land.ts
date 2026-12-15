@@ -111,12 +111,14 @@ function obstacle(e: Emit, b: Rect, zone: Zone, t: number, scale: number) {
           const r = 1.12 - i * .21;
           const shade = [0x193e40,0x236052,p.leaf][i]!;
           const top = h * (.59 + i * .23);
-          e('cone', shade, x, top, z, w*r, h*.32, d*r, n+i);
+          // Смещение кроны общее для отражения, силуэта и карты теней.
+          const sway = Math.sin(t*1.35+x*.016+z*.009) * (i+1)*1.3;
+          e('cone', shade, x+sway, top, z, w*r, h*.32, d*r, n+i);
           for (let j=0;j<6;j++) {
             const variation = noise(x+j,z+i);
             const angle = j*1.047 + n*4 + i + variation*.37;
-            e('foliage',j%3 ? shade : p.leaf,x+Math.sin(angle)*w*r*.55,top-h*(.1+variation*.12),z+Math.cos(angle)*d*r*.55,
-              w*r*.37,h*(.12+variation*.09),d*r*.45,0,.12,.1);
+            e('foliage',j%3 ? shade : p.leaf,x+sway+Math.sin(angle)*w*r*.55,top-h*(.1+variation*.12),z+Math.cos(angle)*d*r*.55,
+              w*r*.37,h*(.12+variation*.09),d*r*.45,angle,.12,.1);
           }
         }
       } else {
@@ -132,7 +134,7 @@ function obstacle(e: Emit, b: Rect, zone: Zone, t: number, scale: number) {
             const size = .56-reach*.36+f*.08;
             e('foliage', k<2 ? p.leaf : f>.5 ? 0x416b46 : 0x305847,
               u+Math.cos(a)*rx*reach, height*(1-reach*.55+f*.1), v+Math.sin(a)*rz*reach,
-              rx*size, height*(.24+f*.1), rz*size, 0, .1*Math.cos(a), .1*Math.sin(a));
+              rx*size, height*(.24+f*.1), rz*size, f*6, .1*Math.cos(a), .1*Math.sin(a));
           }
         }
       }
@@ -237,9 +239,13 @@ function landmark(e: Emit, site: Site, used: boolean, p: Palette, t: number) {
       e('box', 0x98482c, x, 11, z, 17, 8, 11);
       e('box', iron, x, 19, z, 15, 1, 9);
       e('box', wood, x, used ? 29 : 23, used ? z-11 : z, 17, 4, 11, 0, used ? 1.57 : 0);
-      for (const sign of sides)
+      for (const sign of sides) {
         e('box', gold, x+sign*12, 11, z, 2, 8, 12);
+        e('box', gold, x+sign*12, used ? 29 : 23, used ? z-11 : z, 2, 4.5, 11.5, 0, used ? 1.57 : 0);
+        e('orb', ivory, x+sign*12, 14, z+12, 1, 1, 1);
+      }
       e('box', gold, x, 17, z+11, 5, 5, 2);
+      e('drum', iron, x, 17, z+13, 1.8, 1, 1.8, 0, Math.PI/2);
       if (!used) e('gem', light, x, 34+pulse*3, z, 5, 8, 5, t, 0, 0, glow);
       break;
     case 'shrine':
@@ -363,9 +369,27 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
   for (const b of blocks) {
     if (b.kind !== 'water') continue;
     const x0 = b.x-b.w/2, z0 = b.y-b.h/2;
-    for (const side of sides) {
-      e('box',0x37969d,b.x+side*b.w*.48,1.6,b.y,b.w*.02,.15,b.h/2);
-      e('box',0x37969d,b.x,1.6,b.y+side*b.h*.48,b.w/2,.15,b.h*.02);
+    // Камыш и галька только вдоль видимого берега, без сплошной рамки.
+    for (const side of sides) for (const vertical of [true,false]) {
+      const length = vertical ? b.h : b.w;
+      const start = vertical ? far-z0 : left-x0;
+      const end = vertical ? near-z0 : right-x0;
+      for (let i=Math.max(0,Math.floor(start/52)); i*52<Math.min(end,length) && remaining>220; i++) {
+        const f = noise(b.x+i*side,b.y+Number(vertical));
+        const along = i*52+12+f*28;
+        if (along>length-8) continue;
+        const x = vertical ? b.x+side*(b.w/2-5) : x0+along;
+        const z = vertical ? z0+along : b.y+side*(b.h/2-5);
+        if (!visible(x,z,15,15,24)) continue;
+        e('rock',p.stone,x,1,z,6+f*6,3+f*4,7,f*6);
+        if (!outside || f<.36) continue;
+        const wind = .19*Math.sin(t*1.7+x*.016+z*.009);
+        for (const k of [-1,0,1]) {
+          const h = 6+f*6-Math.abs(k)*2;
+          e('cone',k ? p.leaf : 0x94ab62,x+k*3,h,z+3,1.65,h,1.4,f*6,0,wind-k*.33);
+        }
+        e('timber',0x985e34,x-12*f*wind,12+f*12,z+3,1.5,3,1.5,0,0,wind);
+      }
     }
     for (let j=Math.max(0,Math.floor((far-z0)/36)); j*36<b.h && z0+j*36<near; j++) {
       for (let i=Math.max(0,Math.floor((left-x0)/65)); i*65<b.w && x0+i*65<right; i++) {

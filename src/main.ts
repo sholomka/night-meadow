@@ -3,6 +3,12 @@
  */
 import './style.css';
 import './spellbar.css';
+import './mobile.css';
+import './runes.css';
+import { hamletAction } from './core/hamlet';
+import { Arrival } from './ui/arrival';
+import { applyRunes } from './ui/runes';
+import { spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
 import { SPELLS } from './core/config';
 import { ULTIMATES } from './core/systems/ultimate';
@@ -75,6 +81,7 @@ const chaptersText: Record<Zone, string> = {
 };
 
 const view = $('view');
+const arrival = new Arrival(view);
 const action = $<HTMLButtonElement>('storyAction');
 const dodge = $<HTMLButtonElement>('dodge');
 let interact = false, dash = false;
@@ -245,6 +252,7 @@ function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
   const {item,gold} = reward;
   const first = inventory.owned.length===0;
   inventory = reward.inventory;
+  if (s.story) s.ownedGear = inventory.owned;
   if (gold) {
     salvage += gold;
     meta = {...meta, gold:meta.gold+gold};
@@ -422,13 +430,24 @@ function dispatch(events: GameEvent[]): void {
     else showBanner(message);
   }
   if (state?.story) for (const e of events) {
+    if (e.type === 'purchase' && !inventory.owned.includes(e.item.id)) {
+      inventory = {...inventory,owned:[...inventory.owned,e.item.id]};
+      found.push(e.item.name);
+      saveInventory();
+      if(inventory.owned.length===1) guide(e.item.id);
+    }
+    if (e.type === 'bossSpawn' || (e.type === 'dialogue' && state.story.zone === 'bridge' && e.text.startsWith('The Toll Keeper'))) {
+      arrival.show(state,true,reducedMotion.matches);
+      continue;
+    }
     if (e.type === 'dialogue') showBanner(e.text, e.text.startsWith('“') ? 6000 : 2600);
     if (e.type === 'passage') {
       const {level, xp} = state.player;
       attack.clear();
-      const saved = savePassage(state, {level, xp, skills: state.story.skills});
+      const saved = savePassage(state, {level, xp, skills: state.story.skills,
+        tempered:state.story.tempered, charm:state.story.charm});
       renderer.reset(state);
-      if (!reducedMotion.matches) view.animate([{opacity:.18},{opacity:1}], {duration:680});
+      arrival.show(state,false,reducedMotion.matches);
       showBanner(area(state.story.zone).name + (saved ? ' · Checkpoint saved' : ''));
     }
     if (e.type === 'levelComplete') savePassage(state, null);
@@ -590,6 +609,7 @@ updateShop();
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
     ultimate.hide();
+    arrival.clear();
     spellbar.hide();
     requested = undefined;
     attack.show(false);
@@ -619,6 +639,8 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   const story = playMode.value === 'story' && !!journey(levelId);
   state = createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
     adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  arrival.clear();
+  applyRunes(state);
   if (fresh) savePassage(state, null);
   renderer.reset(state);
   runStats.reset();
@@ -929,7 +951,9 @@ function syncOverlay(s: GameState): void {
 let last = performance.now();
 
 function frame(now: number): void {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const elapsed = (now - last) / 1000;
+  if (state?.phase === 'playing' && !intro.active && isCoarse && renderer === scene) scene.adapt(elapsed);
+  const dt = Math.min(0.05, elapsed) * arrival.speed(now);
   last = now;
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
@@ -943,7 +967,7 @@ function frame(now: number): void {
       dispatch(events);
       if (slot !== undefined && slot < 4 && state.magic && state.phase === 'playing'
           && !events.some(e => e.type === 'spell') && !state.magic.cooldowns[slot]) {
-        const message = state.magic.mana < SPELLS[slot]!.cost ? 'Not enough mana'
+        const message = state.magic.mana < spellCost(state.magic,slot) ? 'Not enough mana'
           : slot === 3 ? 'Health is full' : 'No target in sight';
         showBanner(message,1100);
       }
@@ -963,8 +987,8 @@ function frame(now: number): void {
       spellbar.update({
         mana:magic.mana, maxMana:magic.maxMana, hero:state.heroId,
         ultimate:ULTIMATES[state.heroId].name, charge:state.charge,
-        skills:SPELLS.map(({name,cost,cooldown},i) => ({
-          name,cost,duration:cooldown,remaining:magic.cooldowns[i]!,
+        skills:SPELLS.map(({name,cooldown},i) => ({
+          name,cost:spellCost(magic,i),duration:cooldown,remaining:magic.cooldowns[i]!,
         })),
       });
     } else spellbar.hide();
@@ -972,8 +996,9 @@ function frame(now: number): void {
       1-Math.min(1,state.fireTimer/state.stats.cooldown));
     if (state.story && state.phase === 'playing' && !intro.active) {
       const site = nearby(state,state.story);
-      action.hidden = !site;
-      if (site) action.textContent = verbs[site.kind] + ' ' + site.name;
+      const prompt = site ? verbs[site.kind] + ' ' + site.name : hamletAction(state);
+      action.hidden = !prompt;
+      if (prompt && action.textContent !== prompt) action.textContent = prompt;
       dodge.hidden = false;
       dodge.disabled = state.story.cooldown > 0;
       dodge.textContent = dodge.disabled ? state.story.cooldown.toFixed(1) : 'Dash';

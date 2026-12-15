@@ -23,11 +23,11 @@ Open with `npx cap open android` or build a debug APK from PowerShell.
 
 ```powershell
 cd android
-.\gradlew.bat assembleDebug
+.\gradlew.bat :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On macOS or Linux use `./gradlew assembleDebug` in the same folder.
+On macOS or Linux use `./gradlew :app:assembleDebug` in the same folder.
 
 ## iOS
 
@@ -35,6 +35,12 @@ On macOS with Xcode 26 or newer, run `npx cap open ios` from the repository
 root. Open `ios/App/App.xcodeproj` directly if preferred. Let Swift Package
 Manager resolve packages. Choose the App scheme and an iOS 15+ simulator
 or device. Select a signing team for a physical device, then run the app.
+
+The standalone iOS archive includes App/App.xcodeproj, CapApp-SPM and the synced
+App/public resources. Extract it first, open App/App.xcodeproj and allow Xcode to
+resolve the Swift package. The project is unsigned. For distribution, select
+the personal development team for the game, confirm the bundle identifier and
+set a new build number before archiving for TestFlight.
 
 ## Manual check
 

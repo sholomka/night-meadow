@@ -52,7 +52,12 @@ export class AttackControl {
   }
 
   clear() {
+    const pointer = this.pointer;
     this.tap=this.pointer=undefined;
+    if (pointer) {
+      const owner = pointer.drag ? this.button : this.view;
+      if (owner.hasPointerCapture(pointer.id)) owner.releasePointerCapture(pointer.id);
+    }
     this.held=this.keyTap=false;
     this.button.classList.remove('casting');
   }

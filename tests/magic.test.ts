@@ -56,6 +56,19 @@ describe('Story magic', () => {
     expect(b.frostTime).toBe(SPELLS[1].slow);
     expect(cast(2).filter(e=>e.type==='enemyHit')).toHaveLength(2);
   });
+  it('uses the same rune multipliers for mana, damage and healing', () => {
+    const {s,m,cast,enemy} = fixture();
+    m.power=[1,1.5,1,1.5];
+    m.efficiency=[1,.75,1,1];
+    s.stats.critChance=0;
+    const foe=enemy(30);
+    cast(1);
+    expect(foe.maxHp-foe.hp).toBeCloseTo(SPELLS[1].power*s.stats.damage*1.5);
+    expect(m.mana).toBe(m.maxMana-Math.ceil(SPELLS[1].cost*.75));
+    s.player.hp=1;
+    cast(3);
+    expect(s.player.hp).toBeCloseTo(1+s.player.maxHp*SPELLS[3].heal*1.5);
+  });
   it('blocks the lance and lightning at a house', () => {
     const {s,enemy,cast} = fixture();
     const house = terrain(s.story!).blocks.find(b=>b.kind==='house')!;

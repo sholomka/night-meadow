@@ -1,7 +1,7 @@
-import type { EQUIPMENT } from '../core/config';
+import type { GearId } from '../core/gear-config';
 import type { Item } from '../core/equipment';
 
-type GearId = typeof EQUIPMENT[number]['id'];
+
 
 const gold = 'url(#gold)';
 const silver = 'url(#silver)';
@@ -32,7 +32,54 @@ function jewel(x: number, y: number, size: number, metal = gold): string {
   </g>`;
 }
 
+function blade(edge: string, guard: string, metal = silver): string {
+  return '<g transform="rotate(38 32 32)">' +
+    path('M29 36H35V59H29Z', ink, metal, 2) +
+    line('M29 43L35 46M29 48L35 51M29 53L35 56', gilt, 2) +
+    path(edge, metal, rim, 1.4) +
+    path('M32 6L35 36H31Z', enamel) +
+    path(guard, gold, gilt) + jewel(32,38,7) + jewel(32,59,4) + '</g>';
+}
+
+function cuirass(shoulder: string, trim: string, metal = silver): string {
+  return pair(
+    path('M32 19 18 7 8 21 17 35 14 49 32 59Z', enamel, rim, 1.4) +
+    path('M32 24 18 12 20 24 32 36Z M16 44 32 50V55L16 48Z', metal, ink) +
+    path(shoulder, metal, rim) + line(trim, gilt, 2)
+  ) + jewel(32,33,11,metal);
+}
+
+function ring(setting: string, metal = gold): string {
+  return '<g transform="rotate(24 32 32)">' +
+    line('M32 15a18 21 0 1 1-0.1 0', ink, 12) +
+    line('M32 15a18 21 0 1 1-0.1 0', metal, 9) +
+    line('M17 39Q20 53 33 53', gilt, 1.5) +
+    pair(path(setting, enamel, rim)) + jewel(32,16,12,metal) + '</g>';
+}
+
+function pendant(frame: string, metal = gold): string {
+  return pair(line('M7 5Q12 23 32 31', metal, 4) + jewel(15,19,5,metal) +
+    path(frame, metal, gilt) + line('M22 37L31 51', ink, 2)) + jewel(32,39,14,metal);
+}
+
 const designs = {
+  thorn: blade('M32 4 44 20 39 19 42 27 36 36H28L20 16 26 19Z','M12 30 32 37 52 30 43 41H21Z'),
+  rapier: blade('M32 1 36 32 32 40 28 32Z','M16 36Q52 29 44 47L36 54Q46 36 16 40Z'),
+  scythe: blade('M29 39 29 10Q50 2 58 26L44 18 46 23 35 19 35 39Z','M21 31 32 36 43 31 39 41H25Z'),
+  dawn: blade('M32 0 42 16 38 29 46 24 38 40H26L18 24 26 29 22 16Z','M11 24 25 36H39L53 24 48 40 32 44 16 40Z',gold),
+  mail: cuirass('M21 11 11 10 4 24 17 28Z','M16 32L32 42M16 38L32 48'),
+  scale: cuirass('M20 6Q6 10 3 30L15 25 13 32 22 22Z','M7 22L17 14M19 30Q17 41 30 39'),
+  bone: cuirass('M24 13 15 3 13 15 4 9 10 28 22 21Z','M15 27L27 35M17 34L29 41M17 40L28 46'),
+  forge: cuirass('M23 10 8 5 2 24 13 21 18 30 22 20Z','M9 15L17 17M16 32L25 47 32 44',gold),
+  band: ring('M29 22Q7 30 10 13Q23 11 29 22Z'),
+  coil: ring('M32 23Q12 2 11 33L21 23 21 32Z',silver),
+  signet: ring('M32 6 16 12 19 25 32 30Z'),
+  sun: ring('M32 23 11 32 16 20 5 10 23 14 19 2Z'),
+  seed: pendant('M32 23Q8 38 32 59Z'),
+  floe: pendant('M32 19 14 37 32 61Z',silver),
+  moth: pendant('M32 34Q-3 10 9 40L19 42 11 54 32 50Z',silver),
+  comet: pendant('M32 16 25 31 8 32 21 43 17 59 32 51Z'),
+
   briar: [
     path('M7 29Q32 8 57 29L54 35Q32 19 10 35Z', '#57432b', '#d2ae66'),
     pair(

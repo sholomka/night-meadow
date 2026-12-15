@@ -4,6 +4,10 @@ import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
 import { CombatMotion, falling } from './combat-motion';
 import { terrain } from '../../core/areas';
+import { villageModels } from './villagers';
+import { drawRaider } from './raiders';
+import { drawHamlet } from '../hamlet';
+import { drawWeather } from '../weather';
 import { storyGuide } from '../story-guide';
 import { storyLand } from './story-land';
 import { route } from '../../core/adventure';
@@ -27,6 +31,7 @@ import { drawFireRing } from '../fire-ring';
 import { WorldGPU } from './gpu';
 import { enemyModel } from './cast';
 import { landscape } from './lands';
+import { AdaptiveResolution } from './adaptive';
 import { Crowd, profiles, type Quality } from './quality';
 
 const sin = .743145, cos = .66913, tau = Math.PI*2;
@@ -87,13 +92,21 @@ export class Scene {
     this.g=overlay.getContext('2d')!;
   }
 
+  private adaptive = new AdaptiveResolution();
+  adapt(dt:number) {
+    if (this.adaptive.sample(dt)) this.resizeWorld();
+  }
+  private resizeWorld() {
+    this.lastFrame=-1;
+    const profile=profiles[this.quality];
+    const resolution=this.adaptive.scale*Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(this.width*this.height)));
+    this.canvas.width=Math.max(1,Math.round(this.width*resolution));
+    this.canvas.height=Math.max(1,Math.round(this.height*resolution));
+  }
   resize(w:number,h:number) {
     this.lastFrame=-1;
     this.width=Math.max(1,w); this.height=Math.max(1,h);
-    const profile=profiles[this.quality];
-    const resolution=Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(this.width*this.height)));
-    this.canvas.width=Math.round(this.width*resolution);
-    this.canvas.height=Math.round(this.height*resolution);
+    this.resizeWorld();
     this.dpr=Math.min(devicePixelRatio,2);
     this.g.canvas.width=Math.round(this.width*this.dpr);
     this.g.canvas.height=Math.round(this.height*this.dpr);
@@ -189,6 +202,7 @@ export class Scene {
     gpu.begin(p.x,p.y,w/2,h/2);
     if (s.story) storyLand(emit,s,terrain(s.story),s.story.used,w/2,h/2);
     else landscape(emit,s,w/2,h/2);
+    if (s.story) villageModels(emit,s,w/2,h/2,this.reduced.matches);
     if (s.adventure) expedition(emit,s,route(s.levelId),s.adventure.index,w/2,h/2);
     for (const gem of s.gems) if (visible(gem)) {
       emit('gem',gem.value>=5?0xff95ef:0x50fce6,gem.x,7+Math.sin(t*3+gem.x),gem.y,4,7,4,t,0,0,.72);
@@ -200,6 +214,7 @@ export class Scene {
     }
     const profile=profiles[this.quality];
     for(const e of this.crowd.collect(s.enemies,p,w,h,profile.detail)) {
+      if(s.story) drawRaider(emit,e,s);
       const recoil=this.motion.recoil(e,p,this.reduced.matches);
       if(!this.crowd.detailed(e)) {
         // У дальних моделей наклоняем центры деталей вокруг основания.
@@ -334,6 +349,10 @@ export class Scene {
       }
     }
     drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    if(s.story) {
+      drawHamlet(g,s,x,y,k,sin,true);
+      drawWeather(g,s,w,h,this.reduced.matches);
+    }
     storyGuide(g,s,x,y,k,sin,w,h);
     drawGuide(g,s,x,y,k,sin,w,h);
     this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
@@ -354,7 +373,7 @@ export class Scene {
         g.fillStyle='#ffd696';
         for(let i=0;i<6;i++) g.fillRect(x(e)+Math.cos(i*1.05)*24*(1-a),y(e,18)+Math.sin(i*1.05)*24*(1-a),3,3);
       }
-      if (e.type==='bossSpawn') label(s.adventure||s.story?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
+      if (e.type==='bossSpawn' && !s.story) label(s.adventure?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
       if (e.type==='playerHit') { g.strokeStyle='#f02444';g.lineWidth=9;g.strokeRect(0,0,w,h); }
     }
     g.globalAlpha=1;

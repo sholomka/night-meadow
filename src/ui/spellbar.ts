@@ -1,3 +1,5 @@
+import { activateOnTouch } from '../input/touch';
+
 interface SpellbarData {
   mana: number;
   maxMana: number;
@@ -70,6 +72,7 @@ export class Spellbar {
     this.amount = root.querySelector('.sb-mana span')!;
     root.addEventListener('pointerdown', event => event.stopPropagation());
     this.slots = Array.from(root.querySelectorAll('button'), (button, i) => {
+      activateOnTouch(button);
       button.addEventListener('click', () => {
         if (!root.hidden && !button.disabled) cast(i);
       });
