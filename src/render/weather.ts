@@ -1,4 +1,5 @@
 import type { GameState } from '../core/types';
+import { storySetting } from './three/saga-land';
 /**
  * Погода локации: светлячки над поляной, косой дождь над топью, пепел и искры в руинах,
  * метель с порывами в горах. Частицы живут только в рендерере, состояние игры не трогают.
@@ -218,7 +219,8 @@ export function drawWeather(g: CanvasRenderingContext2D, s: GameState, w: number
   if (!zone || w <= 0 || h <= 0) return;
   const outside = zone === 'bridge' || zone === 'forest' || zone === 'village';
   const t = reduced ? 0 : s.time;
-  const tint = zone === 'lair' ? '226,109,66' : zone === 'temple' ? '217,183,243' : '162,210,227';
+  const setting = storySetting(s,zone);
+  const tint = setting?.fog ?? (zone === 'lair' ? '226,109,66' : zone === 'temple' ? '217,183,243' : '162,210,227');
   g.save();
   // Полосы тумана у краёв оставляют открытым центр боя.
   const fog = g.createLinearGradient(0, 0, 0, h);
@@ -228,9 +230,31 @@ export function drawWeather(g: CanvasRenderingContext2D, s: GameState, w: number
   fog.addColorStop(1, `rgba(${tint},.09)`);
   g.fillStyle = fog;
   g.fillRect(0, 0, w, h);
-  if (outside && !reduced) {
+  if (setting && setting.kind!=='town' && !reduced) {
+    // В закрытых залах медленно дрейфуют пыль, споры и ледяная крошка.
+    const snow = setting.kind==='ridge' || setting.kind==='citadel';
+    const sparks = s.chapterId==='ruins';
+    const count = Math.ceil(Math.min(128,w*h/6500)*(snow ? 1 : sparks ? .58 : .38));
+    const gust = snow ? 48*Math.sin(t*.73) : 0;
+    for (let layer=0;layer<2;layer++) {
+      const speed = layer ? 1 : .58;
+      const fall = (snow ? 67 : setting.kind==='ice' ? 18 : sparks ? -38 : -12)*speed*t;
+      g.strokeStyle = 'rgba('+tint+(layer ? ',.68)' : ',.38)');
+      g.lineWidth = layer ? 2 : 1.2;
+      g.lineCap = 'round';
+      g.beginPath();
+      for (let i=layer;i<count;i+=2) {
+        const drift = Math.sin(i*3+t*speed)*11 + (snow ? gust-37*t : 6*t)*speed;
+        const x = ((i*.618034%1 + drift/(w+16))%1+1)%1*(w+16)-8;
+        const y = ((i*.414214%1 + fall/(h+16))%1+1)%1*(h+16)-8;
+        g.moveTo(x,y);
+        g.lineTo(x+(snow ? -2 : .4),y+(sparks ? -3 : snow ? 2 : 1)*speed);
+      }
+      g.stroke();
+    }
+  } else if ((setting || outside) && !reduced) {
     // Два общих пути на весь дождь. Положение зависит только от времени симуляции.
-    const density = zone === 'bridge' ? 1 : zone === 'forest' ? .65 : .4;
+    const density = setting ? (setting.inner ? .75 : 1) : zone === 'bridge' ? 1 : zone === 'forest' ? .65 : .4;
     const count = Math.ceil(Math.min(128, w * h / 6600) * density);
     for (let layer = 0; layer < 2; layer++) {
       const fall = t * (360 + 260 * layer);

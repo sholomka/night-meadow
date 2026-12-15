@@ -23,6 +23,15 @@ try {
     check(el('#shopB').textContent!.startsWith('Camp'), 'Кнопка называется Camp');
     check(!document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь закрыт до нажатия');
     el('#characterB').click();
+    el('.inspect-hero').click();
+    check(el<HTMLDialogElement>('.inspect-dialog').open,'Inspect opens');
+    el('.inspect-dialog [aria-label="Rotate right"]').click();
+    el('.inspect-dialog button').click();
+    el('[data-page="Forge"]').click();
+    check(!!el('.forge'),'Forge opens');
+    el('[data-page="Legacy"]').click();
+    check(!!el('.legacy-panel'),'Legacy opens');
+    el('[data-page="Inventory"]').click();
     el('[data-page="Runes"]').click();
     const runes = document.querySelectorAll<HTMLButtonElement>('[data-rune="efficiency"]');
     check(runes.length===4 && !runes[1]!.disabled && runes[2]!.disabled,'Доступность рун на третьем ранге');

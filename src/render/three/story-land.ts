@@ -1,7 +1,9 @@
 ﻿import type { GameState, Vec } from '../../core/types';
 import type { Shape } from './geometry';
 
-type Emit = (shape: Shape, color: number, x: number, y: number, z: number,
+import { sagaObstacle, sagaScatter, storySetting } from './saga-land';
+
+export type Emit = (shape: Shape, color: number, x: number, y: number, z: number,
   rx: number, ry: number, rz: number, yaw?: number, pitch?: number, roll?: number, glow?: number) => void;
 import type { Area, Zone, Site, Rect } from '../../core/areas';
 
@@ -286,7 +288,8 @@ function clearance(s: GameState, sites: readonly Site[], x: number, z: number, w
 
 export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly number[],
   halfWidth: number, halfDepth: number): void {
-  const { x: cx, y: cz } = s.player, t = s.time, p = colors[a.zone];
+  const { x: cx, y: cz } = s.player, t = s.time;
+  const setting = storySetting(s,a.zone), p = setting ?? colors[a.zone];
   const left = cx-halfWidth-24, right = cx+halfWidth+24;
   const far = cz-halfDepth-24, near = cz+halfDepth+12;
   const visible = (x: number, z: number, w: number, d: number, height = 0) =>
@@ -307,13 +310,23 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
   const blocks = a.blocks.filter(b => visible(b.x,b.y,b.w/2+8,b.h/2+8,b.kind === 'water' ? 0 : 155));
   for (const b of blocks) {
     const water = b.kind === 'water';
-    if (b.kind==='tree') {
+    if (!setting && b.kind==='tree') {
       e('rock',p.leaf,b.x,1,b.y,b.w*.51,4,b.h*.48);
       continue;
     }
     e('box', water ? 0x18546c : p.stone, b.x, water ? .8 : 2, b.y, b.w/2, water ? .75 : 2, b.h/2);
   }
 
+  if (setting && visible(a.start.x,a.start.y,86,86)) {
+    const {x,y:z}=a.start;
+    e('drum',p.trim,x,.9,z,77,.8,77);
+    e('drum',p.stone,x,1.8,z,73,.8,73);
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8;
+      e('box',i%4?p.trim:p.light,x+Math.cos(angle)*63,2.7,z+Math.sin(angle)*63,
+        i%4?3:9,.3,2,-angle,0,0,i%4?0:.65);
+    }
+  }
   const outside = ['forest','village','bridge'].includes(a.zone);
   for (const sign of sides) {
     const x = sign < 0 ? -8 : a.width+8, z = sign < 0 ? -8 : a.height+8;
@@ -332,10 +345,12 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
     const angle = Math.atan2(dx,dz);
     e('box', p.road, x, .25, z, 42, .25, len/2, angle);
     e('drum', p.road, to.x, .3, to.y, 42, .25, 42);
-    const dirt = a.zone==='village' || a.zone==='forest';
+    const dirt = !setting && (a.zone==='village' || a.zone==='forest');
     if (!dirt) for (const side of sides)
-      e('box', a.zone === 'temple' ? gold : p.trim, x+side*dz/len*39, .6, z-side*dx/len*39, 2, .15, len/2, angle);
-    const bridge = a.zone === 'bridge';
+      e('box', !setting && a.zone === 'temple' ? gold : p.trim, x+side*dz/len*39, .6, z-side*dx/len*39, 2, .15, len/2, angle);
+    const bridge = setting ? setting.kind==='town' || setting.kind==='mine' : a.zone==='bridge';
+    if (setting?.kind==='mine') for (const side of sides)
+      e('box',iron,x+side*dz/len*21,1.1,z-side*dx/len*21,2,.25,len/2,angle);
     const count = Math.ceil(len/(bridge ? 16 : 29));
     for (let j=0; j<count && remaining>(dirt ? 800 : 350); j++) {
       const f = (j+.5)/count, u = from.x+dx*f, v = from.y+dz*f;
@@ -352,7 +367,13 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
         if (n>.42) e('rock',p.trim,u,.75,v,3+n*5,.7,4,angle+n);
         continue;
       }
-      e('box', bridge ? (n>.5 ? 0xb47c55 : 0x996449) : outside ? 0xb48b62 : p.stone,
+      const shade = setting ? (bridge ? (n>.5 ? wood : p.trim) : p.stone)
+        : bridge ? (n>.5 ? 0xb47c55 : 0x996449) : outside ? 0xb48b62 : p.stone;
+      if (setting?.kind==='throne') {
+        if (j%3===1) e('box',gold,u,1,v,6,.2,6,angle+.785);
+        continue;
+      }
+      e('box', shade,
         u+dz/len*shift,.65,v-dx/len*shift,bridge ? 36 : 8+n*10,.3,len/count*.44,angle);
     }
   }
@@ -363,7 +384,9 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
     const scale = clearance(s,a.sites,b.x,b.y,b.w/2,b.h/2);
     const local: Emit = (shape,c,x,h,z,w,r,d,yaw,pitch,roll,glow) =>
       e(shape,c,x,4+(h-4)*scale,z,w,r*scale,d,yaw,pitch,roll,glow);
-    if (scale > .13) obstacle(local,b,a.zone,t,scale);
+    if (scale <= .13) continue;
+    if (setting) sagaObstacle(local,b,setting,t,noise(b.x,b.y));
+    else obstacle(local,b,a.zone,t,scale);
   }
 
   for (const b of blocks) {
@@ -382,6 +405,10 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
         const z = vertical ? z0+along : b.y+side*(b.h/2-5);
         if (!visible(x,z,15,15,24)) continue;
         e('rock',p.stone,x,1,z,6+f*6,3+f*4,7,f*6);
+        if (setting && s.chapterId!=='marsh') {
+          if (f>.45) e('rock',p.trim,x,4,z,8,4,7,f*6);
+          continue;
+        }
         if (!outside || f<.36) continue;
         const wind = .19*Math.sin(t*1.7+x*.016+z*.009);
         for (const k of [-1,0,1]) {
@@ -414,7 +441,7 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
       e('box',p.stone,x,h,z,11,h,11);
       e('box',p.trim,x,2*h,z,13,3,13);
       if (i%3===1 && h>12) flame(e,p,x,2*h+4,z,t);
-      else if (outside) e('foliage',p.leaf,x,10,z,18,14,18,i);
+      else if (!setting && outside) e('foliage',p.leaf,x,10,z,18,14,18,i);
     }
   }
 
@@ -431,7 +458,8 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
         const f = Math.max(0,Math.min(1,((x-u.x)*dx+(z-u.y)*dz)/(dx*dx+dz*dz || 1)));
         return Math.hypot(x-u.x-dx*f,z-u.y-dz*f)<47;
       })) continue;
-      if (outside && n>.32) {
+      if (setting) sagaScatter(e,setting,x,z,n,t);
+      else if (outside && n>.32) {
         if (n>.79) e('rock',0x354932,x,.1,z,6+n*3,.35,5,n*6);
         for (let k=-1; k<=1; k++)
           e('cone', k ? p.leaf : 0x90ad63,x+k*3,5,z+k*2,2,4+noise(i+k,j)*6,2,n*6,0,-k*.54+.12*Math.sin(t*2+x));

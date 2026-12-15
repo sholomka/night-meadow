@@ -1,0 +1,38 @@
+.legacy-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--ink);
+}
+.legacy-panel > label, .legacy-panel > small { grid-column: 1 / -1; }
+.legacy-panel > label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--flame);
+}
+.legacy-panel input { width: 20px; height: 20px; accent-color: var(--flame); }
+.legacy-panel section {
+  padding: 12px;
+  border: 1px solid #d5b47a55;
+  border-radius: 12px;
+  background: var(--panel-glass);
+}
+.legacy-panel h3 { margin: 0; font-size: 16px; }
+.legacy-panel small { color: var(--dim); font-size: 12px; }
+.legacy-panel section div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #d5b47a30;
+}
+.legacy-panel section small { grid-column: 1 / -1; }
+.legacy-panel .earned strong, .legacy-panel .earned small { color: var(--cyan); }

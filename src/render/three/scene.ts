@@ -1,3 +1,4 @@
+import { HeroMotion } from './hero-motion';
 import { SpellEffects } from '../grimoire';
 import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
 import { emitAdornments } from '../adornments';
@@ -20,6 +21,8 @@ import { orbitBladePosition } from '../../core/systems/weapons';
 import type { Joystick } from '../../input/input';
 import { HERO_TIERS, heroGear, heroScale, runOrbs } from '../hero-tiers';
 import { enemyRadius } from '../../core/systems/elites';
+import { glbHero } from './glb';
+import { illuminateStory } from './radiance';
 import { archmage } from './archmage';
 import { champion } from './champions';
 import { creature } from './bestiary';
@@ -61,6 +64,7 @@ export function camera(width:number,height:number) {
 /** Отдельный прозрачный холст сохраняет резкость текста при ограниченном разрешении 3D. */
 export class Scene {
   private spells = new SpellEffects();
+  private heroMotion = new HeroMotion();
   private combat = new CombatEffects();
   quality:Quality='3d';
   private gpu:WorldGPU;
@@ -120,6 +124,7 @@ export class Scene {
     this.combat.reset();
     this.spells.reset();
     this.motion.clear();
+    this.heroMotion.clear();
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
     this.slam=this.gesture=0;
@@ -131,6 +136,8 @@ export class Scene {
     this.combat.handle(events);
     for (const e of events) if (e.type === 'spell') this.spells.add(e);
     for (const event of events) {
+      if (!this.reduced.matches && event.type==='playerHit') this.heroMotion.hurt();
+      if (!this.reduced.matches && event.type==='gameOver') this.heroMotion.fall();
       this.motion.record(event,this.previous,this.quality);
       if(event.type==='bossShot'||event.type==='bossImpact') this.slam=1;
       if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate'||event.type==='spell') this.gesture=1;
@@ -142,6 +149,7 @@ export class Scene {
   }
   updateEffects(dt:number) {
     this.spells.update(dt);
+    if(this.heroMotion.advance(dt)) this.lastFrame=-1;
     if(this.motion.advance(dt,this.quality)) this.lastFrame=-1;
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
@@ -248,7 +256,7 @@ export class Scene {
         fall.turn,1,Math.max(0,.7-fall.age*6),m);
     }
     const key=s.heroId+gear.tier;
-    let hero=this.heroes.get(key);
+    let hero=glbHero(s.heroId,gear.tier) ?? this.heroes.get(key);
     if(!hero) {
       hero=s.heroId==='mage' ? archmage(gear.tier) : champion(s.heroId,gear.tier);
       this.heroes.set(key,hero);
@@ -260,8 +268,9 @@ export class Scene {
     const scale3d=heroScale(gear.tier,p.level);
     const aim=s.story?.aim;
     const yaw=aim ? Math.atan2(aim.x,aim.y) : p.facing*.21;
-    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,p.facing,flash);
-    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12),yaw);
+    const reaction=this.heroMotion.apply(pose,p.facing);
+    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,p.facing,flash,reaction);
+    if (!reaction && s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12),yaw);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);
@@ -272,6 +281,7 @@ export class Scene {
       emit('gem',gear.lunar?0xffdc66:0xb6efff,b.x,17,b.y,6,3,14,-b.angle,0,0,.86);
     }
     const lights=this.reduced.matches ? 0 : profile.lights;
+    illuminateStory(gpu,s,lights);
     if(lights) this.combat.illuminate(gpu,t,lights);
     for(const f of this.effects) {
       const e=f.event;
@@ -342,7 +352,7 @@ export class Scene {
       const r=ENEMIES[e.kind].radius*(e.elite?1.5:1);
       if (e.frostTime) ring(e,r,'#6befff',2,true);
       if (e.elite || e.kind==='boss') ring(e,r+3,e.elite?'#ffc454':'#ff5656',2,true);
-      if ((e.elite || r>=16) && e.hp<e.maxHp) {
+      if (!s.story && (e.elite || r>=16) && e.hp<e.maxHp) {
         const yy=y(e,r*2.7),xx=x(e)-r;
         g.fillStyle='#100914';g.fillRect(xx-1,yy-1,2*r+2,5);
         g.fillStyle=e.elite?'#ffcf51':'#ff6363';g.fillRect(xx,yy,2*r*e.hp/e.maxHp,3);
@@ -366,7 +376,8 @@ export class Scene {
         if(px<0 || px>w || py<0 || py>h || labels.some(v=>Math.abs(v.x-px)<28 && Math.abs(v.y-py)<16)) continue;
         labels.push({x:px,y:py});
         const amount = String(Math.round(e.amount*10)/10);
-        if (e.critical) label('CRIT '+amount,px,py,'#ffc347',19);
+        if (e.shatter) label('SHATTER '+amount,px,py,'#87efff',17);
+        else if (e.critical) label('CRIT '+amount,px,py,'#ffc347',19);
         else label(amount,px,py,'#fff5cd');
       }
       if (e.type==='enemyKilled' && !this.reduced.matches) {

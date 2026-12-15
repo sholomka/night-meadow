@@ -76,7 +76,10 @@ export function materialLayers(size: number): Uint8Array {
       const diamond = Math.min(distance(2 * (u + v)), distance(2 * (u - v)));
       const thread = ridge(diamond, 0.044);
       const trim = thread * (46 + 18 * Math.sin(TAU * 32 * u)) - 34 * ridge(diamond - 0.05, 0.03);
-      write(0, 203 + 22 * weave + trim + 12 * cloud + 6 * dust, 215 - trim + 12 * grit, 9 * thread);
+      // Продольные складки читаются и после уменьшения текстуры.
+      const fold = noise(u + .026 * cloud, v, 9, 2);
+      write(0, 203 + 22 * weave + trim + 12 * cloud + 6 * dust + 19 * fold,
+        215 - trim + 12 * grit - 16 * fold, 9 * thread);
 
       // Шлифовка, тонкие царапины и парные гравированные линии.
       const brush = noise(u, v, 5, 96);
@@ -85,12 +88,12 @@ export function materialLayers(size: number): Uint8Array {
       const cut = ridge(scroll - 0.09, 0.037);
       const bevel = ridge(scroll - 0.13, 0.03);
       write(1, 207 + 17 * cloud + 18 * brush - 78 * cut + 32 * bevel - 95 * scratch,
-        67 + 24 * brush + 84 * cut + 110 * scratch, -3);
+        67 + 24 * brush + 84 * cut + 110 * scratch - 36 * bevel, -3);
 
       // Поры и мягкие пятна пигмента.
       const pore = Math.max(0, grit - 0.38);
       write(2, 205 + 11 * cloud + 8 * fleck + 4 * dust - 60 * pore,
-        152 + 23 * fleck + 65 * pore + 9 * dust, 4 + 5 * cloud);
+        152 + 23 * fleck + 65 * pore + 9 * dust - 15 * cloud, 4 + 9 * cloud + 4 * fleck);
 
       // Пряди разной толщины следуют общему изгибу.
       const flow = u + 0.032 * Math.sin(TAU * v) + 0.026 * cloud;

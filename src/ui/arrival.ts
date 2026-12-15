@@ -17,11 +17,11 @@ export class Arrival {
   show(s:GameState, boss:boolean, reduced:boolean) {
     if (!s.story) return;
     const zone = s.story.zone;
-    const name = area(zone).name;
+    const name = area(zone,s.levelId).name;
     const title = document.createElement('strong');
     const caption = document.createElement('small');
     caption.textContent = boss ? 'Guardian of ' + name : 'Beyond the gate';
-    title.textContent = boss ? (zone === 'bridge' ? 'The Toll Keeper' : sentinel(s.levelId).name) : name;
+    title.textContent = boss ? (zone === 'bridge' ? (s.chapterId==='meadow'?'The Toll Keeper':'Gate Guardian') : sentinel(s.levelId).name) : name;
     this.stage.classList.toggle('arrival-boss',boss);
     this.stage.replaceChildren(caption,title);
     this.stage.hidden = false;

@@ -1,4 +1,7 @@
 import { RAIDERS, role, raiderCast } from '../core/systems/raiders';
+import { ENEMIES } from '../core/config';
+import { resistance } from '../core/systems/magic';
+import { secretName } from '../core/legacy';
 import { hamletAction, hamletSites } from '../core/hamlet';
 import { terrain, type Area, type Zone } from '../core/areas';
 import { PLAYER_START, STORY } from '../core/config';
@@ -57,6 +60,30 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
   const target = foe ?? guard ?? goal;
   const puzzle = goal.kind === 'rune';
   g.save();
+  g.save();
+  g.font='bold 10px system-ui'; g.textAlign='center'; g.lineWidth=3;
+  const occupied=new Set<number>();
+  for (const e of s.enemies) {
+    if (e.dead) continue;
+    const px=x(e), py=y(e)-ENEMIES[e.kind].radius*k*(tilt===1?1:2.7)*(e.elite?1.5:1)-9;
+    if (px<0 || px>w || py<0 || py>h) continue;
+    const secret=secretName(e), resist=resistance(e);
+    if (!secret && !e.elite && e.kind!=='boss' && e.hp===e.maxHp && !resist) continue;
+    const size=secret || e.kind==='boss'?82:e.elite?44:28;
+    const grid=Math.round(px/42)+Math.round(py/21)*1000;
+    if (!secret && occupied.has(grid)) continue;
+    occupied.add(grid);
+    g.fillStyle='#100914'; g.fillRect(px-size/2-1,py-1,size+2,5);
+    g.fillStyle=secret?'#e186ff':e.elite?'#ffcd55':'#f46654';
+    g.fillRect(px-size/2,py,size*Math.max(0,e.hp/e.maxHp),3);
+    const text=secret ?? resist;
+    if (text) {
+      g.strokeStyle='#0a0911'; g.strokeText(text,px,py-3);
+      g.fillStyle=secret?'#ffd9ff':resist==='ICE'?'#86efff':resist==='FIRE'?'#ffa375':'#ddbeff';
+      g.fillText(text,px,py-3);
+    }
+  }
+  g.restore();
   if (tilt===1) for (const e of s.enemies) {
     const cast=raiderCast(e), kind=role(s,e);
     if (!cast || !kind) continue;
@@ -122,7 +149,8 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
   dot(p,'#1b2f3c',5); dot(p,'#7ffbff',3.4);
   g.restore();
 
-  const task = guard ? 'Defeat the sentries' : foe ? (q.zone==='bridge'?'Toll Keeper':sentinel(s.levelId).name)+' · '+Math.ceil(foe.hp/foe.maxHp*100)+'%'
+  const task = guard ? 'Defeat the sentries' : foe ? (q.zone==='bridge'?(s.chapterId==='meadow'?'Toll Keeper':'Gate Guardian'):sentinel(s.levelId).name)+' · '+Math.ceil(foe.hp/foe.maxHp*100)+'%'
+    : puzzle && s.chapterId!=='meadow' ? 'Awaken the '+goal.name+' rune'
     : puzzle ? ['First light of day','A silver crescent','A spark beyond the moon'][s.objective.current]!
     : verbs[goal.kind]+' '+goal.name;
   if (nearby(s,q) || hamletAction(s)) { g.restore(); return; }
