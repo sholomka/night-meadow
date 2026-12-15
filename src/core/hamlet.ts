@@ -114,7 +114,12 @@ export function updateHamlet(s: GameState, input: Input, events: GameEvent[]): v
     progress.set(s.story, state);
   }
   const p = s.player;
-  const say = (text: string): void => { events.push({ type: 'dialogue', text }); };
+  const speakers: Partial<Record<HamletSite['kind'],string>> = {
+    smith:'Bran', rack:'Bran', keeper:'Nell', merchant:'Iris', scout:'Pip',
+  };
+  const say = (text: string): void => {
+    events.push({ type:'dialogue', text, speaker:speakers[point.kind] });
+  };
   const brass = state.broken.size - state.spent;
   switch (point.kind) {
     case 'rack': {

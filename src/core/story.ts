@@ -184,7 +184,7 @@ function gatekeeper(s: GameState, q: Story, gate: Site, events: GameEvent[]) {
 export function updateStory(s: GameState, q: Story, input: Input, events: GameEvent[]): void {
   const a = terrain(q), pair = journey(s.levelId);
   const target = nextSite(q);
-  const say = (text: string) => events.push({type:'dialogue', text});
+  const say = (text: string, speaker?: string) => events.push({type:'dialogue', text, speaker});
   if (q.guard !== undefined && !s.enemies.some(e => e.id === q.guard && !e.dead)) {
     q.defeated = true;
     q.guard = undefined;
@@ -241,7 +241,7 @@ export function updateStory(s: GameState, q: Story, input: Input, events: GameEv
   q.used.push(index);
   s.objective.current++;
   if (site.kind === 'npc') {
-    say(site.dialogue ?? '“The stag took the road. Find the key, then break its two curses in the woods.”');
+    say(site.dialogue ?? '“The stag took the road. Find the key, then break its two curses in the woods.”', site.name);
     return;
   }
   if (site.kind === 'rune' && nextSite(q).kind === 'rune') { say(site.name + ' awakens.'); return; }
