@@ -121,7 +121,8 @@ export interface Objective {
 }
 
 export interface GameState {
-  magic?: { mana:number; maxMana:number; cooldowns:number[] };
+  ownedGear?: readonly string[];
+  magic?: { mana:number; maxMana:number; cooldowns:number[]; power?:number[]; efficiency?:number[] };
   story?: import('./story').Story;
   adventure?: import('./adventure').Adventure;
   equipment: readonly Item[];
@@ -189,6 +190,7 @@ export type GameEvent =
   | { type: 'victory' }
   /** Цель уровня выполнена; приходит вместе с victory. */
   | { type: 'passage' }
+  | { type: 'purchase'; item: Item }
   | { type: 'dialogue'; text: string }
   | { type: 'waypoint'; index: number }
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }

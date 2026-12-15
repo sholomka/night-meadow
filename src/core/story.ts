@@ -1,6 +1,6 @@
 import { clearPath } from './navigation';
 import { area, terrain, constrain, type Site, type Zone } from './areas';
-import { BALANCE, nextXpRequirement, PLAYER_START, STORY } from './config';
+import { HAMLET, BALANCE, nextXpRequirement, PLAYER_START, STORY } from './config';
 import { starsFor, type LevelId } from './levels';
 import type { GameEvent, GameState, Input, Vec } from './types';
 import { availableUpgrades, rollUpgradeChoices, UPGRADES, type UpgradeId } from './upgrades';
@@ -14,8 +14,9 @@ const chapters: Partial<Record<LevelId, readonly [Zone, Zone]>> = {
 };
 export function journey(id: LevelId) { return chapters[id]; }
 
-export interface Checkpoint { skills: UpgradeId[]; level: number; xp: number }
-export interface Story {
+interface VillageRewards { tempered?: boolean; charm?: boolean }
+export interface Checkpoint extends VillageRewards { skills: UpgradeId[]; level: number; xp: number }
+export interface Story extends VillageRewards {
   aim?: Vec;
   zone: Zone;
   used: number[];
@@ -61,6 +62,10 @@ export function startStory(s: GameState, checkpoint?: Checkpoint): void {
       s.player.xpToNext = nextXpRequirement(s.player.xpToNext);
     }
     s.player.xp = Math.max(0, Math.min(checkpoint.xp, s.player.xpToNext - 1));
+    if (pair[0] === 'village') {
+      if (checkpoint.tempered === true) s.stats.damage += HAMLET.damage;
+      if (checkpoint.charm === true) s.player.maxHp += HAMLET.vitality;
+    }
     enter(s, pair[1], skills);
   } else enter(s, pair[0], skills);
 }
@@ -199,6 +204,10 @@ export function updateStory(s: GameState, q: Story, input: Input, events: GameEv
     if (q.guard !== undefined) { say('Defeat the guardian first.'); return; }
     if (q.zone === pair[0]) {
       enter(s, pair[1], q.skills);
+      if (s.story) {
+        s.story.tempered = q.tempered;
+        s.story.charm = q.charm;
+      }
       events.push({ type: 'passage' });
     } else {
       s.objective.current = s.objective.target;

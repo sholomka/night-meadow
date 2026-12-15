@@ -12,6 +12,10 @@ export function initMagic(s:GameState) {
   s.stats.critChance = Math.min(1, s.stats.critChance + MAGIC.crit);
 }
 
+export function spellCost(m:NonNullable<GameState['magic']>, slot:number) {
+  return Math.ceil(SPELLS[slot]!.cost * (m.efficiency?.[slot] ?? 1));
+}
+
 export function updateMagic(s:GameState, input:Input, dt:number, events:GameEvent[]) {
   const m = s.magic, q = s.story, p = s.player, slot = input.spell;
   if (!m || !q) return;
@@ -19,9 +23,11 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
   m.cooldowns.forEach((v,i) => m.cooldowns[i] = Math.max(0, v - dt));
   if (slot === undefined || !Number.isInteger(slot) || m.cooldowns[slot] !== 0) return;
   const spell = SPELLS[slot]!;
-  if (m.mana < spell.cost) return;
+  const cost = spellCost(m,slot);
+  if (m.mana < cost) return;
+  const potency = m.power?.[slot] ?? 1;
   const area = terrain(q), points:Vec[] = [];
-  const hit = (e:Enemy, power:number) => damageEnemy(s,e,s.stats.damage * power,events);
+  const hit = (e:Enemy, power:number) => damageEnemy(s,e,s.stats.damage * power * potency,events);
   if (slot === 0) {
     const { range, radius, power } = SPELLS[0];
     const target = q.aim ? undefined : nearestEnemy(s);
@@ -74,9 +80,9 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
     if (!points.length) return;
   } else {
     if (p.hp >= p.maxHp) return;
-    p.hp = Math.min(p.maxHp,p.hp + p.maxHp * SPELLS[3].heal);
+    p.hp = Math.min(p.maxHp,p.hp + p.maxHp * SPELLS[3].heal * potency);
   }
-  m.mana -= spell.cost;
+  m.mana -= cost;
   m.cooldowns[slot] = spell.cooldown;
   events.push({ type:'spell', slot, x:p.x, y:p.y, radius:spell.radius, points });
 }

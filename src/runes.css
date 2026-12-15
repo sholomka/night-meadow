@@ -1,0 +1,68 @@
+.rune-tree {
+  color: #c1cdd7;
+  font-size: 13px;
+  container-type: inline-size;
+}
+
+.rune-grid, .rune-fork {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@container (width < 490px) {
+  .rune-grid { grid-template-columns: 1fr; }
+}
+
+.rune-branch {
+  --accent: #ffad79;
+  padding: 12px 9px 9px;
+  text-align: center;
+  border: 1px solid #49515d;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%), #101926;
+}
+
+.rune-branch:nth-child(2) { --accent: #91deff; }
+.rune-branch:nth-child(3) { --accent: #d3b1ff; }
+.rune-branch:nth-child(4) { --accent: #8eebc0; }
+.rune-branch:has(:disabled) { --accent: #b0bdca; }
+.rune-branch strong { color: var(--accent); font: 700 17px Philosopher, Georgia, serif; }
+.rune-branch strong span {
+  display: inline-block;
+  width: 20px;
+  margin-right: 4px;
+  border: 1px solid;
+  border-radius: 50%;
+  font: 700 12px/20px system-ui;
+}
+.rune-branch small { display: block; margin-top: 4px; font-size: 12px; }
+.rune-fork { position: relative; padding-top: 19px; }
+.rune-fork::before, .rune-fork::after {
+  content: "";
+  position: absolute;
+  border: solid var(--accent);
+  opacity: .65;
+}
+.rune-fork::before { left: 50%; top: 3px; height: 7px; border-width: 0 0 0 1px; }
+.rune-fork::after { inset: 10px 24% auto; height: 8px; border-width: 1px 1px 0; border-radius: 5px 5px 0 0; }
+
+.rune-fork button {
+  padding: 8px 2px;
+  border: 1px solid #485566;
+  background: #0a121e;
+  color: #c6d4df;
+  font: 12px/1.4 system-ui;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.rune-fork b { display: block; font-size: 13px; }
+.rune-fork button:disabled { opacity: .65; cursor: default; }
+.rune-fork button:enabled:hover, .rune-fork [aria-pressed=true] { border-color: var(--accent); }
+.rune-fork [aria-pressed=true] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, #0a121e);
+}
+.rune-fork [aria-pressed=true] b::before { content: "✓ "; }
+.rune-tree button:focus-visible { outline: 2px solid #ffe4ae; outline-offset: 2px; }
+.rune-tree footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }

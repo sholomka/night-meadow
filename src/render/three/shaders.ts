@@ -163,6 +163,10 @@ float noise(vec2 p) {
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
+// Цвета из палитры story-land. Сравнение до освещения, с допуском на интерполяцию.
+bool pigmentIs(vec3 rgb) {
+  return all(lessThan(abs(material.rgb*255.-rgb),vec3(.5)));
+}
 // Сколы по краям плит, тёмные швы и светлая фаска с лунной стороны.
 vec3 stone(vec2 tile, float grain, float wear) {
   float id=hash(floor(tile));
@@ -275,22 +279,54 @@ void main() {
     vec2 slope=vec2(noise(uv*.21),noise(uv.yx*.34))-.5;
     n=normalize(vec3(slope.x*.64,1.,slope.y*.43));
     gloss=smoothstep(.47,.78,wet)*.21;
+  } else if(story && foliage) {
+    float leaf=noise(surface.xz*.52+surface.y*.23);
+    float tips=smoothstep(-.7,.85,surface.y/texCoord.y);
+    albedo*=mix(vec3(.48,.62,.68),vec3(1.28,1.14,.79),tips)*(.76+.54*leaf);
+    gloss=.15+.24*leaf;
   } else if(meadow && foliage) {
     float detail=noise(surface.xz*.58+surface.y*.16);
     albedo*=.77+.53*detail;
     gloss=.27;
+  } else if(story && (timber || (masonry && (pigmentIs(vec3(89,54,56)) ||
+             pigmentIs(vec3(152,72,44)) || pigmentIs(vec3(136,80,54)))))) {
+    // Волокна идут вдоль длинной оси балки и поворачиваются с крышкой сундука.
+    vec2 board=texCoord.x>texCoord.y ? vec2(surface.z+surface.y,surface.x)
+                                     : vec2(surface.x+surface.z,surface.y);
+    float warp=noise(board*vec2(.13,.043));
+    float grain=noise(vec2(board.x*.83+warp*2.,board.y*.09));
+    albedo*=.58+.42*warp+.52*grain;
+    if(!timber) albedo*=.62+.38*smoothstep(0.,1.1,abs(fract(board.x/8.+.5)-.5)*8.);
+    gloss=.09+.18*grain;
+  } else if(story && masonry && material.a==0. && pigmentIs(vec3(231,164,70))) {
+    float tarnish=noise(surface.xz*.38+surface.y*.21);
+    albedo=mix(albedo,vec3(.17,.31,.24),.65*smoothstep(.64,.89,tarnish));
+    gloss=.94-.46*tarnish;
   } else if(timber) {
     float grain=noise(vec2(surface.x+surface.z,surface.y*.14));
     albedo*=1.+(grain-.5)*.94;
-  } else if(story && masonry && !land && material.a==0. && material.b>material.r*1.8 && p.y<2.1) {
+  } else if(story && masonry && pigmentIs(vec3(24,84,108))) {
     // У берега дно виднее, а короткие волны ловят свет неба.
     vec2 inset=texCoord.xz-abs(surface.xz);
-    float depth=smoothstep(0.,24.,min(inset.x,inset.y));
+    float bank=min(inset.x,inset.y)+noise(uv*.088)*10.-4.;
+    float depth=smoothstep(0.,37.,bank);
     vec2 waves=uv*vec2(.045,.15);
     waves.y+=.58*sin(waves.x*1.8+time*.74);
     ripple=vec2(noise(waves+time*.32),noise(waves*1.69-time*.43))-.5;
+    if(detailed) {
+      // Затухающие кольца от капель. Радиус не пересекает границы ячейки.
+      vec2 cell=uv/38.;
+      float seed=hash(floor(cell));
+      vec2 delta=fract(cell)-.5+(vec2(seed,fract(seed*17.))-.5)*.24;
+      float age=fract(time*.89+seed);
+      float ring=length(delta)-age*.36;
+      ripple+=delta*(1.-age)*3.*(1.-smoothstep(.0,.04,abs(ring)));
+    }
     n=normalize(vec3(.48*ripple.x,1.,.51*ripple.y));
-    albedo=mix(vec3(.07,.31,.32),vec3(.018,.09,.14),depth)*(.95+.4*ripple.x);
+    float foam=1.-smoothstep(.4,2.7,abs(bank-4.+ripple.x*6.));
+    vec3 gravel=texture(terrain,vec3(uv/85.,2.)).rgb;
+    albedo=mix(vec3(.09,.37,.35)*(.44+gravel),vec3(.018,.09,.14),depth)*(.95+.4*ripple.x);
+    albedo+=vec3(.29,.43,.42)*foam*(.46+ripple.y);
     water=.48+.42*depth;
     gloss=.72;
   } else if(trail && masonry && !land && material.a==0. && p.y>.4 && p.y<1.2) {
@@ -382,7 +418,9 @@ void main() {
     // Холодный рассеянный свет в тени и мягкое заполнение со стороны камеры.
     vec3 fill=vec3(.29,.335,.445)+.12*n.y;
     if(skinned) fill+=vec3(.31,.245,.18)*max(0.,dot(n,viewDir));
-    col=albedo*(fill+vec3(.91,1.04,1.19)*sun*(.78+.36*cloud));
+    // Тени облаков движутся над открытыми зонами, сохраняя свет фонарей.
+    float moon=flood> -1.5 ? .55+.61*smoothstep(.24,.74,cloud) : .78+.36*cloud;
+    col=albedo*(fill+vec3(.91,1.04,1.19)*sun*moon);
     if(!land && !skinned && water==0.) col*=.78+.22*smoothstep(0.,9.,p.y);
   }
   if(meadow || skinned || land || story) {

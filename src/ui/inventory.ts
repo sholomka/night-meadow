@@ -1,11 +1,11 @@
 import type { HeroId } from '../core/campaign';
-import { equip, ITEMS, type Inventory, type Item, type Slot } from '../core/equipment';
+import { equip, gearSets, ITEMS, SLOTS, type Inventory, type Item, type Slot } from '../core/equipment';
 import type { GameState } from '../core/types';
 import { characterStats } from './character-stats';
 import { gearArt } from './gear-art';
 import './inventory.css';
 
-const slots: Slot[] = ['crown','mantle','relic'];
+
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='') {
   const el=document.createElement(tag);
   el.textContent=text;
@@ -51,6 +51,7 @@ export class Wardrobe {
     };
     panel.append(title,tabs,grid,detail);
     const worn=inv.equipped[hero];
+    const sets=gearSets(current.equipment);
     const inspect=(item:Item)=>{
       this.choice=item.id;
       const active=worn[item.slot]===item.id;
@@ -62,16 +63,58 @@ export class Wardrobe {
       name.append(node('small',item.rarity+' · '+item.slot),node('h3',item.name),node('p',item.description));
       info.append(gearArt(item),name);
       detail.replaceChildren(info);
+      const preview=available ? simulate(equip(inv,hero,item.id)) : current;
+      const nextSets=gearSets(preview.equipment);
+      for(const [index,set] of sets.entries()) {
+        const next=nextSets[index]!;
+        const selected=set.pieces.some(id=>id===item.id);
+        if(!selected && set.count===next.count) continue;
+        const group=node('div','','gear-set');
+        const count=set.count===next.count ? String(set.count) : set.count+' → '+next.count;
+        group.append(node('b',set.name+' · '+count+' / '+set.pieces.length));
+        for(const [i,bonus] of set.bonuses.entries()) {
+          const after=next.bonuses[i]!.active;
+          const status=after===bonus.active ? (after?'Active':'') : after?'Gain':'Lose';
+          group.append(node('span',bonus.required+' pieces · '+bonus.text+(status?' · '+status:''),
+            after?'gain':bonus.active?'loss':''));
+        }
+        if(selected) {
+          const members=node('details');
+          members.append(node('summary','Set pieces'));
+          for(const id of set.pieces) {
+            const piece=ITEMS.find(i=>i.id===id)!;
+            const label=worn[piece.slot]===id?'Worn':inv.owned.includes(id)?'Owned':'Locked';
+            const link=action(piece.name+' · '+label,()=>{
+              this.choice=id;
+              chooseSlot(piece.slot);
+              reveal();
+              tabs.querySelector<HTMLButtonElement>('[data-slot="'+piece.slot+'"]')?.focus({preventScroll:true});
+            });
+            members.append(link);
+          }
+          group.append(members);
+        }
+        detail.append(group);
+      }
       if(!available) {
         detail.append(node('p','Not collected yet. Find gear in elite chests or stage rewards. Bosses drop rarer items more often.','gear-hint'));
         return;
       }
       const old=current.equipment.find(i=>i.slot===item.slot);
-      const preview=simulate(equip(inv,hero,item.id));
+
       const comparison=node('div','','gear-compare');
       comparison.append(node('b',active?'If removed':old?'Replacing '+old.name:'Equipping in empty slot'));
       if(old && !active) comparison.append(node('p',old.description));
-      for(const stat of characterStats(current,preview)) {
+      const stats=characterStats(current,preview);
+      // Вещи могут дать герою умения другого класса.
+      for(const [id,label] of [['projectiles','Sparks per shot'],['pierce','Spark pierce'],
+        ['orbitBlades','Lunar blades'],['lightningLevel','Lightning level']] as const) {
+        const value=current.stats[id], next=preview.stats[id];
+        if(value===next || stats.some(line=>line.id===id)) continue;
+        stats.push({id,label,value:String(value),next:String(next),better:next>value,
+          delta:(next>value?'+':'')+(next-value)});
+      }
+      for(const stat of stats) {
         if(stat.better===null) continue;
         const line=node('div');
         line.append(node('span',stat.label),node('span',stat.value+' → '+stat.next),
@@ -103,11 +146,14 @@ export class Wardrobe {
       inspect(choices.find(i=>i.id===this.choice) ?? choices.find(i=>i.id===worn[slot]) ??
         choices.find(i=>inv.owned.includes(i.id)) ?? choices[0]!);
     };
-    for(const slot of slots) {
+    for(const slot of SLOTS) {
       const currentItem=owned.find(i=>i.id===worn[slot]);
       const tab=action('',()=>{ chooseSlot(slot); reveal(); });
       tab.dataset.slot=slot;
-      if(currentItem) tab.style.setProperty('--gem',currentItem.color);
+      if(currentItem) {
+        tab.style.setProperty('--gem',currentItem.color);
+        tab.append(gearArt(currentItem));
+      }
       tab.append(node('small',slot+' · '+owned.filter(i=>i.slot===slot).length),node('b',currentItem?.name??'Empty'));
       tabs.append(tab);
     }

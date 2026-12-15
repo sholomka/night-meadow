@@ -564,3 +564,86 @@ export const PATROL = {
     lair: { scouts: ['golem', 'bat', 'ghost'], guard: 'gargoyle', ambush: ['wraith', 'bat'] },
   },
 } as const;
+
+export const HAMLET = { gearPrice: 2, wares:['thorn','mail','band','seed'], tonicPrice: 1, temperPrice: 2, damage: 3, vitality: 10, seals: 2 } as const;
+
+export const RAIDERS = {
+  archer:     { range: 315, windup: .85, reload: 3, radius: 0, damage: 0 },
+  necromancer:{ range: 280, windup: 1.15, reload: 4, radius: 48, damage: 6 },
+  summoner:   { range: 300, windup: 1.3, reload: 6, radius: 22, damage: 0 },
+  werewolf:   { range: 190, windup: .72, reload: 3, radius: 30, damage: 6 },
+  miniboss:   { range: 250, windup: 1, reload: 4, radius: 58, damage: 8 },
+  boss:       { range: 330, windup: 1.4, reload: 6, radius: 52, damage: 9 },
+  arrowSpeed: 218, summonDistance: 66, summonLimit: 2, bossSpacing: 105,
+  standoff: 210, retreat: 120, retreatFactor: 1.4,
+} as const;
+
+export const RUNE_RANKS = [1, 3, 5, 7] as const;
+export const RUNE_POWER = 1.25;
+export const RUNE_EFFICIENCY = 0.8;
+
+export const GEAR = [
+  ...EQUIPMENT,
+  { id: 'thorn', name: 'Thorn Knife', slot: 'weapon', rarity: 'common', color: '#b2d881',
+    bonus: ['damage', 5], cost: ['cooldown', 2] },
+  { id: 'mail', name: 'Pilgrim Mail', slot: 'armor', rarity: 'common', color: '#cbad8b',
+    bonus: ['health', 9], cost: ['speed', -2] },
+  { id: 'band', name: 'Moss Band', slot: 'ring', rarity: 'common', color: '#a9db96',
+    bonus: ['regen', 0.1], cost: ['magnet', -5] },
+  { id: 'seed', name: 'Amber Seed', slot: 'amulet', rarity: 'common', color: '#ffc876',
+    bonus: ['magnet', 15], cost: ['health', -2] },
+  { id: 'rapier', name: 'Tide Rapier', slot: 'weapon', rarity: 'rare', color: '#72d4ed',
+    bonus: ['crit', 6], cost: ['speed', -2] },
+  { id: 'scale', name: 'River Scales', slot: 'armor', rarity: 'rare', color: '#73e1d3',
+    bonus: ['speed', 5], cost: ['magnet', -8] },
+  { id: 'coil', name: 'Serpent Coil', slot: 'ring', rarity: 'rare', color: '#84c6ff',
+    bonus: ['cooldown', -5], cost: ['health', -3] },
+  { id: 'floe', name: 'Frozen Tear', slot: 'amulet', rarity: 'rare', color: '#9ae7ff',
+    bonus: ['health', 13], cost: ['cooldown', 2] },
+  { id: 'scythe', name: 'Gloam Scythe', slot: 'weapon', rarity: 'epic', color: '#c699ff',
+    bonus: ['damage', 11], cost: ['health', -4] },
+  { id: 'bone', name: 'Ossuary Plate', slot: 'armor', rarity: 'epic', color: '#ceaff5',
+    bonus: ['health', 19], cost: ['cooldown', 4] },
+  { id: 'signet', name: 'Dusk Signet', slot: 'ring', rarity: 'epic', color: '#efa4d5',
+    bonus: ['crit', 9], cost: ['speed', -3] },
+  { id: 'moth', name: 'Moth Charm', slot: 'amulet', rarity: 'epic', color: '#e48bff',
+    bonus: ['cooldown', -8], cost: ['magnet', -12] },
+  { id: 'dawn', name: 'Dawn Splitter', slot: 'weapon', rarity: 'legendary', color: '#ffb758',
+    bonus: ['damage', 12], cost: ['cooldown', 8] },
+  { id: 'forge', name: 'Living Forge', slot: 'armor', rarity: 'legendary', color: '#ff805b',
+    bonus: ['health', 21], cost: ['speed', -5] },
+  { id: 'sun', name: 'Solar Seal', slot: 'ring', rarity: 'legendary', color: '#ffe47d',
+    bonus: ['damage', 10], cost: ['health', -4] },
+  { id: 'comet', name: 'Fallen Star', slot: 'amulet', rarity: 'legendary', color: '#ffa16d',
+    bonus: ['speed', 8], cost: ['cooldown', 3] },
+] as const;
+
+export type GearId = typeof GEAR[number]['id'];
+export type Modifier = readonly [
+  typeof EQUIPMENT[number]['bonus' | 'cost'][0] | 'pierce' | 'orbitBlades' | 'lightningLevel' | 'projectiles',
+  number,
+];
+
+export const SETS = [
+  { name: 'Wildwood', pieces: ['briar','pelt','fang','thorn','scale','band','comet'],
+    bonuses: [[3,['magnet',12]], [5,['speed',4]], [7,['regen',0.4]]] },
+  { name: 'Stillwater', pieces: ['veil','pall','hourglass','rapier','mail','signet','floe'],
+    bonuses: [[3,['speed',3]], [5,['cooldown',-5]], [7,['crit',8]]] },
+  { name: 'Nightfall', pieces: ['halo','stole','eye','scythe','bone','coil','moth'],
+    bonuses: [[3,['crit',3]], [5,['damage',6]], [7,['cooldown',-8]]] },
+  { name: 'Sun Court', pieces: ['eclipse','shroud','bell','dawn','forge','sun','seed'],
+    bonuses: [[3,['health',6]], [5,['regen',0.2]], [7,['damage',10]]] },
+] as const satisfies readonly {
+  name: string; pieces: readonly GearId[]; bonuses: readonly (readonly [number, Modifier])[];
+}[];
+
+type LegendaryId = Extract<typeof GEAR[number], { rarity:'legendary' }>['id'];
+export const LEGENDARY = {
+  eclipse: ['Shadow Lance', ['pierce',1]],
+  pall: ['Royal Guard', ['orbitBlades',1]],
+  eye: ['Storm Gaze', ['lightningLevel',1]],
+  dawn: ['Twin Sparks', ['projectiles',1]],
+  forge: ['Tempered Heart', ['regen',0.05], true],
+  sun: ['Coronation', ['crit',1], true],
+  comet: ['Gravity Well', ['magnet',5], true],
+} as const satisfies Record<LegendaryId, readonly [string, Modifier, boolean?]>;

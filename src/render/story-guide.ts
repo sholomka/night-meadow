@@ -1,3 +1,5 @@
+import { RAIDERS, role, raiderCast } from '../core/systems/raiders';
+import { hamletAction, hamletSites } from '../core/hamlet';
 import { terrain, type Area, type Zone } from '../core/areas';
 import { PLAYER_START, STORY } from '../core/config';
 import { bearing } from '../core/navigation';
@@ -55,6 +57,18 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
   const target = foe ?? guard ?? goal;
   const puzzle = goal.kind === 'rune';
   g.save();
+  if (tilt===1) for (const e of s.enemies) {
+    const cast=raiderCast(e), kind=role(s,e);
+    if (!cast || !kind) continue;
+    g.strokeStyle='#ff9765'; g.lineWidth=2; g.fillStyle='#ff473933';
+    for (const point of cast.targets) {
+      if (kind==='archer'||kind==='werewolf') {
+        g.beginPath(); g.moveTo(x(e),y(e)); g.lineTo(x(point),y(point)); g.stroke();
+      }
+      if (!RAIDERS[kind].radius) continue;
+      g.beginPath(); g.arc(x(point),y(point),RAIDERS[kind].radius*k,0,Math.PI*2); g.fill(); g.stroke();
+    }
+  }
   for (const t of traps(q)) if (t.remaining < STORY.trapWarning) {
     g.fillStyle='#ff493e60'; g.strokeStyle='#ff9f66'; g.lineWidth=2;
     g.beginPath(); g.ellipse(x(t),y(t),STORY.trapRadius*k,STORY.trapRadius*k*tilt,0,0,Math.PI*2);
@@ -100,18 +114,31 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
     dot(site,q.used.includes(i)?'#6a9381':site===goal || (puzzle && site.kind==='rune')?'#ffd36b':'#d7c6ba',3);
   }
   for (const enemy of s.enemies) if (Math.hypot(enemy.x-p.x,enemy.y-p.y)<520) dot(enemy,'#ff7461',1.5);
+  for (const point of hamletSites(s)) {
+    if (point.kind==='treasure' || point.kind==='return') continue;
+    if (point.kind==='barrel' && Math.hypot(point.x-p.x,point.y-p.y)>460) continue;
+    dot(point,point.kind==='barrel'?'#d19052':'#9feea7',point.kind==='barrel'?2:2.5);
+  }
   dot(p,'#1b2f3c',5); dot(p,'#7ffbff',3.4);
   g.restore();
 
   const task = guard ? 'Defeat the sentries' : foe ? (q.zone==='bridge'?'Toll Keeper':sentinel(s.levelId).name)+' · '+Math.ceil(foe.hp/foe.maxHp*100)+'%'
     : puzzle ? ['First light of day','A silver crescent','A spark beyond the moon'][s.objective.current]!
     : verbs[goal.kind]+' '+goal.name;
-  if (nearby(s,q) === goal && !puzzle && !foe && !guard) { g.restore(); return; }
-  const span = Math.min(300,w-152);
-  g.translate(w/2,h-(w>=610 || (w>h && h<=500) ? 113 : 27));
+  if (nearby(s,q) || hamletAction(s)) { g.restore(); return; }
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const span = Math.min(300,w-(touch && w<536 ? 210 : 152));
+  g.translate(w/2,h-(w>=610 || (w>h && h<=500) || touch ? 113 : 27));
   g.fillStyle='#080e1ad9'; g.strokeStyle='#b89a6499'; g.lineWidth=1;
   g.beginPath(); g.roundRect(-span/2,-19,span,38,10); g.fill(); g.stroke();
   g.textAlign='center'; g.font='bold 15px Georgia, serif'; g.fillStyle=foe?'#ffad94':'#ffe6ad';
-  g.fillText(task,0,5,span-14);
+  if (g.measureText(task).width>span-14) {
+    const split=task.indexOf(' ',Math.floor(task.length/3));
+    if(split>0) {
+      g.font='bold 13px Georgia, serif';
+      g.fillText(task.slice(0,split),0,-2,span-10);
+      g.fillText(task.slice(split+1),0,13,span-10);
+    } else g.fillText(task,0,5,span-14);
+  } else g.fillText(task,0,5,span-14);
   g.restore();
 }

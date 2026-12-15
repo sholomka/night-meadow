@@ -23,6 +23,11 @@ try {
     check(el('#shopB').textContent!.startsWith('Camp'), 'Кнопка называется Camp');
     check(!document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь закрыт до нажатия');
     el('#characterB').click();
+    el('[data-page="Runes"]').click();
+    const runes = document.querySelectorAll<HTMLButtonElement>('[data-rune="efficiency"]');
+    check(runes.length===4 && !runes[1]!.disabled && runes[2]!.disabled,'Доступность рун на третьем ранге');
+    runes[0]!.click();
+    check(runes[0]!.getAttribute('aria-pressed')==='true','Выбор руны');
     el('[data-page="Talents"]').click();
     check(document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь открывается');
     check(points() === 2, 'У мага 3-го уровня два очка, а не ' + points());
@@ -36,6 +41,9 @@ try {
     location.reload();
   } else {
     el('#shopB').click();
+    el('[data-page="Runes"]').click();
+    check(el('[data-rune="efficiency"]').getAttribute('aria-pressed')==='true','Руна не сохранилась');
+    el('[data-page="Inventory"]').click();
     const stored=localStorage.getItem('night-meadow-equipment-v1');
     el('[data-preview="halo"]').click();
     check(!!document.querySelector('.gear-compare .gain') && !!document.querySelector('.gear-compare .loss'),'Нет сравнения');

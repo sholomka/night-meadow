@@ -25,7 +25,9 @@ import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
 
-import { startStory, storyStep, updateStory, type Checkpoint } from './story';
+import { updateHamlet } from './hamlet';
+import { updateRaiders } from './systems/raiders';
+import { nearby, startStory, storyStep, updateStory, type Checkpoint } from './story';
 import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 
@@ -110,6 +112,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   if (state.equipment.length) applyEquipment(state,state.equipment);
   if (options.story && state.chapterId === 'meadow') {
+    state.ownedGear = options.inventory?.owned ?? [];
     startStory(state, options.checkpoint);
     initMagic(state);
   }
@@ -125,6 +128,10 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   state.time += d;
   if (state.story) {
     storyStep(state, state.story, input, d, events);
+    if (state.phase === 'playing' && input.interact && !nearby(state,state.story)) {
+      updateHamlet(state,input,events);
+      input = {...input,interact:false};
+    }
     if (state.phase !== 'playing') return events;
   } else {
     updatePlayer(state, input, d);
@@ -139,6 +146,8 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateFireRing(state, d, events);
   updateFrostPulse(state, d, events);
   updateUltimate(state, input, d, state.kills - previousKills, events);
+  if (state.story) updateRaiders(state,d,events);
+  if (state.phase !== 'playing') return events;
   updateEnemies(state, d, events);
   if (state.phase !== 'playing') return events;
   updateBossShooting(state, d, events);

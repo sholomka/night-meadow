@@ -16,6 +16,7 @@ try {
   await frame();
   if (resumed) {
     check(game.story?.zone==='forest' && game.story.skills.length===1,'Не восстановились лес и навык');
+    check(game.player.maxHp===Number(sessionStorage.getItem('villageHp')),'В лесу пропала награда Нелл');
     await reportBrowserResult();
   } else {
     check(game.story?.zone==='village','Не запущена деревня');
@@ -55,6 +56,22 @@ try {
     slots[3]!.click();
     await frame();
     check(game.player.hp===game.player.maxHp && slots[3]!.disabled,'Не сработало лечение');
+    game.player.x=340; game.player.y=1290;
+    await frame();
+    check(button('#storyAction').textContent?.includes('Nell'),'Нет диалога с Нелл');
+    button('#storyAction').click();
+    await frame();
+    check(button('#banner').textContent?.includes('wax seals'),'Нет задания с печатями');
+    for (const [x,y] of [[560,1510],[1260,1040],[340,1290],[1710,845]] as const) {
+      game.player.x=x; game.player.y=y;
+      game.enemies=[];
+      await frame();
+      check(!button('#storyAction').hidden,'Недоступно взаимодействие в деревне');
+      button('#storyAction').click();
+      await frame();
+    }
+    const bag=JSON.parse(localStorage.getItem('night-meadow-equipment-v1') ?? '{}');
+    check(bag.owned?.includes('thorn'),'Покупка кузнеца не сохранена');
     for (const i of [0,1,3]) {
       const site = area('village').sites[i]!;
       game.player.x=site.x; game.player.y=site.y;
@@ -71,6 +88,7 @@ try {
       }
     }
     check(game.story?.zone==='forest','Не сработал переход');
+    sessionStorage.setItem('villageHp',String(game.player.maxHp));
     sessionStorage.setItem('crossed','true');
     location.reload();
   }

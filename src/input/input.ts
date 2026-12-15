@@ -1,4 +1,5 @@
 import type { Input } from '../core/types';
+import { activateOnTouch } from './touch';
 
 const MOVE_KEYS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
   ArrowUp: 'up', KeyW: 'up',
@@ -56,7 +57,9 @@ export class InputController {
   private active: Joystick | null = null;
   mode: JoystickMode = 'floating';
   /** Радиус джойстика в CSS-пикселях. */
-  readonly joyRadius = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 56 : 40;
+  get joyRadius(): number {
+    return this.coarse ? (this.compact.matches ? 44 : 56) : 40;
+  }
 
   /** Активный джойстик; в фиксированном режиме на сенсорном экране — ещё и неактивный, чтобы его было видно. */
   get joystick(): Joystick | null {
@@ -69,15 +72,25 @@ export class InputController {
   }
 
   private readonly coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  private readonly compact = matchMedia('(max-width: 600px), (max-height: 500px)');
+  private readonly spells: HTMLElement | null;
   private readonly surface: HTMLElement;
 
   private fixedBase(): { x: number; y: number } {
     const r = this.surface.getBoundingClientRect();
-    return fixedJoystickBase(r.width, r.height, this.joyRadius);
+    const bar = this.spells;
+    const radius = this.joyRadius;
+    // Учитываем реальную границу панели после поворота и отступов экрана.
+    if (bar && !bar.hidden && bar.offsetLeft - bar.offsetWidth / 2 < 2 * radius + 32) {
+      return fixedJoystickBase(r.width, bar.offsetTop, radius);
+    }
+    return fixedJoystickBase(r.width, r.height, radius);
   }
 
   constructor(surface: HTMLElement, manual = () => false) {
     this.surface = surface;
+    this.spells = surface.querySelector('#spellbar');
+    surface.querySelectorAll<HTMLButtonElement>('#dodge, #storyAction').forEach(activateOnTouch);
     addEventListener('keydown', (e) => {
       const dir = MOVE_KEYS[e.code];
       if (!dir) return;
@@ -115,7 +128,13 @@ export class InputController {
       } else {
         this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId };
       }
-      surface.setPointerCapture(e.pointerId);
+      try {
+        surface.setPointerCapture(e.pointerId);
+      } catch (error) {
+        // Синтетические события тестов не имеют системного указателя.
+        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+        if (e.isTrusted) this.active = null;
+      }
     });
     surface.addEventListener('pointermove', (e) => {
       const j = this.active;

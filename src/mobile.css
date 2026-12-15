@@ -1,0 +1,81 @@
+﻿/* Отступы выреза и системной полосы уже входят в padding body.
+   Контейнер field измеряет доступное место после них и HUD. */
+@media (pointer: coarse) {
+  .view :is(#attack, #dodge, #storyAction, #spellbar, .tbtn) {
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  .view #spellbar {
+    top: auto;
+    bottom: 8px;
+    width: min(320px, 96%);
+    height: 74px;
+    padding: 4px 8px 5px;
+    gap: 3px 4px;
+  }
+
+  .view.aiming #storyAction { bottom: 90px; }
+  .view.aiming #dodge { right: 24px; bottom: 106px; }
+  .view :is(#storyAction, #dodge):enabled:active {
+    background: #503a25;
+    border-color: #fff3ad;
+  }
+
+  @container field (width < 620px) {
+    .view #spellbar { width: min(276px, 96%); }
+  }
+
+  @container field (width < 536px) {
+    .view #spellbar { width: min(320px, 96%); }
+    .view #attack { bottom: 98px; right: 14px; width: 70px; height: 70px; }
+    .view.aiming #dodge { bottom: 180px; right: 23px; }
+    .view.aiming #storyAction {
+      left: auto;
+      right: 96px;
+      transform: none;
+      bottom: 104px;
+      max-width: calc(100% - 218px);
+      padding: 5px 6px;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @container field (height < 310px) {
+    .touchbar { top: 4px; right: 6px; gap: 5px; }
+    .tbtn { width: 44px; height: 44px; }
+    .view #attack { width: 64px; height: 64px; }
+    .view #attack svg { width: 28px; height: 28px; }
+    .view.aiming #dodge { width: 46px; height: 46px; bottom: 92px; right: 21px; }
+  }
+
+  @container field (height < 310px) and (width < 536px) {
+    .view.aiming #dodge { bottom: 171px; right: 23px; }
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .hud {
+    grid-template-columns: minmax(104px, 1fr) minmax(70px, .7fr) 4fr;
+    padding: 4px 6px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .chips { grid-column: auto; gap: 2px 8px; }
+  .chip.obj { width: 100%; }
+  .bar.objbar { flex: 1; }
+  .stat .num { font-size: 12px; }
+}
+
+/* В низком окне ставим рывок рядом с атакой, оставляя верхний ряд свободным. */
+@media (pointer: coarse) {
+  @container field (height < 272px) and (width < 536px) {
+    .view.aiming #dodge { right: 90px; bottom: 107px; }
+    .view.aiming #storyAction {
+      right: 144px;
+      max-width: calc(100% - 260px);
+    }
+  }
+}

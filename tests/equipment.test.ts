@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HEROES } from '../src/core/campaign';
 import { EQUIPMENT_GOLD } from '../src/core/config';
-import { applyEquipment, awardItem, equip, ITEMS, loadout, parseInventory } from '../src/core/equipment';
+import { applyEquipment, awardItem, equip, gearSets, ITEMS, loadout, parseInventory, SLOTS } from '../src/core/equipment';
 import { createGame } from '../src/core/game';
 
 function collection() {
@@ -14,11 +14,76 @@ describe('equipment', () => {
     expect(new Set(ITEMS.map(item => item.name)).size).toBe(ITEMS.length);
     for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
       const slots = ITEMS.filter(item => item.rarity === rarity).map(item => item.slot);
-      expect(slots).toEqual(expect.arrayContaining(['crown', 'mantle', 'relic']));
+      expect(slots).toEqual([...SLOTS]);
     }
     for (const item of ITEMS) {
       expect(item.color).toMatch(/^#[0-9a-f]{6}$/);
       expect(item.description).toMatch(/^[+-].*, [+-]/);
+    }
+  });
+
+  it('round-trips the original twelve and extends a saved outfit one slot at a time', () => {
+    const owned = ['briar','shroud','bell','veil','pelt','hourglass','halo','stole','fang','eclipse','pall','eye'];
+    const mage = { crown:'veil', mantle:'stole', relic:'bell' };
+    const saved = parseInventory(JSON.stringify({ owned, equipped:{ mage } }));
+    expect(saved.owned).toEqual(owned);
+    expect(saved.equipped.mage).toEqual(mage);
+    saved.owned.push('thorn','mail','coil','moth','dawn');
+    const outfit = ['thorn','mail','coil','moth'].reduce((inv,id) => equip(inv,'mage',id),saved);
+    expect(loadout(parseInventory(JSON.stringify(outfit)),'mage').map(i => i.slot)).toEqual(SLOTS);
+    const changed = equip(outfit,'mage','dawn');
+    expect(changed.equipped.mage.weapon).toBe('dawn');
+    expect(equip(changed,'mage','dawn').equipped.mage.weapon).toBeUndefined();
+    expect(outfit.equipped.mage.weapon).toBe('thorn');
+  });
+
+  it('has four complete sets and awards each tier once at the stated threshold', () => {
+    const sets = gearSets([]);
+    expect(sets).toHaveLength(4);
+    expect(sets.flatMap(s => s.pieces).sort()).toEqual(ITEMS.map(i => i.id).sort());
+    for (const [index,set] of sets.entries()) {
+      let inv = collection();
+      for (const [i,id] of set.pieces.entries()) {
+        inv = equip(inv,'mage',id);
+        const worn = loadout(inv,'mage');
+        const result = gearSets(worn)[index]!;
+        expect(result.count).toBe(i+1);
+        expect(result.bonuses.map(b => b.active)).toEqual([i>=2,i>=4,i>=6]);
+      }
+    }
+    const inventory = ['briar','pelt','fang'].reduce((inv,id) => equip(inv,'mage',id),collection());
+    const full = createGame({ inventory });
+    const replaced = createGame({ inventory:equip(inventory,'mage','shroud') });
+    expect(full.stats.magnet - replaced.stats.magnet).toBe(12);
+  });
+
+  it('activates all seven legendary powers and scales three with equipped pieces', () => {
+    const inventory = ITEMS.filter(i => i.rarity==='legendary').reduce((inv,i) => equip(inv,'mage',i.id),collection());
+    const before = createGame().stats;
+    const { stats } = createGame({ inventory });
+    for (const key of ['pierce','projectiles','orbitBlades','lightningLevel'] as const) {
+      expect(stats[key]).toBe(before[key]+1);
+    }
+    expect(stats.regen).toBeCloseTo(before.regen+0.35);
+    expect(stats.critChance).toBeCloseTo(before.critChance+0.15+0.07);
+    expect(stats.magnet).toBe(before.magnet-15+35);
+    const solo = createGame({ inventory:equip(collection(),'mage','forge') });
+    expect(solo.stats.regen).toBeCloseTo(before.regen+0.05);
+  });
+
+  it('keeps every full outfit within starting stat budgets', () => {
+    const base = createGame();
+    const groups = SLOTS.map(slot => ITEMS.filter(i => i.slot===slot));
+    for (let n=0; n<4**groups.length; n++) {
+      const items = groups.map((group,i) => group[(n >> (2*i)) & 3]!);
+      const player = { ...base.player }, stats = { ...base.stats };
+      applyEquipment({ ...base, player, stats }, items);
+      if (!(player.hp>=base.player.hp*0.7 && player.speed>=base.player.speed*0.8 &&
+        stats.cooldown>=base.stats.cooldown*0.65 && stats.damage<=base.stats.damage*1.7 &&
+        stats.magnet>=base.stats.magnet*0.5 && stats.critChance<=base.stats.critChance+0.45 &&
+        stats.regen<=base.stats.regen+1)) {
+        throw Error('Outfit exceeds budget: '+items.map(item => item.id).join(', '));
+      }
     }
   });
 

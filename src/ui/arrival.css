@@ -1,0 +1,29 @@
+.arrival {
+  pointer-events:none; position:absolute; inset:0; z-index:2;
+  color:#fff1bd; text-align:center; text-shadow:0 2px 6px #000;
+  background:radial-gradient(ellipse at center,transparent 24%, #05132199 78%, #040913ef);
+  display:flex; flex-direction:column; align-items:center;
+  padding-top:clamp(60px,23%,130px);
+}
+.arrival[hidden] {display:none}
+.arrival-boss {color:#ffd7a3; background:radial-gradient(ellipse at center,transparent 27%, #46061066 75%, #120106eb)}
+.arrival small {font:700 11px Georgia,serif; text-transform:uppercase; letter-spacing:.16em;
+  padding:5px 16px; background:linear-gradient(90deg,transparent,#100b12cf 16% 84%,transparent)}
+.arrival strong {
+  font:700 clamp(19px,4vw,36px) Georgia,serif; padding:6px 26px 10px;
+  background:linear-gradient(90deg,transparent,#090911e8 12% 88%,transparent);
+  border-block:1px solid; border-image:linear-gradient(90deg,transparent,#f9c373,transparent) 1;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .arrival strong {animation:arrival-title 1s ease-out both}
+  .arrival:not(.arrival-boss)::after {
+    content:''; position:absolute; inset:0; background:#020812;
+    animation:arrival-veil .65s ease-out both;
+  }
+}
+@keyframes arrival-title {from {transform:translateY(8px) scale(.9);opacity:0} to {transform:none;opacity:1}}
+@keyframes arrival-veil {from {opacity:1} to {opacity:0}}
+@media (max-height:520px) {
+  .arrival {padding-top:8px}
+  .arrival strong {font-size:20px}
+}
