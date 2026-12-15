@@ -3,7 +3,7 @@ import { storyPalette } from '../story-guide';
 import { mesh, shapes, type Shape } from './geometry';
 import { vertex, depth, fragment, mirror } from './shaders';
 import { terrainPixels } from './terrain';
-import type { Quality } from './quality';
+import { profiles, type Quality } from './quality';
 import { SkinBuffer } from './skin-buffer';
 import type { ChapterId } from '../../core/campaign';
 
@@ -81,6 +81,7 @@ export class WorldGPU {
   private x = 0;
   private z = 0;
   private lamps = new Float32Array(6*4);
+  private flameTint = new Float32Array(3);
   private lampCount = 0;
   private spells=new Float32Array(5*4);
   private spellCount=0;
@@ -112,7 +113,7 @@ export class WorldGPU {
     for (const program of [this.color, this.shadow,this.mirror]) {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
       names.push('skinned','firstRow','poses','fabrics');
-      names.push('spells[0]','spellCount');
+      names.push('spells[0]','spellCount','flameTint');
       names.push('trail','terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
@@ -144,12 +145,12 @@ export class WorldGPU {
     this.emit('box',0,x,-2,z,w+200,2,h+200,0,0,0,-1);
   }
 
-  spell(x:number,z:number,kind:'fire'|'ice'|'arc'|'danger',strength:number,limit:number) {
-    if(this.spellCount>=limit || strength<=0) return;
+  spell(x:number,z:number,kind:'fire'|'ice'|'arc'|'danger'|'heal',strength:number,limit:number) {
+    if(this.spellCount>=Math.min(limit,this.spells.length/4) || strength<=0) return;
     const i=4*this.spellCount++;
     this.spells[i]=x-this.x;
     this.spells[i+1]=z-this.z;
-    this.spells[i+2]=kind==='fire'?0:kind==='ice'?1:kind==='arc'?2:3;
+    this.spells[i+2]=kind==='fire'?0:kind==='ice'?1:kind==='arc'?2:kind==='danger'?3:4;
     this.spells[i+3]=strength;
   }
 
@@ -173,8 +174,34 @@ export class WorldGPU {
     }
   };
 
+  // В story-land пламя — светящийся кристалл радиусом 6. Берём уже видимые
+  // экземпляры, включая факелы на стенах, и оставляем ближайшие к герою.
+  private storyLamps(limit:number,time:number) {
+    const {data:a,count}=this.batches.gem;
+    const lamps=this.lamps;
+    lamps.fill(0);
+    for(let i=0;i<count*stride;i+=stride) {
+      if(a[i+12]!==1 || a[i+3]!==6 || a[i+5]!==6) continue;
+      const x=a[i]!, z=a[i+2]!, d=x*x+z*z;
+      let j=0;
+      while(j<limit*4 && lamps[j+2] && lamps[j]!**2+lamps[j+1]!**2<=d) j+=4;
+      if(j>=limit*4) continue;
+      if(j===0) {
+        this.flameTint[0]=a[i+9]!;
+        this.flameTint[1]=a[i+10]!;
+        this.flameTint[2]=a[i+11]!;
+      }
+      lamps.copyWithin(j+4,j,(limit-1)*4);
+      lamps[j]=x;
+      lamps[j+1]=z;
+      lamps[j+2]=1+.13*Math.sin(time*6+x+this.x+z+this.z);
+      lamps[j+3]=a[i+1]!;
+    }
+  }
+
   render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d',level?:LevelId,zone?:Zone) {
     const gl=this.gl, size=this.resolution;
+    if(zone) this.storyLamps(profiles[quality].lights,time);
     this.skins.prepare();
     for (const shape of shapes) {
       const b=this.batches[shape];
@@ -217,8 +244,12 @@ export class WorldGPU {
         gl.uniform1i(loc('spellCount'),this.spellCount);
         if(this.spellCount) gl.uniform4fv(loc('spells[0]'),this.spells);
         const [ground,mist]=zone ? storyPalette[zone] : level ? expeditionColors[level] : palettes[chapter];
+        const tint=zone && chapter!=='meadow' ? palettes[chapter] : undefined;
+        if(zone) gl.uniform3fv(loc('flameTint'),this.flameTint);
         for (const [name,c] of [['ground',ground],['mist',mist]] as const) {
-          gl.uniform3f(loc(name),(c>>16)/255,(c>>8&255)/255,(c&255)/255);
+          const target=tint?.[name==='ground'?0:1] ?? c;
+          gl.uniform3f(loc(name),(.6*(c>>16)+.4*(target>>16))/255,
+            (.6*(c>>8&255)+.4*(target>>8&255))/255,(.6*(c&255)+.4*(target&255))/255);
         }
       }
       for (const shape of shapes) {

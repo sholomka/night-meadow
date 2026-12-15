@@ -2,6 +2,7 @@ import type { GameState } from '../core/types';
 import { drawAdornments, emitAdornments } from './adornments';
 import { drawHero } from './hero';
 import { BASE_GEAR } from './hero-tiers';
+import { glbHero } from './three/glb';
 import { archmage } from './three/archmage';
 import { champion } from './three/champions';
 import { mesh, type Shape } from './three/geometry';
@@ -103,24 +104,24 @@ class Studio {
     return part;
   }
 
-  paint(g: Brush, state: GameState, tier: number) {
+  paint(g: Brush, state: GameState, tier: number, turn:number, clock:number) {
     const { gl, skins, loc } = this;
     const { heroId, equipment } = state;
     const mage = heroId === 'mage';
     const key = heroId + tier;
-    let model = this.models.get(key);
+    let model = glbHero(heroId,tier) ?? this.models.get(key);
     if (!model) {
       model = mage ? archmage(tier) : champion(heroId, tier);
       this.models.set(key, model);
     }
-    const pose = model.pose(time, 0, 0, 0);
+    const pose = model.pose(clock, 0, 0, 0).slice();
     // В бою голова запрокинута к верхней камере. Здесь взгляд направлен к зрителю.
     pose[6] = pose[6]! + (mage ? .43 : .29);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const relic = equipment.some(item => item.slot === 'relic');
     gl.uniform1f(loc('span'), mage ? 84 : relic ? 81 : 74);
     skins.begin();
-    const row = skins.add(model, pose, 0, 0, 1, .21, 1, 0);
+    const row = skins.add(model, pose, 0, 0, 1, turn, 1, 0);
     skins.prepare();
     skins.draw(loc, false);
     const player = { ...state.player, facing: 1 as const, x: 0, y: 0 };
@@ -132,7 +133,7 @@ class Studio {
       gl.vertexAttrib3f(4, yaw,pitch,roll);
       gl.vertexAttrib4f(5, (color>>16)/255, (color>>8&255)/255, (color&255)/255, glow);
       gl.drawArrays(gl.TRIANGLES, 0, part.count);
-    }, equipment, { ...state, player, time }, 1, row.subarray(12));
+    }, equipment, { ...state, player, time:clock }, 1, row.subarray(12), turn);
     if (gl.isContextLost()) throw Error('Portrait context lost');
     g.drawImage(gl.canvas, 0, 0, 192, 192);
   }
@@ -205,8 +206,10 @@ export class HeroPortrait {
     this.canvas.width = this.canvas.height = size;
   }
 
-  show(state: GameState, tier: number): void {
-    const key = state.heroId + tier + JSON.stringify(state.equipment);
+  get canRotate() { return !!this.studio; }
+
+  show(state: GameState, tier: number, turn=.21, clock=time): void {
+    const key = state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock;
     if (key === this.last) return;
     const g = this.canvas.getContext('2d');
     if (!g) return;
@@ -219,7 +222,7 @@ export class HeroPortrait {
         const gl = layer.getContext('webgl2', { alpha: true, antialias: true });
         this.studio = gl ? new Studio(gl) : null;
       }
-      this.studio?.paint(g, state, tier);
+      this.studio?.paint(g, state, tier, turn, clock);
     } catch {
       this.studio = null;
     }

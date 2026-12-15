@@ -1,5 +1,5 @@
 import type { HeroId } from '../core/campaign';
-import { SPELLS } from '../core/config';
+import { spellsFor } from '../core/systems/magic';
 import {
   parseRunes, runeModifiers, runeUnlocked, RUNE_EFFICIENCY, RUNE_POWER, RUNE_RANKS,
   type Rune, type RuneChoices,
@@ -24,6 +24,7 @@ export function applyRunes(s: GameState): void {
 }
 
 export function runeTree(hero: HeroId, rank: number): HTMLElement {
+  const SPELLS = spellsFor(hero);
   const choices = load(hero);
   const root = document.createElement('section');
   root.className = 'rune-tree';

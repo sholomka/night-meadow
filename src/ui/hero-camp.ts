@@ -2,6 +2,9 @@
  * Экран лагеря: портрет героя, уровень и опыт, дерево талантов и общие улучшения за золото.
  * Модуль только рисует и сообщает о выборах игрока; сохранение и состояние ведёт main.ts.
  */
+import { forgePanel, applyForge } from './forge';
+import { legacyPanel } from './legacy';
+import { inspectHero } from './inspect';
 import { runeTree } from './runes';
 import { HEROES, isHeroUnlocked, type CampaignProgress, type HeroId } from '../core/campaign';
 import { HERO_PROGRESS, META_BALANCE } from '../core/config';
@@ -20,6 +23,8 @@ import { heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from 
 
 export interface CampData {
   story?: boolean;
+  completed?: boolean;
+  saveForge?:(inventory:Inventory,gold:number)=>void;
   inventory?: Inventory;
   wardrobe?: Wardrobe;
   heroes: HeroProgress;
@@ -128,7 +133,11 @@ export class HeroCamp {
       tabs.append(tab);
     }
 
-    const simulate=(inventory?:Inventory)=>createGame({story:data.story, heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
+    const simulate=(inventory?:Inventory)=>{
+      const s=createGame({story:data.story, heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
+      applyForge(s);
+      return s;
+    };
     const current=simulate(data.inventory);
     const open=this.root.closest('dialog')?.open;
     if(open) this.portrait ??= new HeroPortrait();
@@ -161,7 +170,14 @@ export class HeroCamp {
     }[heroId];
     info.append(level,look,bar,xpText,pointsText,h('small','signature',power.name+' · '+power.damage+' damage'),h('small','',effect));
     const head = h('div', 'camp-head');
-    head.append(portrait, info);
+    const inspect = h('button','inspect-hero');
+    inspect.type = 'button';
+    inspect.setAttribute('aria-label','Inspect '+name.name);
+    inspect.append(portrait,h('span','','Inspect'));
+    inspect.onclick = () => {
+      if (this.portrait) inspectHero(this.portrait,current,tier.index,name.name);
+    };
+    head.append(inspect, info);
     const stats=h('div','sheet-stats');
     for (const line of characterStats(current)) {
       const row=h('div');
@@ -242,16 +258,20 @@ export class HeroCamp {
     const pages = new Map([['Talents',talentsPage],['Shop',shop]]);
     pages.set('Runes',runeTree(heroId,xp.level));
     if(gear) pages.set('Inventory',gear);
+    if(data.saveForge && data.inventory) pages.set('Forge',forgePanel({
+      hero:heroId, inventory:data.inventory, gold:meta.gold, save:data.saveForge,
+    }));
+    pages.set('Legacy',legacyPanel(!!data.completed));
     if(!pages.has(this.page)) this.page='Talents';
     const pane=h('div','sheet-pane');
     const nav=h('nav','sheet-nav');
-    nav.style.gridTemplateColumns='repeat('+pages.size+',minmax(0,1fr))';
+    nav.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
     const select=(key:string)=>{
       this.page=key;
       for(const [id,body] of pages) body.hidden=id!==key;
       for(const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.page===key));
     };
-    for(const key of ['Inventory','Talents','Runes','Shop']) {
+    for(const key of ['Inventory','Talents','Runes','Forge','Shop','Legacy']) {
       if(!pages.has(key)) continue;
       const button=h('button','',key==='Talents' && points ? key+' · '+points : key);
       button.type='button';

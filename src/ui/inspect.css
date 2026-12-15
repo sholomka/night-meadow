@@ -1,0 +1,17 @@
+.inspect-hero { position:relative; background:none; padding:0; border:0; cursor:zoom-in; color:#ffe2ae; flex:none }
+.inspect-hero span { position:absolute; bottom:4px; left:50%; transform:translateX(-50%); background:#080d18db; border:1px solid #b69155; border-radius:12px; padding:2px 12px; font:600 12px system-ui }
+.inspect-dialog { color:#ffe0ad; background:#0b141d; border:1px solid #ae8751; border-radius:14px; padding:12px; margin:auto; max-width:96vw; max-height:96dvh }
+.inspect-dialog::backdrop { background:#040611db }
+.inspect-dialog canvas { position:static; display:block; width:min(86vw,60dvh,576px); height:auto; border-radius:8px; touch-action:none; cursor:grab; margin:auto }
+.inspect-dialog header,.inspect-dialog div,.inspect-dialog label { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.inspect-dialog header { margin-bottom:8px; font: bold 18px Georgia,serif }
+.inspect-dialog div { margin:8px 0; justify-content:center }
+.inspect-dialog .snd { min-width:44px; min-height:44px; font-size:17px }
+.inspect-dialog input { accent-color:#ebb465; width:min(32vw,200px) }
+.inspect-dialog small { display:block; text-align:center; color:#b5cbc9 }
+@media (max-height:430px) {
+  .inspect-dialog {display:none}
+  .inspect-dialog[open] {display:grid; grid-template-columns:auto auto; gap:8px; align-items:center}
+  .inspect-dialog canvas {grid-row:1/4; width: min(45vw,80dvh)}
+  .inspect-dialog input { width:13vw }
+}

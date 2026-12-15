@@ -1,3 +1,5 @@
+import type { LevelId } from './levels';
+import { sagaMaps } from './sagaMaps';
 import type { Vec } from './types';
 
 export type Zone = 'village' | 'forest' | 'bridge' | 'crypt' | 'temple' | 'lair';
@@ -9,11 +11,13 @@ export interface Rect extends Vec {
 }
 
 export interface Site extends Vec {
+  dialogue?: string;
   kind: 'npc' | 'key' | 'lever' | 'rune' | 'chest' | 'gate' | 'shrine';
   name: string;
 }
 
 export interface Area {
+  brief?: string;
   zone: Zone;
   name: string;
   start: Vec;
@@ -235,13 +239,14 @@ for (const map of Object.values(maps)) map.blocks = roadside(map);
 // Заслонки на узких протоках исчезают после включения соответствующих лебёдок.
 const locks = [wall(17.65,5,.7,4), wall(39.15,21,.7,4)];
 const locked = [0,1].map(i => ({ ...bridge, blocks: [...bridge.blocks,...locks.slice(i)] }));
-export function terrain(q: {zone: Zone; used: readonly number[]}): Area {
-  if (q.zone !== 'bridge') return maps[q.zone];
+export function terrain(q: {zone: Zone; levelId?: LevelId; used: readonly number[]}): Area {
+  const map = area(q.zone, q.levelId);
+  if (map !== bridge) return map;
   return locked[!q.used.includes(0) ? 0 : !q.used.includes(1) ? 1 : 2] ?? bridge;
 }
 
-export function area(zone: Zone): Area {
-  return maps[zone];
+export function area(zone: Zone, levelId?: LevelId): Area {
+  return (levelId && sagaMaps[levelId]?.find(map => map.zone === zone)) ?? maps[zone];
 }
 
 // Пересекаем отрезок с прямоугольниками, расширенными на радиус героя.

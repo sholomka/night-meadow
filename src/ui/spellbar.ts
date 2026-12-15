@@ -48,6 +48,11 @@ const ultimates = new Map([
     'M24 7V41M10 10L38 38M10 38L38 10M24 14L34 24L24 34L14 24Z')],
 ]);
 
+const kits:Record<string,string[]> = {
+  warden:['Cleave foes ahead','Freeze nearby foes and guard','Strike a ring of foes','Block incoming damage'],
+  seer:['Fire three piercing rays','Freeze a distant area','Burst around the first target','Heal and guard'],
+  knight:['Strike the first foe','Freeze a cone ahead','Call lightning on one foe','Guard and chill nearby foes'],
+};
 const descriptions = [
   'Pierce enemies along your aim or toward the nearest foe',
   'Slow and damage nearby enemies',
@@ -110,7 +115,7 @@ export class Spellbar {
       const status = ready ? 'ready' : time ? time + 's' : ultimate ? 'charging' : 'low mana';
       const label = `${keys[i]} · ${ultimate ? data.ultimate : skill?.name ?? ''} · ${price}${ultimate ? '' : ' mana'}`;
       const title = ultimate ? (ready ? label : `${label} · ${status}`)
-        : `${label} · ${status} · ${descriptions[i]}`;
+        : `${label} · ${status} · ${(kits[data.hero] ?? descriptions)[i]}`;
       if (button.style.getPropertyValue('--fill') !== fill + '%') button.style.setProperty('--fill', fill + '%');
       if (button.title === title) return;
       button.title = title;

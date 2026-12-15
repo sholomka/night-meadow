@@ -1,7 +1,7 @@
 import { clearPath } from './navigation';
 import { area, terrain, constrain, type Site, type Zone } from './areas';
-import { HAMLET, BALANCE, nextXpRequirement, PLAYER_START, STORY } from './config';
-import { starsFor, type LevelId } from './levels';
+import { HAMLET, BALANCE, ENCOUNTERS, CHAPTER_ENEMIES, nextXpRequirement, PLAYER_START, STORY } from './config';
+import { getLevel, starsFor, type LevelId, type Stage } from './levels';
 import type { GameEvent, GameState, Input, Vec } from './types';
 import { availableUpgrades, rollUpgradeChoices, UPGRADES, type UpgradeId } from './upgrades';
 import { summonBoss } from './systems/boss';
@@ -9,14 +9,28 @@ import { updatePlayer } from './systems/movement';
 import { createPatrol, updatePatrol, type Patrol } from './systems/patrol';
 import { spawnEnemy } from './systems/spawning';
 
-const chapters: Partial<Record<LevelId, readonly [Zone, Zone]>> = {
-  'meadow-1': ['village', 'forest'], 'meadow-2': ['bridge', 'crypt'], 'meadow-3': ['temple', 'lair'],
+const stages: Record<Stage, readonly [Zone, Zone]> = {
+  1: ['village', 'forest'], 2: ['bridge', 'crypt'], 3: ['temple', 'lair'],
 };
-export function journey(id: LevelId) { return chapters[id]; }
+export function journey(id: LevelId) { return stages[getLevel(id).stage]; }
+
+const meadowBrief: Record<Zone, string> = {
+  village: 'Every hearth is cold. Only the lamplighter has stayed behind.',
+  forest: 'Two shrines feed the curse. Cleanse both to call the Thorn Stag.',
+  bridge: 'The river has swallowed the road. Open both sluices and face the Toll Keeper.',
+  crypt: 'Nightwing nests below. Find the ossuary key and disarm the vault traps.',
+  temple: 'The door remembers the sky. Touch the three stones in the order of the clues.',
+  lair: 'The Warden draws strength from ash and ember. Break the bonds and take the Heartstone.',
+};
+
+export function storyBrief(levelId: LevelId, zone: Zone): string {
+  return area(zone, levelId).brief ?? meadowBrief[zone];
+}
 
 interface VillageRewards { tempered?: boolean; charm?: boolean }
 export interface Checkpoint extends VillageRewards { skills: UpgradeId[]; level: number; xp: number }
 export interface Story extends VillageRewards {
+  levelId?: LevelId;
   aim?: Vec;
   zone: Zone;
   used: number[];
@@ -32,8 +46,8 @@ export interface Story extends VillageRewards {
 }
 
 function enter(s: GameState, zone: Zone, skills: UpgradeId[]): void {
-  const a = area(zone);
-  s.story = { zone, used: [], skills, watches: new Map(), patrol: createPatrol(), defeated: false, elapsed: 0,
+  const a = area(zone, s.levelId);
+  s.story = { levelId: s.levelId, zone, used: [], skills, watches: new Map(), patrol: createPatrol(), defeated: false, elapsed: 0,
     cooldown: 0, dash: 0, direction: { x: 1, y: 0 } };
   s.player.x = a.start.x;
   s.player.y = a.start.y;
@@ -45,7 +59,7 @@ function enter(s: GameState, zone: Zone, skills: UpgradeId[]): void {
 }
 
 export function startStory(s: GameState, checkpoint?: Checkpoint): void {
-  const pair = journey(s.levelId)!;
+  const pair = journey(s.levelId);
   s.adventure = undefined;
   const skills: UpgradeId[] = [];
   if (checkpoint && Array.isArray(checkpoint.skills) && Number.isInteger(checkpoint.level)
@@ -62,7 +76,7 @@ export function startStory(s: GameState, checkpoint?: Checkpoint): void {
       s.player.xpToNext = nextXpRequirement(s.player.xpToNext);
     }
     s.player.xp = Math.max(0, Math.min(checkpoint.xp, s.player.xpToNext - 1));
-    if (pair[0] === 'village') {
+    if (s.levelId === 'meadow-1') {
       if (checkpoint.tempered === true) s.stats.damage += HAMLET.damage;
       if (checkpoint.charm === true) s.player.maxHp += HAMLET.vitality;
     }
@@ -72,12 +86,12 @@ export function startStory(s: GameState, checkpoint?: Checkpoint): void {
 
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 export function nextSite(q: Story): Site {
-  const sites = area(q.zone).sites;
+  const sites = area(q.zone, q.levelId).sites;
   return sites.find((site, i) => site.kind !== 'chest' && !q.used.includes(i)) ?? sites[sites.length - 1]!;
 }
 
 export function nearby(s: GameState, q: Story): Site | undefined {
-  const sites = area(q.zone).sites;
+  const sites = area(q.zone, q.levelId).sites;
   let best: Site | undefined;
   for (const [i, site] of sites.entries()) {
     if (q.used.includes(i) || distance(s.player, site) > STORY.reach || !clearPath(terrain(q),s.player,site)) continue;
@@ -91,7 +105,7 @@ export const verbs = { npc: 'Talk to', shrine: 'Cleanse', chest: 'Open', gate: '
 
 export function traps(q: Story) {
   if (q.zone !== 'crypt' || q.used.includes(1)) return [];
-  return area(q.zone).path.slice(1,-1).map((point, i) => ({
+  return area(q.zone, q.levelId).path.slice(1,-1).map((point, i) => ({
     ...point, remaining: STORY.trapPeriod - (q.elapsed + i) % STORY.trapPeriod,
   }));
 }
@@ -128,7 +142,8 @@ export function storyStep(s: GameState, q: Story, input: Input, dt: number, even
   for (const [i,site] of a.sites.entries()) {
     if (site.kind === 'gate' || site.kind === 'npc' || site.kind === 'rune' ||
       q.watches.has(i) || distance(site,p) > STORY.alert) continue;
-    const ids = STORY.watch[q.zone].map((kind,j) => {
+    const watch = s.chapterId === 'meadow' ? STORY.watch[q.zone] : ENCOUNTERS[s.levelId].squad.map(([kind]) => kind);
+    const ids = watch.map((kind,j) => {
       const e = spawnEnemy(s,kind,{x:site.x+(j-1)*52,y:site.y+46});
       e.hp = e.maxHp = Math.ceil(e.hp * (j===0 ? STORY.sentryHp : STORY.campHp));
       return e.id;
@@ -151,11 +166,13 @@ export function storyStep(s: GameState, q: Story, input: Input, dt: number, even
 
 function gatekeeper(s: GameState, q: Story, gate: Site, events: GameEvent[]) {
   if (q.zone === 'bridge') {
-    const troll = spawnEnemy(s, 'golem', { x:gate.x, y:gate.y });
-    troll.elite = true;
-    troll.hp = troll.maxHp = STORY.bridgeHp;
-    q.guard = troll.id;
-    events.push({type:'dialogue', text:'The Toll Keeper bars the crossing!'});
+    const kind = s.chapterId === 'meadow' ? 'golem' : CHAPTER_ENEMIES[s.chapterId].at(-1)!;
+    const guardian = spawnEnemy(s, kind, { x:gate.x, y:gate.y });
+    guardian.elite = true;
+    guardian.hp = guardian.maxHp = STORY.bridgeHp;
+    q.guard = guardian.id;
+    events.push({type:'dialogue', text: s.chapterId === 'meadow'
+      ? 'The Toll Keeper bars the crossing!' : 'The guardian bars the way to ' + gate.name + '!'});
   } else {
     summonBoss(s, events, gate);
     const boss = s.enemies[s.enemies.length - 1]!;
@@ -165,7 +182,7 @@ function gatekeeper(s: GameState, q: Story, gate: Site, events: GameEvent[]) {
 }
 
 export function updateStory(s: GameState, q: Story, input: Input, events: GameEvent[]): void {
-  const a = terrain(q), pair = journey(s.levelId)!;
+  const a = terrain(q), pair = journey(s.levelId);
   const target = nextSite(q);
   const say = (text: string) => events.push({type:'dialogue', text});
   if (q.guard !== undefined && !s.enemies.some(e => e.id === q.guard && !e.dead)) {
@@ -196,7 +213,7 @@ export function updateStory(s: GameState, q: Story, input: Input, events: GameEv
     if (site.kind === 'rune') {
       q.used = q.used.filter(i => a.sites[i]!.kind !== 'rune');
       s.objective.current = 0;
-      say('The stones go dark. Read the sky from dawn to night.');
+      say(a.brief ?? 'The stones go dark. Read the sky from dawn to night.');
     } else say('Locked · ' + verbs[target.kind] + ' ' + target.name + ' first.');
     return;
   }
@@ -224,7 +241,7 @@ export function updateStory(s: GameState, q: Story, input: Input, events: GameEv
   q.used.push(index);
   s.objective.current++;
   if (site.kind === 'npc') {
-    say('“The stag took the road. Find the key, then break its two curses in the woods.”');
+    say(site.dialogue ?? '“The stag took the road. Find the key, then break its two curses in the woods.”');
     return;
   }
   if (site.kind === 'rune' && nextSite(q).kind === 'rune') { say(site.name + ' awakens.'); return; }

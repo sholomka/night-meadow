@@ -111,7 +111,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   if (options.meta) applyMetaUpgrades(state, options.meta);
   if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   if (state.equipment.length) applyEquipment(state,state.equipment);
-  if (options.story && state.chapterId === 'meadow') {
+  if (options.story) {
     state.ownedGear = options.inventory?.owned ?? [];
     startStory(state, options.checkpoint);
     initMagic(state);

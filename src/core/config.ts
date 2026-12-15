@@ -647,3 +647,34 @@ export const LEGENDARY = {
   sun: ['Coronation', ['crit',1], true],
   comet: ['Gravity Well', ['magnet',5], true],
 } as const satisfies Record<LegendaryId, readonly [string, Modifier, boolean?]>;
+
+export const CLASS_MAGIC = {
+  resisted: .55,
+  shatter: 1.8,
+  resistances: {
+    rotcap:'FIRE', gargoyle:'FIRE', iceGolem:'ICE', lurker:'ICE', ghost:'BOLT', wraith:'BOLT',
+  },
+  spells: {
+    mage: SPELLS,
+    warden: [
+      { name:'Sun Cleave', cost:12, cooldown:1.6, radius:64, range:125, power:3.5 },
+      { name:'Rime Guard', cost:25, cooldown:7, radius:115, slow:2, power:2, guard:1 },
+      { name:'Thunder Ring', cost:26, cooldown:5, radius:160, targets:8, jump:160, power:2.6 },
+      { name:'Moon Ward', cost:30, cooldown:12, radius:72, guard:3 },
+    ],
+    seer: [
+      { name:'Prism Flare', cost:20, cooldown:3, radius:12, range:350, power:2.6, spread:.32 },
+      { name:'Winter Star', cost:22, cooldown:5, radius:105, slow:3, power:1.8, range:300 },
+      { name:'Sky Burst', cost:34, cooldown:6, radius:340, targets:7, jump:120, power:3.2 },
+      { name:'Foresight', cost:35, cooldown:14, radius:55, heal:.14, guard:1.6 },
+    ],
+    knight: [
+      { name:'Forge Strike', cost:15, cooldown:2, radius:30, range:175, power:5, single:true },
+      { name:'Glacial Fan', cost:20, cooldown:4, radius:215, slow:4, power:2.2, minCos:.5 },
+      { name:'Judgment', cost:22, cooldown:4, radius:235, targets:1, jump:0, power:5.5 },
+      { name:'Ice Bastion', cost:36, cooldown:15, radius:130, guard:2, slow:3 },
+    ],
+  },
+} as const;
+
+export const LEGACY = { hunt:20,surge:3,trail:1,cache:5,slayer:3,dawn:1,spokes:8,enraged:12 } as const;

@@ -153,8 +153,8 @@ export class SpellEffects {
   add(e:Cast):void {
     const life=duration[e.slot];
     if (!life) return;
-    const count=e.slot===2 ? 32 : e.slot===0 ? 1 : 0;
-    if (count && !e.points.length) return;
+    const count=e.slot===2 ? 32 : e.slot===0 ? 3 : 1;
+    if (e.slot!==1 && e.slot!==3 && !e.points.length) return;
     const points=e.points.slice(0,count).map(({x,y})=>({x,y}));
     if (this.active.length>=16) this.active.shift();
     this.active.push({cast:{...e,points},age:0,life});
@@ -184,8 +184,14 @@ export class SpellEffects {
       g.lineCap='round';
       g.lineJoin='round';
       switch (cast.slot) {
-        case 0: lance(g,local(cast.points[0]!),cast.radius,t,reduced); break;
-        case 1: frost(g,cast.radius,t,reduced); break;
+        case 0: for (const point of cast.points) {
+          g.save(); lance(g,local(point),cast.radius,t,reduced); g.restore();
+        } break;
+        case 1: if (cast.points[0]) {
+          const d=local(cast.points[0]), a=Math.atan2(d.y,d.x);
+          g.beginPath(); g.moveTo(0,0); g.arc(0,0,cast.radius*1.1,a-Math.PI/3,a+Math.PI/3); g.closePath(); g.clip();
+        }
+        frost(g,cast.radius,t,reduced); break;
         case 2: storm(g,cast.points.map(local),t,reduced); break;
         case 3: bloom(g,t,reduced); break;
       }

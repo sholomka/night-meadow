@@ -244,6 +244,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bar i { transition: none; }
 }
 /* Итоговые экраны плотные: канвасные баннеры под ними не просвечивают. */
+@media (prefers-reduced-motion:no-preference) {
+  #deadO.on { animation:defeat-reveal 1.15s ease-out both; }
+  @keyframes defeat-reveal { 0%,58% { opacity:0; } 100% { opacity:1; } }
+}
 #deadO { background: radial-gradient(ellipse at 50% 40%, #1a0609, #03040a 75%); }
 .over.won { background: linear-gradient(#3a2a14, #0b0d14 75%); }
 
@@ -710,3 +714,20 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   .camp-portrait.camp-new-look { animation: none; }
   @keyframes camp-reveal-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
+
+.saga-notice {
+  position:fixed; z-index:200; pointer-events:none; top:22%; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:90vw; padding:6px 16px; border-block:1px solid #caaf7166;
+  background:linear-gradient(90deg,transparent,#100d18ef 12% 88%,transparent);
+  color:#ffe7a7; text-align:center; font:bold 13px system-ui; text-shadow:0 2px 3px #000;
+  animation:sagaFade 2.3s both;
+}
+.saga-notice.gilded {
+  top:34%; font:bold 19px Georgia,serif; color:#ffe99c; border-color:#ffc35c;
+  box-shadow:0 0 30px #ffae2744; animation-duration:3.5s;
+}
+.gilded i {position:absolute; top:50%; left:50%; width:3px; height:7px; background:#fff0aa; box-shadow:0 0 5px gold;
+  animation:sagaSpark 1.3s ease-out both}
+@keyframes sagaFade {0%,100% {opacity:0} 10%,82% {opacity:1}}
+@keyframes sagaSpark {from {transform:rotate(var(--angle)) translateY(12px)} to {transform:rotate(var(--angle)) translateY(145px);opacity:0}}
+@media (prefers-reduced-motion:reduce) {.gilded i {display:none}}

@@ -178,7 +178,7 @@ export interface Input {
 export type GameEvent =
   | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'spell'; slot:number; x:number; y:number; radius:number; points:Vec[] }
-  | { type: 'enemyHit'; x: number; y: number; amount: number; critical?:boolean }
+  | { type: 'enemyHit'; x: number; y: number; amount: number; shatter?:boolean; critical?:boolean }
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; radius?: number; phase?: number }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }

@@ -168,7 +168,7 @@ export class Renderer {
     for (const e of events) if (e.type === 'spell') this.spells.add(e);
     for (const ev of events) {
       if (ev.type === 'enemyHit') {
-        this.texts.push({ x: ev.x, y: ev.y - 10, critical: ev.critical, text: String(Math.round(ev.amount * 10) / 10), life: 0.6 });
+        this.texts.push({ x: ev.x, y: ev.y - 10, critical: ev.critical, text: (ev.shatter ? "SHATTER " : "") + String(Math.round(ev.amount * 10) / 10), life: 0.6 });
         this.effects.hit(ev.x, ev.y);
       } else if (ev.type === 'enemyKilled') {
         const def = ENEMIES[ev.kind];
@@ -445,7 +445,7 @@ export class Renderer {
       // Элита крупнее обычного врага: тот же спрайт, растянутый под её радиус.
       const half = e.elite ? set.half * ELITE.radiusMultiplier : set.half;
       g.drawImage(sprite, Math.round(x - half), Math.round(y - half), half * 2, half * 2);
-      if ((HEALTH_BAR_KINDS.has(e.kind) || e.elite) && e.hp < e.maxHp) bars.push(e);
+      if (!state.story && (HEALTH_BAR_KINDS.has(e.kind) || e.elite) && e.hp < e.maxHp) bars.push(e);
     }
     for (const e of bars) {
       const r = enemyRadius(e);

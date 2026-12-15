@@ -49,7 +49,7 @@ const progress = new WeakMap<Story, Progress>();
 
 export function hamletSites(s: GameState): readonly HamletSite[] {
   const q = s.story;
-  if (!q || !locations[q.zone]) return [];
+  if (s.chapterId!=='meadow' || !q || !locations[q.zone]) return [];
   const state = progress.get(q);
   return locations[q.zone]!.filter(point => {
     switch (point.kind) {

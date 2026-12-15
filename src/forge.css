@@ -1,0 +1,70 @@
+.forge {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  color: #c4d2db;
+  font: 13px/1.45 system-ui, sans-serif;
+  text-align: left;
+}
+
+.forge-stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-stock b {
+  flex: 1 1 auto;
+  padding: 6px;
+  border-radius: 6px;
+  background: #192934;
+  text-align: center;
+  color: #ffd991;
+  overflow-wrap: anywhere;
+}
+
+.forge-stock b:nth-child(2) { color: #a4dfff; }
+.forge-stock b:nth-child(3) { color: #ffad86; }
+.forge-stock small { width: 100%; font-size: 12px; }
+
+.forge-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #49515d;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at top left, #47312799, transparent 70%), #101926;
+}
+
+.forge-card h3 {
+  margin: 0;
+  color: #f1d29a;
+  font: 700 18px Philosopher, Georgia, serif;
+}
+
+.forge-details { display: flex; align-items: center; gap: 10px; }
+.forge-details svg { flex: 0 0 46px; width: 46px; height: 46px; }
+.forge-card select, .forge-card button {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid #546173;
+  border-radius: 8px;
+  font: inherit;
+  color: #e3edf6;
+  background: #09121e;
+  cursor: pointer;
+}
+
+.forge-card button {
+  font-weight: 700;
+  border-color: #ba8747;
+  background: linear-gradient(#624524, #372516);
+  color: #ffe4ab;
+}
+
+.forge-card button:disabled { background: #151f2a; color: #a4b4c3; border-color: #384352; }
+.forge-card button:enabled:hover { border-color: #ffe4ab; }
+.forge-card select:focus-visible { outline: 2px solid #fff3c2; outline-offset: 2px; }

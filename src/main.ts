@@ -1,3 +1,4 @@
+import { preloadHeroes } from './render/three/glb';
 /**
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
@@ -8,9 +9,12 @@ import './runes.css';
 import { hamletAction } from './core/hamlet';
 import { Arrival } from './ui/arrival';
 import { applyRunes } from './ui/runes';
-import { spellCost } from './core/systems/magic';
+import { beginLegacy, trackLegacy } from './ui/legacy';
+import { applyForge, gather } from './ui/forge';
+import './legacy.css';
+import './forge.css';
+import { spellsFor, spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
-import { SPELLS } from './core/config';
 import { ULTIMATES } from './core/systems/ultimate';
 import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
@@ -36,8 +40,8 @@ import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
-import { journey, nearby, nextSite, verbs, type Checkpoint } from './core/story';
-import { area, type Zone } from './core/areas';
+import { journey, storyBrief, nearby, nextSite, verbs, type Checkpoint } from './core/story';
+import { area } from './core/areas';
 import { route } from './core/adventure';
 import { sentinel } from './core/systems/encounters';
 import { showBanner, hideBanner } from './ui/banner';
@@ -71,14 +75,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   return el as T;
 };
 
-const chaptersText: Record<Zone, string> = {
-  village: 'Every hearth is cold. Only the lamplighter has stayed behind.',
-  forest: 'Two shrines feed the curse. Cleanse both to call the Thorn Stag.',
-  bridge: 'The river has swallowed the road. Open both sluices and face the Toll Keeper.',
-  crypt: 'Nightwing nests below. Find the ossuary key and disarm the vault traps.',
-  temple: 'The door remembers the sky. Touch the three stones in the order of the clues.',
-  lair: 'The Warden draws strength from ash and ember. Break the bonds and take the Heartstone.',
-};
+void preloadHeroes();
 
 const view = $('view');
 const arrival = new Arrival(view);
@@ -247,6 +244,21 @@ const wardrobe = new Wardrobe((hero, id) => {
 });
 const found: string[] = [];
 let salvage = 0;
+function rewardToast(text:string, legendary=false) {
+  const toast=document.createElement('div');
+  toast.className=legendary?'saga-notice gilded':'saga-notice';
+  toast.setAttribute('role','status');
+  toast.textContent=text;
+  if (legendary) for (let i=0;i<16;i++) {
+    const spark=document.createElement('i');
+    spark.style.setProperty('--angle',i*22.5+'deg');
+    toast.append(spark);
+  }
+  document.querySelectorAll(legendary?'.gilded':'.saga-notice:not(.gilded)').forEach(node=>node.remove());
+  document.body.append(toast);
+  setTimeout(()=>toast.remove(),legendary?3500:2300);
+}
+
 function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
   const reward = awardItem(inventory,s,source);
   const {item,gold} = reward;
@@ -259,6 +271,7 @@ function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
     saveMeta();
   } else {
     found.push(item.name);
+    if (item.rarity==='legendary') rewardToast('Legendary · '+item.name,true);
     saveInventory();
     if(first) guide(item.id);
   }
@@ -306,11 +319,23 @@ const heroCamp = new HeroCamp($('campBody'), {
 });
 
 /** Обновляет кнопку лагеря и, если он нужен, содержимое экрана. */
+function saveForge(next:typeof inventory, gold:number) {
+  inventory=next;
+  meta={...meta,gold};
+  saveInventory();
+  saveMeta();
+  if (firstGear && !inventory.owned.includes(firstGear)) dismissGuide();
+  updateShop();
+  renderCampaign();
+}
+
+function clearedCampaign() { return levels.stars['peaks-3'] !== undefined; }
+
 function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ story:playMode.value === 'story' && !!journey(selectedLevel), heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
+  heroCamp.update({ completed:clearedCampaign(),saveForge,story:playMode.value === 'story' && !!journey(selectedLevel), heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
   if(firstGear) {
     const note = document.createElement('div');
     note.className='gear-guide';
@@ -423,7 +448,7 @@ function dispatch(events: GameEvent[]): void {
     const promotion = rank > heroLevel(before) ? ' · Rank ' + rank + ' · +1 talent point' : '';
     const next = state.story ? nextSite(state.story) : route(state.levelId)[e.index]!;
     const reward = gain ? '+' + gain + ' hero XP' : 'Max hero rank';
-    const effect = state.story?.zone === 'bridge' ? 'Sluice opened · ' :
+    const effect = state.chapterId!=='meadow' ? '' : state.story?.zone === 'bridge' ? 'Sluice opened · ' :
       state.story?.zone === 'crypt' && next.kind === 'gate' ? 'Traps disarmed · ' : '';
     const message = effect + reward + promotion + ' · Next: ' + next.name;
     if (state.phase === 'levelUp') waypointChoice = message;
@@ -436,7 +461,7 @@ function dispatch(events: GameEvent[]): void {
       saveInventory();
       if(inventory.owned.length===1) guide(e.item.id);
     }
-    if (e.type === 'bossSpawn' || (e.type === 'dialogue' && state.story.zone === 'bridge' && e.text.startsWith('The Toll Keeper'))) {
+    if (e.type === 'bossSpawn' || (e.type === 'dialogue' && state.story.guard!==undefined && state.story.zone === 'bridge' && (e.text.startsWith('The Toll Keeper') || e.text.startsWith('The guardian bars')))) {
       arrival.show(state,true,reducedMotion.matches);
       continue;
     }
@@ -448,7 +473,7 @@ function dispatch(events: GameEvent[]): void {
         tempered:state.story.tempered, charm:state.story.charm});
       renderer.reset(state);
       arrival.show(state,false,reducedMotion.matches);
-      showBanner(area(state.story.zone).name + (saved ? ' · Checkpoint saved' : ''));
+      showBanner(area(state.story.zone,state.levelId).name + (saved ? ' · Checkpoint saved' : ''));
     }
     if (e.type === 'levelComplete') savePassage(state, null);
   }
@@ -585,7 +610,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   $('restartStory').hidden = !resume;
   playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
   if (story) {
-    card.goal = (resume ? 'Resume in ' + area(story[1]).name : area(story[0]).name + ' → ' + area(story[1]).name)
+    card.goal = (resume ? 'Resume in ' + area(story[1],selectedLevel).name : area(story[0],selectedLevel).name + ' → ' + area(story[1],selectedLevel).name)
       + ' · ' + sentinel(selectedLevel).name;
     if (resume) card.playLabel = 'Resume';
   } else if (playMode.value !== 'classic') {
@@ -640,7 +665,9 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   state = createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
     adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
   arrival.clear();
+  applyForge(state);
   applyRunes(state);
+  beginLegacy(state,clearedCampaign());
   if (fresh) savePassage(state, null);
   renderer.reset(state);
   runStats.reset();
@@ -648,8 +675,8 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   lastLevel = 1;
   const view = introFor(levelId, lastChapter, heroId, state.heroRank);
   if (state.story) {
-    view.stage = area(state.story.zone).name;
-    view.description = chaptersText[state.story.zone];
+    view.stage = area(state.story.zone,state.levelId).name;
+    view.description = storyBrief(levelId,state.story.zone);
     view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
   }
   if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
@@ -659,7 +686,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   intro.show(view, () => {
     showOverlay(null);
     last = performance.now();
-    if (state?.story) showBanner(chaptersText[state.story.zone],4500);
+    if (state?.story) showBanner(storyBrief(levelId,state.story.zone),4500);
     else showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
   });
 }
@@ -848,7 +875,7 @@ function finishRun(s: GameState): void {
     ? `You stood your ground for ${fmt(s.time)}. Campaign stars: \u2605 ${lastResult.totalStars} / ${lastResult.maxStars}.`
     : '';
   if (s.story) {
-    $('sum').textContent = 'Fell in ' + area(s.story.zone).name + ' · ' + fmt(s.time);
+    $('sum').textContent = 'Fell in ' + area(s.story.zone,s.levelId).name + ' · ' + fmt(s.time);
     $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · Passage secured';
   }
   if (s.adventure) {
@@ -914,7 +941,7 @@ function updateHud(s: GameState): void {
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
   const goal = s.story ? {
-    text: area(s.story.zone).name,
+    text: area(s.story.zone,s.levelId).name,
     fraction: s.objective.current / s.objective.target,
   } : s.adventure ? {
     text: 'Site ' + (s.adventure.index + 1) + '/' + s.objective.target,
@@ -961,13 +988,17 @@ function frame(now: number): void {
       const current = state;
       const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
       const slot = requested;
+      const advancing = state.phase === 'playing';
       const events = step(state, {
         ...input.read(), attack:fire, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
       }, dt);
+      const resources = advancing && events.length ? gather(state,events) : undefined;
+      const progress = advancing ? trackLegacy(state,events,dt) : undefined;
       dispatch(events);
+      if (progress || resources) rewardToast([progress,resources].filter(Boolean).join(' · '));
       if (slot !== undefined && slot < 4 && state.magic && state.phase === 'playing'
           && !events.some(e => e.type === 'spell') && !state.magic.cooldowns[slot]) {
-        const message = state.magic.mana < spellCost(state.magic,slot) ? 'Not enough mana'
+        const message = state.magic.mana < spellCost(state.magic,slot,state.heroId) ? 'Not enough mana'
           : slot === 3 ? 'Health is full' : 'No target in sight';
         showBanner(message,1100);
       }
@@ -987,8 +1018,8 @@ function frame(now: number): void {
       spellbar.update({
         mana:magic.mana, maxMana:magic.maxMana, hero:state.heroId,
         ultimate:ULTIMATES[state.heroId].name, charge:state.charge,
-        skills:SPELLS.map(({name,cooldown},i) => ({
-          name,cost:spellCost(magic,i),duration:cooldown,remaining:magic.cooldowns[i]!,
+        skills:spellsFor(state.heroId).map(({name,cooldown},i) => ({
+          name,cost:spellCost(magic,i,state!.heroId),duration:cooldown,remaining:magic.cooldowns[i]!,
         })),
       });
     } else spellbar.hide();

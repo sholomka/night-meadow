@@ -1,16 +1,20 @@
+import { LEVELS } from '../src/core/levels';
 import { expect, it } from 'vitest';
 import { area, terrain } from '../src/core/areas';
 import { chooseUpgrade, createGame, step } from '../src/core/game';
 import { nearestEnemy } from '../src/core/systems/weapons';
 import { bearing, clearPath } from '../src/core/navigation';
-import { nextSite, traps, updateStory } from '../src/core/story';
+import { startStory, nextSite, traps, updateStory } from '../src/core/story';
+import { initMagic } from '../src/core/systems/magic';
 import type { UpgradeId } from '../src/core/upgrades';
 
-const order: UpgradeId[] = ['fireRing','multishot','damage','pierce','orbit','lightning','fireRate'];
+const order: UpgradeId[] = ['damage','multishot','fireRate','fireRing','pierce','orbit','lightning'];
 const use = {moveX:0,moveY:0,interact:true};
 
-it.each(['meadow-1','meadow-2','meadow-3'] as const)('проходит %s с нуля по земле, с уклонениями и боями', levelId => {
-  const s = createGame({story:true,levelId,seed:42});
+it.each(LEVELS.map(level => level.id))('проходит %s с нуля по земле, с уклонениями и боями', levelId => {
+  const s = createGame({ levelId, seed: 42 });
+  startStory(s);
+  initMagic(s);
   const p = s.player;
   const seen = new Set<string>();
   const signals: string[] = [];
@@ -28,11 +32,14 @@ it.each(['meadow-1','meadow-2','meadow-3'] as const)('проходит %s с н�
     }
     const danger = s.bossProjectiles.find(b=>Math.hypot(b.x-p.x,b.y-p.y)<75);
     if (danger) { moveX=-danger.vy; moveY=danger.vx; }
-    const events = step(s,{attack:nearestEnemy(s) ? true : undefined,dash:!!danger,moveX,moveY,interact:d<78,ultimate:true},.05);
+    const spell = p.hp < p.maxHp * .75 ? 3 : near ? 1 : undefined;
+    const events = step(s, {
+      attack: nearestEnemy(s) ? true : undefined, dash: !!danger, moveX, moveY, interact: d < 78, ultimate: true, spell,
+    }, .05);
     for (const e of events) if (['passage','bossSpawn','victory','levelComplete'].includes(e.type)) signals.push(e.type);
     if (s.upgradeChoices.length) chooseUpgrade(s,order.find(id=>s.upgradeChoices.includes(id))??s.upgradeChoices[0]!);
   }
-  expect(s.phase).toBe('won');
+  expect(s.phase, nextSite(s.story!).name).toBe('won');
   expect(seen.size).toBe(2);
   expect(signals).toEqual(['passage','bossSpawn','victory','levelComplete']);
   expect(s.kills).toBeGreaterThan(10);
@@ -79,5 +86,4 @@ it('контрольная точка восстанавливает навык�
   expect(saved.enemies).toHaveLength(0);
   expect(saved.player).toMatchObject({level:2,xp:3});
   expect(saved.upgradeLevels).toEqual({damage:1,orbit:1});
-  expect(createGame({story:true,levelId:'marsh-1'}).story).toBeUndefined();
 });

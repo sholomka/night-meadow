@@ -144,6 +144,7 @@ uniform vec3 ground;
 uniform vec3 mist;
 uniform float time;
 uniform vec4 lamps[6];
+uniform vec3 flameTint;
 uniform vec4 spells[5];
 uniform int spellCount;
 uniform bool meadow;
@@ -425,7 +426,30 @@ void main() {
   }
   if(meadow || skinned || land || story) {
     float highlight=max(0.,dot(n,normalize(sunDir+viewDir)));
-    col+=vec3(.58,.8,1.)*gloss*visibility*pow(highlight,42.);
+    vec3 specular=vec3(.58,.8,1.);
+    float exponent=42.;
+    if(skinned && texCoord.z<2.5) {
+      if(texCoord.z<.5) {
+        // Мягкий ворс заметнее на скользящем свету.
+        col+=(albedo+.14)*edge*(.16+.42*sun);
+        gloss*=.48;
+        exponent=12.;
+      } else if(texCoord.z<1.5) {
+        // Полированный металл отражает светлое небо и тёмную землю.
+        float sky=smoothstep(-.14,.28,reflect(-viewDir,n).y);
+        col*=.74+.23*sky;
+        col+=albedo*gloss*(.31*sky+.43*edge);
+        specular*=1.8*mix(albedo,vec3(1.),.38);
+        exponent=24.+72.*gloss;
+      } else {
+        // Тёплое рассеяние кожи на границе света и тени.
+        float wrap=max(0.,(dot(n,sunDir)+.42)/1.42);
+        col+=albedo*vec3(.76,.29,.16)*(wrap*visibility-sun+.19*edge);
+        gloss*=.38;
+        exponent=18.;
+      }
+    }
+    col+=specular*gloss*visibility*pow(highlight,exponent);
     if(foliage) col+=albedo*vec3(.35,.52,.24)*visibility*(1.-sun);
     if(!land && (!story || skinned)) col*=.67+.33*smoothstep(0.,12.,p.y);
   }
@@ -444,8 +468,21 @@ void main() {
   for (int i=0;i<6;i++) {
     if(lamps[i].z==0.) break;
     vec2 d=p.xz-lamps[i].xy;
+    if(story) {
+      vec3 l=vec3(-d.x,lamps[i].w-p.y,-d.y);
+      float r2=dot(l,l);
+      float reach=max(0.,1.-r2/19600.);
+      if(reach>0.) {
+        l*=inversesqrt(max(r2,.01));
+        float diffuse=max(0.,dot(l,n));
+        float shine=gloss*pow(max(0.,dot(reflect(-l,n),viewDir)),16.);
+        float energy=lamps[i].z*reach*reach/(1.+r2/3800.);
+        col+=flameTint*energy*((.17+1.35*diffuse)*(.19+albedo)+shine);
+      }
+      continue;
+    }
     float pool=pow(max(0.,1.-dot(d,d)/5200.),3.);
-    if((meadow || story) && pool>0.) {
+    if(meadow && pool>0.) {
       vec3 l=vec3(-d.x,lamps[i].w-p.y,-d.y);
       l*=inversesqrt(max(dot(l,l),.01));
       pool*=.35+max(0.,dot(l,n))+gloss*pow(max(0.,dot(reflect(-l,n),viewDir)),12.)*4.;
@@ -465,9 +502,11 @@ void main() {
     float falloff=max(0.,1.-d2/(kind==1 ? 18000. : 4600.));
     if(falloff>0.) {
       vec3 hue=kind==0 ? vec3(1.,.32,.055) : kind==1 ? vec3(.12,.74,1.)
-              : kind==2 ? vec3(.46,.51,1.) : vec3(1.,.055,.15);
-      float diffuse=max(0.,dot(n,d)*inversesqrt(max(.01,d2)));
-      col+=hue*source.w*falloff*falloff*(.1+.36*diffuse)*(.62+albedo);
+              : kind==2 ? vec3(.46,.51,1.) : kind==4 ? vec3(.19,1.,.53) : vec3(1.,.055,.15);
+      vec3 l=d*inversesqrt(max(.01,d2));
+      float diffuse=max(0.,dot(n,l));
+      float shine=story && skinned ? gloss*pow(max(0.,dot(reflect(-l,n),viewDir)),12.) : 0.;
+      col+=hue*source.w*falloff*falloff*((.1+.36*diffuse)*(.62+albedo)+shine);
     }
   }
   float glow=clamp(material.a,0.,1.);
