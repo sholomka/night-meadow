@@ -30,6 +30,7 @@ import { updateRaiders } from './systems/raiders';
 import { nearby, startStory, storyStep, updateStory, type Checkpoint } from './story';
 import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
+import { updateSynergies } from './systems/synergy';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -145,6 +146,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateLightning(state, d, events);
   updateFireRing(state, d, events);
   updateFrostPulse(state, d, events);
+  updateSynergies(state, d, events);
   updateUltimate(state, input, d, state.kills - previousKills, events);
   if (state.story) updateRaiders(state,d,events);
   if (state.phase !== 'playing') return events;

@@ -6,6 +6,7 @@ import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
 import { frostMovementDt } from './frost';
+import { stunMovementShare } from './synergy';
 
 import { updateEnemyKnockback } from './knockback';
 
@@ -30,7 +31,7 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     const contact = step === p ? d : Math.hypot(p.x - e.x, p.y - e.y);
     const directionX = dx / d;
     const directionY = dy / d;
-    const moveDt = frostMovementDt(e, dt);
+    const moveDt = frostMovementDt(e, dt) * stunMovementShare(e, dt);
     if (e.swarm) {
       // Мышь роя летит по прямой и не преследует героя.
       e.x += e.swarm.vx * moveDt;

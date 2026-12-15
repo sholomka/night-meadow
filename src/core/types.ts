@@ -58,6 +58,8 @@ export interface Enemy extends Vec {
   bladeCooldown: number;
   /** Оставшееся время замедления от мороза в секундах. */
   frostTime?: number;
+  /** Оставшееся время оглушения связкой Storm Lock в секундах. */
+  stunTime?: number;
   /** Сдвиг анимации, чтобы враги двигались не синхронно. */
   phase: number;
   dead: boolean;
@@ -158,6 +160,8 @@ export interface GameState {
   view: { w: number; h: number };
   fireRingTimer: number;
   fireRing?: FireRingWave;
+  /** Память связок; появляется вместе с первой активной связкой. */
+  synergy?: SynergyState;
   /** Уровень героя из лагеря (1–12): по нему рендер выбирает ступень облика. Нет поля — значит 1. */
   heroRank?: number;
 }
@@ -185,7 +189,7 @@ export type GameEvent =
   | { type: 'levelUp' }
   | { type: 'gameOver' }
   /** Цепочка разряда: от героя до последней цели. */
-  | { type: 'lightning'; points: { x: number; y: number }[] }
+  | { type: 'lightning'; points: { x: number; y: number }[]; /** id задетых врагов по порядку. */ targets?: number[] }
   | { type: 'frostPulse'; x: number; y: number; radius: number }
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
@@ -211,7 +215,23 @@ export type GameEvent =
   /** Скоро налетит рой: с какой стороны и на каком смещении от героя. */
   | { type: 'swarmWarning'; side: SwarmSide; offset: number; delay: number }
   /** Рой вылетел. */
-  | { type: 'swarmSpawn'; side: SwarmSide; count: number };
+  | { type: 'swarmSpawn'; side: SwarmSide; count: number }
+  /** Связка «оружие + улучшение» собрана. */
+  | { type: 'synergyUnlocked'; id: SynergyId }
+  /** Связка сработала: места новых образов, оглушённые враги или вылеченный герой. */
+  | { type: 'synergy'; id: SynergyId; points: Vec[] };
+
+export type SynergyId = 'moonTrail' | 'stormLock' | 'emberDew';
+
+export interface SynergyState {
+  active: SynergyId[];
+  /** Сколько секунд до следующих образов клинков. */
+  trailTimer: number;
+  afterimages: Array<Vec & { life: number; hit: Set<number> }>;
+  /** Волна огня, попадания которой сейчас лечат, и сколько она уже дала. */
+  wave?: FireRingWave;
+  healed: number;
+}
 
 export interface FireRingWave extends Vec {
   radius: number;

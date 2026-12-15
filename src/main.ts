@@ -47,6 +47,7 @@ import { sentinel } from './core/systems/encounters';
 import { showBanner, hideBanner } from './ui/banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
+import { SYNERGIES, synergyHint } from './core/systems/synergy';
 import { RunStats } from './ui/stats';
 import {
   CHAPTERS, HEROES, isChapterUnlocked, isHeroUnlocked, parseCampaign,
@@ -462,6 +463,10 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  for (const e of events) if (e.type === 'synergyUnlocked') {
+    const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
+    rewardToast(`${synergy.name}: ${synergy.description}`);
+  }
   if (state) for (const e of events) if (e.type === 'chestOpened') {
     const loot = collectItem(state,'chest');
     if (e.reward === 'upgrade') $('loot').textContent = loot;
@@ -820,6 +825,8 @@ function renderUpgradeCards(s: GameState): void {
     desc.textContent = u.description;
     const hint = evolutionHints[id]?.(s);
     if (hint) desc.textContent += ` · ${hint}`;
+    const synergy = synergyHint(s, id);
+    if (synergy) desc.textContent += ` · ${synergy}`;
     const lvl = document.createElement('span');
     lvl.className = level ? 'lv' : 'lv new';
     lvl.textContent = (level ? `Level ${level} → ${level + 1}` : 'New · level 1')

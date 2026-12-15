@@ -240,6 +240,24 @@ export const LUNAR_EVOLUTION = {
   damageMultiplier: 1.5,
 } as const;
 
+/**
+ * Связки «оружие + улучшение»: см. systems/synergy.ts. Второй уровень пассивного улучшения
+ * собирается к середине забега; максимум остаётся условием эволюций.
+ */
+export const SYNERGY = {
+  moonTrail: {
+    passiveLevel: 2,
+    /** Как часто каждый клинок оставляет образ, секунды. */
+    interval: 0.2,
+    life: 0.6,
+    radius: 12,
+    /** Доля обычного урона клинка. */
+    damageShare: 0.4,
+  },
+  stormLock: { passiveLevel: 2, /** Секунды. */ stun: 0.6, eliteStun: 0.3 },
+  emberDew: { passiveLevel: 2, healPerHit: 1, /** Предел лечения за одну волну. */ maxPerWave: 6 },
+} as const;
+
 /** Пауза между появлениями врагов: со временем короче. */
 export const spawnInterval = (t: number): number => Math.max(0.25, 0.85 - t / 500);
 
