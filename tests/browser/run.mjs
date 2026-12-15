@@ -50,7 +50,8 @@ const server = await createServer({
 });
 
 const scenarios = [
-  { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
+  // В CI SwiftShader дважды загружает 3D-сцену при восстановлении из контрольной точки.
+  { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', timeout: 90_000, flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/?loot-test', name: 'Сундук, поражение, экипировка и новый забег', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/crowd.html', name: 'WebGL 2: 600 врагов и три режима детализации', flags: ['--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/scene.html', name: 'WebGL 2: четыре локации и герои', flags: ['--enable-unsafe-swiftshader'] },
@@ -78,7 +79,7 @@ const profilePrefix = 'night-meadow-browser-';
 try {
   await server.listen();
   const { port } = server.httpServer.address();
-  for (const { path, name, flags } of scenarios) {
+  for (const { path, name, flags, timeout = 30_000 } of scenarios) {
     if (process.env.SCENARIO && !path.includes(process.env.SCENARIO)) continue;
     const profile = await mkdtemp(join(tempRoot, profilePrefix));
     try {
@@ -90,7 +91,7 @@ try {
         ...flags,
         `--user-data-dir=${profile}`,
         `http://127.0.0.1:${port}${path}`,
-      ], { timeout: 30_000, signal: controller.signal, windowsHide: true }).then(() => {
+      ], { timeout, signal: controller.signal, windowsHide: true }).then(() => {
         throw new Error('Браузер закрылся до окончания проверки.');
       });
 
