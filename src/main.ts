@@ -638,7 +638,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   const story = playMode.value === 'story' && pair;
   $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
     'Tap Auto to fire at nearby enemies or drag Attack to aim.' : 'Click to aim and fire. R toggles Auto. Cast spells with 1–4.') : 'Your hero attacks automatically.';
-  $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
+  $('combatKeys').textContent = story ? 'R auto fire · Hold click to aim · F target nearest · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
   const resume = story && passage(selectedLevel, heroId);
   $('restartStory').hidden = !resume;
   playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
