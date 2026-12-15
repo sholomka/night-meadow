@@ -51,5 +51,5 @@ export function updateLightning(state: GameState, dt: number, events: GameEvent[
     damage *= LIGHTNING.damageFalloff;
     target = nearestWithin(state, target, LIGHTNING.jumpRadius, hit);
   }
-  events.push({ type: 'lightning', points });
+  events.push({ type: 'lightning', points, targets: [...hit] });
 }

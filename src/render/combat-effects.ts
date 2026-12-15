@@ -1,4 +1,5 @@
 import type { WorldGPU } from './three/gpu';
+import { SynergyEffects } from './synergy-effects';
 import type { GameEvent, GameState, Vec } from '../core/types';
 
 type Burst = Extract<GameEvent, {type:'ultimate'|'bossImpact'}>;
@@ -8,8 +9,10 @@ const tau = Math.PI * 2;
 /** Одинаковые границы попадания в обеих проекциях. Время берём из симуляции, чтобы пауза замораживала прицел. */
 export class CombatEffects {
   private bursts: {event:Burst; start:number}[] = [];
-  reset() { this.bursts.length = 0; }
+  private synergies = new SynergyEffects();
+  reset() { this.bursts.length = 0; this.synergies.reset(); }
   handle(events: GameEvent[]) {
+    this.synergies.handle(events);
     for (const event of events) if (event.type === 'ultimate' || event.type === 'bossImpact') {
       this.bursts.push({event, start:-1});
       if (this.bursts.length > 16) this.bursts.shift();
@@ -39,6 +42,7 @@ export class CombatEffects {
 
   draw(g:CanvasRenderingContext2D, state:GameState, x:(v:Vec)=>number, y:(v:Vec)=>number,
        scale:number, tilt:number, reduced:boolean) {
+    this.synergies.draw(g, state, x, y, scale, tilt);
     const boss = state.enemies.find(e => e.kind === 'boss' && !e.dead);
     if (!boss && !this.bursts.length) return;
     g.save();
