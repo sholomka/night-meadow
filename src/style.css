@@ -738,6 +738,26 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   border:1px solid #978464; border-radius:12px; touch-action:manipulation;
 }
 #autoFire:not([hidden]) { display:flex }
+#autoFire kbd {
+  margin-left:4px; padding:2px 6px; border:1px solid currentColor; border-bottom-width:3px;
+  border-radius:5px; font:700 13px/1.1 system-ui;
+}
+/* Высоту поля определяет свободное место под показателями героя. */
+@media (pointer:fine), (pointer:none) {
+  .wrap { height:100dvh; max-width:none; padding:0 }
+  .wrap > h1, .box:has(#startO.on) .hud { display:none }
+  .box { height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); padding:0; border:0 }
+  .view { grid-row:2; height:auto; min-height:0; aspect-ratio:auto; border-radius:0 }
+  .hud { margin:0; padding:5px 10px; gap:4px 16px; font-size:14px; border-radius:0 }
+  .hud .bar { height:8px }
+  .hud .obj { white-space:normal }
+  #pauseO .keys { display:block; font-size:14px; line-height:1.75; color:#cec7b6 }
+}
+@media (pointer:fine) and (min-width:1050px) {
+  .hud { grid-template-columns:1fr 1fr minmax(650px,2.8fr) }
+  .hud .chips { grid-column:auto; gap:4px 10px }
+  .hud .objbar { width:80px }
+}
 #autoFire span { color:#b6bcc5; text-transform:uppercase; font-size:11px }
 #autoFire[aria-pressed=true] {
   background:#093333ee; border-color:#69efcf; box-shadow:inset 0 0 14px #32cbaa35;
