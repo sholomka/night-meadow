@@ -6,7 +6,7 @@ type Emit = (shape: Shape, color: number, x: number, y: number, z: number,
 import type { Area, Zone, Site, Rect } from '../../core/areas';
 
 const colors = {
-  village: { stone: 0x72626a, trim: 0xc49970, road: 0x986c49, light: 0xffb54b, leaf: 0x679553 },
+  village: { stone: 0x605766, trim: 0xb18a68, road: 0x624739, light: 0xffb54b, leaf: 0x668751 },
   forest:  { stone: 0x435361, trim: 0x779578, road: 0x73563f, light: 0x6fffcb, leaf: 0x30886b },
   bridge:  { stone: 0x505872, trim: 0x98a6bb, road: 0x795044, light: 0xff9842, leaf: 0x559483 },
   crypt:   { stone: 0x39354c, trim: 0x756987, road: 0x51485e, light: 0x6ff7ff, leaf: 0x589390 },
@@ -30,32 +30,61 @@ function flame(e: Emit, p: Palette, x: number, y: number, z: number, time: numbe
   e('cone', ivory, x, y + 9, z + 4, 3, 6, 3, 0, 0, 0, 1);
 }
 
+const clay = [0x863e36, 0x984737, 0xa65740, 0x76343a];
+const slate = [0x39435b, 0x47546c, 0x536378, 0x34394d];
+
 function cottage(e: Emit, x: number, z: number, w: number, d: number, t: number, scale: number) {
-  const roof = noise(x,z) > .5 ? 0xb44b3b : 0x415879;
+  const tiles = noise(x,z) > .5 ? clay : slate;
   const front = z + d;
-  e('box', 0xd6ac82, x, 27, z, w, 23, d);
+  e('box', 0xb58d72, x, 27, z, w, 23, d);
+  e('box', 0x49404a, x, 7, z, w+1, 4, d+1);
   e('box', wood, x, 48, z, w + 2, 3, d + 2);
   e('box', wood, x, 20, front, w * .17, 18, 2);
   e('box', 0x885036, x, 19, front + 2, w * .13, 15, 1);
   e('orb', gold, x + w * .09, 18, front + 4, 1.8, 1.8, 1.8);
   const rise = Math.min(42, d * .83);
   const pitch = Math.atan2(rise * scale, d);
+  const slope = Math.hypot(d, rise * scale);
+  const rows = Math.min(6, Math.ceil(d/30)), cols = Math.min(10, Math.ceil(w/24));
+  const pane = Math.min(22,w*.17);
   for (const sign of sides) {
     const u = x + w * .58 * sign;
     e('box', wood, x + sign * (w - 2), 26, front, 3, 23, 3);
-    e('box', wood, u, 27, front, w * .22, 13, 2);
-    e('box', 0xffaa44, u, 27, front + 2, w * .17, 10, 1, 0, 0, 0, .94);
+    e('box', wood, u, 27, front, pane+4, 13, 2);
+    e('box', 0xffaa44, u, 27, front + 2, pane, 10, 1, 0, 0, 0, .94);
     e('box', wood, u, 27, front + 3, 1, 10, 1);
-    e('box', wood, u, 27, front + 3, w * .18, 1, 1);
-    e('box', roof, x, 50 + rise / 2, z + sign * d / 2, w + 5, 4,
-      Math.hypot(d, rise * scale) / 2 + 5, 0, sign * pitch);
-    for (let i = 1; i <= 3; i++)
-      e('box', wood, x, 54 + rise * (1 - i / 4), z + sign * d * i / 4, w + 5, 1, 2, 0, sign * pitch);
+    e('box', wood, u, 27, front + 3, pane, 1, 1);
+    e('box', wood, u, 14, front+3, pane+6, 2, 4);
+    e('box', wood, x+sign*w*.31, 26, front, 3, 22, 3);
+    e('box', iron, x, 50 + rise / 2, z + sign * d / 2, w + 5, 4, slope/2 + 5, 0, sign * pitch);
+    // У края ската неполные плитки замыкают каждый второй ряд.
+    for (let row=0; row<rows; row++) {
+      const offset = (row%2)*.5, f = (row+.5)/rows;
+      for (let col=0; col<cols+offset; col++) {
+        const a = Math.max(0,col-offset), b = Math.min(cols,col+1-offset);
+        const n = noise(x+col,z+sign*(row+1));
+        e('box', tiles[Math.floor(n*tiles.length)]!, x+(w+4)*((a+b)/cols-1),
+          55+rise*(1-f)+n, z+sign*d*f, (w+4)*(b-a)/cols*.978, 1.8, slope*.49/rows,
+          0, sign*(pitch+.045*scale));
+      }
+    }
+    if (w>=100 && d>=90) {
+      const dx = x+sign*w*.44, dz = z+d*.72;
+      e('box', wood, dx, 78, dz-19, 20, 17, 19);
+      e('box', 0xffad52, dx, 83, dz, 13, 9, 1, 0, 0, 0, .85);
+      e('box', iron, dx, 83, dz+1, 1.5, 10, 1);
+      for (const side of sides)
+        e('box', tiles[3]!, dx+side*12, 96, dz-20, Math.hypot(12,10*scale), 3, 26,
+          0, 0, -side*Math.atan2(10*scale,12));
+      e('foliage', 0x405636, x+sign*w*.84, 10, front+2, 18, 13, 6);
+    }
   }
-  e('box', wood, x, 52 + rise, z, w + 7, 5, 5);
+  e('box', wood, x, 54 + rise, z, w + 7, 6, 6);
   const chimney = x + w * .62;
   e('box', 0x635360, chimney, 58 + rise / 2, z, 7, 16 + rise / 2, 7);
   e('box', iron, chimney, 74 + rise, z, 9, 3, 9);
+  for (let i=0; i<3; i++)
+    e('box', 0x916858, chimney, 58+rise+i*5, z, 7.5, 1.8, 7.5);
   for (let i = 0; i < 3; i++) {
     const f = (t * .27 + i / 3 + noise(x,z)) % 1;
     const r = 9 * Math.sin(f * Math.PI) + .1;
@@ -84,16 +113,28 @@ function obstacle(e: Emit, b: Rect, zone: Zone, t: number, scale: number) {
           const top = h * (.59 + i * .23);
           e('cone', shade, x, top, z, w*r, h*.32, d*r, n+i);
           for (let j=0;j<6;j++) {
-            const angle = j*1.047 + n*4 + i;
-            e('foliage',j%3 ? shade : p.leaf,x+Math.sin(angle)*w*r*.58,top-h*.16,z+Math.cos(angle)*d*r*.58,
-              w*r*.38,h*.15,d*r*.58,angle,.25,.16);
+            const variation = noise(x+j,z+i);
+            const angle = j*1.047 + n*4 + i + variation*.37;
+            e('foliage',j%3 ? shade : p.leaf,x+Math.sin(angle)*w*r*.55,top-h*(.1+variation*.12),z+Math.cos(angle)*d*r*.55,
+              w*r*.37,h*(.12+variation*.09),d*r*.45,0,.12,.1);
           }
         }
       } else {
-        e('rock', 0x325643, x, h * .76, z, w, h * .36, d);
-        for (const sign of sides)
-          e('foliage', sign > 0 ? p.leaf : 0x467846, x + sign * w * .38, h * (.84 + sign * .1), z,
-            w * .68, h * .37, d * .82, n + sign);
+        // Несколько крон вдоль длинной стороны рощи, без разворота вытянутых веток поперёк пути.
+        const nx = Math.ceil(w/120), nz = Math.ceil(d/120);
+        const rx = w/nx, rz = d/nz;
+        for (let i=0; i<nx; i++) for (let j=0; j<nz; j++) {
+          const u = x-w+(2*i+1)*rx, v = z-d+(2*j+1)*rz;
+          const height = h*(.82+.18*noise(u,v));
+          e('rock', 0x203e36, u, height*.67, v, rx*.93, height*.33, rz*.93);
+          for (let k=0; k<7; k++) {
+            const f = noise(u+k,v), a = k*2.4+n*5, reach = Math.sqrt(k/6)*.58;
+            const size = .56-reach*.36+f*.08;
+            e('foliage', k<2 ? p.leaf : f>.5 ? 0x416b46 : 0x305847,
+              u+Math.cos(a)*rx*reach, height*(1-reach*.55+f*.1), v+Math.sin(a)*rz*reach,
+              rx*size, height*(.24+f*.1), rz*size, 0, .1*Math.cos(a), .1*Math.sin(a));
+          }
+        }
       }
       break;
     }
@@ -227,7 +268,7 @@ function clearance(s: GameState, sites: readonly Site[], x: number, z: number, w
   let scale = 1;
   function check(v: Vec) {
     const gap = z - d - v.y;
-    if (gap < -22 || gap > 160) return;
+    if (v.y > z+d+22 || gap > 160) return;
     const side = (Math.abs(v.x-x) - w - 24)/26;
     scale = Math.min(scale, Math.max(.07, side, gap/160));
   }
@@ -285,14 +326,26 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
     const angle = Math.atan2(dx,dz);
     e('box', p.road, x, .25, z, 42, .25, len/2, angle);
     e('drum', p.road, to.x, .3, to.y, 42, .25, 42);
-    for (const side of sides)
+    const dirt = a.zone==='village' || a.zone==='forest';
+    if (!dirt) for (const side of sides)
       e('box', a.zone === 'temple' ? gold : p.trim, x+side*dz/len*39, .6, z-side*dx/len*39, 2, .15, len/2, angle);
     const bridge = a.zone === 'bridge';
     const count = Math.ceil(len/(bridge ? 16 : 29));
-    for (let j=0; j<count && remaining>350; j++) {
+    for (let j=0; j<count && remaining>(dirt ? 800 : 350); j++) {
       const f = (j+.5)/count, u = from.x+dx*f, v = from.y+dz*f;
       if (!visible(u,v,48,48)) continue;
       const n = noise(u,v), shift = bridge ? 0 : (n-.5)*36;
+      if (dirt) {
+        for (const side of sides) {
+          const f = noise(u+side,v), track = side*(15+f*7), edge = side*(39+f*5);
+          e('rock', f>.6 ? 0x967359 : 0x80604e, u+dz/len*track,.62,v-dx/len*track,
+            10+n*6,.45,len/count*.49,angle+(f-.5)*.4);
+          e('rock', f>.7 ? 0x52583e : 0x715342, u+dz/len*edge,.44,v-dx/len*edge,
+            5+f*6,.55,13+n*8,angle);
+        }
+        if (n>.42) e('rock',p.trim,u,.75,v,3+n*5,.7,4,angle+n);
+        continue;
+      }
       e('box', bridge ? (n>.5 ? 0xb47c55 : 0x996449) : outside ? 0xb48b62 : p.stone,
         u+dz/len*shift,.65,v-dx/len*shift,bridge ? 36 : 8+n*10,.3,len/count*.44,angle);
     }
@@ -355,8 +408,9 @@ export function storyLand(emit: Emit, s: GameState, a: Area, used: readonly numb
         return Math.hypot(x-u.x-dx*f,z-u.y-dz*f)<47;
       })) continue;
       if (outside && n>.32) {
+        if (n>.79) e('rock',0x354932,x,.1,z,6+n*3,.35,5,n*6);
         for (let k=-1; k<=1; k++)
-          e('cone', k ? p.leaf : 0x90ad63,x+k*3,5,z,2,5+n*4,2,0,0,-k*.4+.12*Math.sin(t*2+x));
+          e('cone', k ? p.leaf : 0x90ad63,x+k*3,5,z+k*2,2,4+noise(i+k,j)*6,2,n*6,0,-k*.54+.12*Math.sin(t*2+x));
         if (n>.88) e('orb',p.light,x,14,z,3,2,3,0,0,0,.6);
       } else {
         e('rock',p.stone,x,1,z,4+n*6,2+n*3,5,n*6);

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { area, terrain } from '../src/core/areas';
 import { chooseUpgrade, createGame, step } from '../src/core/game';
+import { nearestEnemy } from '../src/core/systems/weapons';
 import { bearing, clearPath } from '../src/core/navigation';
 import { nextSite, traps, updateStory } from '../src/core/story';
 import type { UpgradeId } from '../src/core/upgrades';
@@ -27,7 +28,7 @@ it.each(['meadow-1','meadow-2','meadow-3'] as const)('проходит %s с н�
     }
     const danger = s.bossProjectiles.find(b=>Math.hypot(b.x-p.x,b.y-p.y)<75);
     if (danger) { moveX=-danger.vy; moveY=danger.vx; }
-    const events = step(s,{dash:!!danger,moveX,moveY,interact:d<78,ultimate:true},.05);
+    const events = step(s,{attack:nearestEnemy(s) ? true : undefined,dash:!!danger,moveX,moveY,interact:d<78,ultimate:true},.05);
     for (const e of events) if (['passage','bossSpawn','victory','levelComplete'].includes(e.type)) signals.push(e.type);
     if (s.upgradeChoices.length) chooseUpgrade(s,order.find(id=>s.upgradeChoices.includes(id))??s.upgradeChoices[0]!);
   }

@@ -36,6 +36,29 @@ it('keeps full collision footprints, culls distant blocks and lowers foreground 
   expect((lowered[7]-5)*Math.cos(lowered[9]!)).toBeCloseTo(41/2);
 });
 
+it('lowers a pillar when the player stands against its side', () => {
+  const blocks: Area['blocks'] = [{kind:'pillar', x:500,y:500,w:60,h:60}];
+  const high = (m: Mesh) => m[2]===500 && m[4]===500 && m[3]>45;
+  expect(draw({blocks},[],630).some(high)).toBe(true);
+  expect(draw({blocks},[],543).some(high)).toBe(false);
+});
+
+it('keeps roof courses and both wheel tracks stable as the camera moves', () => {
+  const scene: Partial<Area> = {
+    blocks: [{ kind: 'house', x: 500, y: 300, w: 400, h: 300 }],
+    path: [{ x: 300, y: 660 }, { x: 700, y: 660 }],
+  };
+  const meshes = draw(scene);
+  const shingles = (m: Mesh) => m[0]==='box' && m[6]===1.8 && !!m[9];
+  const tracks = (m: Mesh) => m[0]==='rock' && m[6]===.45;
+  expect(new Set(meshes.filter(shingles).map(m => m[4])).size).toBeGreaterThanOrEqual(8);
+  expect(new Set(meshes.filter(shingles).map(m => m[1])).size).toBeGreaterThan(2);
+  for (const sign of [-1,1])
+    expect(meshes.filter(tracks).some(m => (m[4]-660)*sign>10)).toBe(true);
+  const detail = (m: Mesh) => shingles(m) || tracks(m);
+  expect(draw(scene,[],520,1).filter(detail)).toEqual(meshes.filter(detail));
+});
+
 it.each(['npc','key','lever','rune','chest','gate','shrine'] as const)('activates only the selected %s', kind => {
   const sites = [{ x: 400, y: 420, kind, name: 'First' }, { x: 600, y: 420, kind, name: 'Second' }];
   const before = draw({ sites }), after = draw({ sites }, [1]);

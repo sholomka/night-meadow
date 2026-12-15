@@ -19,6 +19,33 @@ try {
     await reportBrowserResult();
   } else {
     check(game.story?.zone==='village','Не запущена деревня');
+    const canvas=button('#c');
+    const attack=button('#attack');
+    const rect=canvas.getBoundingClientRect();
+    const pointer=(el:HTMLElement,type:string,x:number,y:number,kind='mouse')=>
+      el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:42,pointerType:kind,
+        clientX:rect.left+x,clientY:rect.top+y}));
+    check(!attack.hidden,'Скрыта кнопка атаки');
+    pointer(canvas,'pointerdown',rect.width*.8,rect.height/2);
+    pointer(canvas,'pointerup',rect.width*.8,rect.height/2);
+    await frame();
+    check((game.projectiles[0]?.vx ?? 0)>0,'Потерян короткий клик');
+    await frame();
+    check(!game.story?.aim,'Стрельба не остановилась');
+    game.fireTimer=0;
+    pointer(attack,'pointerdown',300,350,'touch');
+    pointer(attack,'pointermove',300,285,'touch');
+    await frame();
+    check((game.projectiles.at(-1)?.vy ?? 0)<0,'Неверное направление сенсорной атаки');
+    pointer(attack,'pointercancel',300,285,'touch');
+    await frame();
+    check(!game.story?.aim,'Прерванный жест не сброшен');
+    game.fireTimer=0;
+    pointer(attack,'pointerdown',300,350,'touch');
+    pointer(attack,'pointerup',300,350,'touch');
+    await frame();
+    check(game.fireTimer>0,'Потеряно касание атаки');
+    game.projectiles=[];
     for (const i of [0,1,3]) {
       const site = area('village').sites[i]!;
       game.player.x=site.x; game.player.y=site.y;

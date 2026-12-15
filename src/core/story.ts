@@ -16,6 +16,7 @@ export function journey(id: LevelId) { return chapters[id]; }
 
 export interface Checkpoint { skills: UpgradeId[]; level: number; xp: number }
 export interface Story {
+  aim?: Vec;
   zone: Zone;
   used: number[];
   patrol: Patrol;

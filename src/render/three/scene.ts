@@ -130,6 +130,22 @@ export class Scene {
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
   }
 
+  aim(s:GameState,x:number,y:number,drag:boolean) {
+    if (drag) return { x, y:y/sin };
+    const {scale} = camera(this.width,this.height);
+    // В проекции целимся в корпус, а не в точку контакта с землёй.
+    const u = (x-this.width/2)/scale;
+    const v = (y-this.height/2)/scale;
+    let best = Infinity, direction = {x:u,y:v/sin};
+    for (const e of s.enemies) {
+      if (e.dead) continue;
+      const dx=e.x-s.player.x, dy=e.y-s.player.y, r=enemyRadius(e);
+      const gap=Math.hypot(u-dx,v-(dy*sin+14-r*cos));
+      if (gap < r*1.35 && gap < best) { best=gap; direction={x:dx,y:dy}; }
+    }
+    return direction;
+  }
+
   private monster(kind:EnemyKind,s:GameState) {
     const special=kind==='boss' && (s.adventure || s.story) && !s.levelId.endsWith('-3');
     const key=special?s.levelId:kind==='boss'?s.chapterId:kind;
@@ -222,8 +238,10 @@ export class Scene {
     const pose=hero.pose(t,this.walk,this.run,Math.max(cast,this.gesture));
     const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
     const scale3d=heroScale(gear.tier,p.level);
-    const row=gpu.skins.add(hero,pose,0,0,scale3d,p.facing*.21,p.facing,flash);
-    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12));
+    const aim=s.story?.aim;
+    const yaw=aim ? Math.atan2(aim.x,aim.y) : p.facing*.21;
+    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,p.facing,flash);
+    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12),yaw);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);

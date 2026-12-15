@@ -21,6 +21,7 @@ import { InputController } from './input/input';
 import { ITEMS, awardItem, equip, parseInventory } from './core/equipment';
 import { gearArt } from './ui/gear-art';
 import { Wardrobe } from './ui/inventory';
+import { AttackControl } from './input/attack';
 import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
@@ -109,7 +110,8 @@ function chooseRenderer() {
   return classic ??= new Renderer(surface);
 }
 let renderer = chooseRenderer();
-const input = new InputController(view);
+const attack = new AttackControl(view,$<HTMLButtonElement>('attack'));
+const input = new InputController(view, () => !!state?.story);
 const overlays = {
   start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO'),
   intro: $('introO'), end: $('endO'),
@@ -418,6 +420,7 @@ function dispatch(events: GameEvent[]): void {
     if (e.type === 'dialogue') showBanner(e.text, e.text.startsWith('“') ? 6000 : 2600);
     if (e.type === 'passage') {
       const {level, xp} = state.player;
+      attack.clear();
       const saved = savePassage(state, {level, xp, skills: state.story.skills});
       renderer.reset(state);
       if (!reducedMotion.matches) view.animate([{opacity:.18},{opacity:1}], {duration:680});
@@ -550,6 +553,9 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   const card = levelCard(levels, selectedLevel);
   const pair = journey(selectedLevel);
   const story = playMode.value === 'story' && pair;
+  $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
+    'Hold Attack or drag it to aim.' : 'Click to aim and fire. Hold F to attack the closest enemy.') : 'Your hero attacks automatically.';
+  $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · Q ultimate' : 'Spells automatically seek enemies.';
   const resume = story && passage(selectedLevel, heroId);
   $('restartStory').hidden = !resume;
   playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
@@ -577,6 +583,7 @@ renderCampaign(takeJourney());
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
     ultimate.hide();
+    attack.show(false);
     action.hidden = dodge.hidden = true;
     interact = dash = false;
   }
@@ -612,7 +619,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   if (state.story) {
     view.stage = area(state.story.zone).name;
     view.description = chaptersText[state.story.zone];
-    view.goal = 'E or tap to interact · Space to dash · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
+    view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
   }
   if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
   lastChapter = view.chapterId;
@@ -918,7 +925,9 @@ function frame(now: number): void {
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
     if (!intro.active) {
-      dispatch(step(state, { ...input.read(), ultimate: ultimate.consume(), interact, dash }, dt));
+      const current = state;
+      const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
+      dispatch(step(state, { ...input.read(), attack:fire, ultimate: ultimate.consume(), interact, dash }, dt));
       interact = dash = false;
       if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
@@ -928,6 +937,8 @@ function frame(now: number): void {
     updateHud(state);
     if (state.phase === 'playing' && !intro.active) ultimate.update(state);
     else ultimate.hide();
+    attack.show(!!state.story && state.phase === 'playing' && !intro.active,
+      1-Math.min(1,state.fireTimer/state.stats.cooldown));
     if (state.story && state.phase === 'playing' && !intro.active) {
       const site = nearby(state,state.story);
       action.hidden = !site;

@@ -113,7 +113,7 @@ export class WorldGPU {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
       names.push('skinned','firstRow','poses','fabrics');
       names.push('spells[0]','spellCount');
-      names.push('terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
+      names.push('trail','terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -205,6 +205,7 @@ export class WorldGPU {
       gl.bindTexture(gl.TEXTURE_2D,shadows?null:this.map);
       gl.uniform1f(loc('time'),time);
       if (p===this.color) {
+        gl.uniform1i(loc('trail'),zone==='forest' || zone==='village' ? 1 : 0);
         gl.uniform1i(loc('terrain'),3);
         gl.uniform1i(loc('reflection'),4);
         gl.uniform1i(loc('detailed'),quality==='3d-lite'?0:1);

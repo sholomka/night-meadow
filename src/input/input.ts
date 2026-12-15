@@ -76,7 +76,7 @@ export class InputController {
     return fixedJoystickBase(r.width, r.height, this.joyRadius);
   }
 
-  constructor(surface: HTMLElement) {
+  constructor(surface: HTMLElement, manual = () => false) {
     this.surface = surface;
     addEventListener('keydown', (e) => {
       const dir = MOVE_KEYS[e.code];
@@ -102,7 +102,7 @@ export class InputController {
 
     surface.addEventListener('pointerdown', (e) => {
       // Второй палец может нажимать кнопки, но не перехватывает движение.
-      if (this.active || e.button !== 0) return;
+      if (this.active || e.button !== 0 || (manual() && e.pointerType !== 'touch')) return;
       if (e.target !== surface && !(e.target instanceof HTMLCanvasElement)) return;
       const r = surface.getBoundingClientRect();
       const x = e.clientX - r.left;

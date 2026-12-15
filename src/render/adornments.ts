@@ -122,13 +122,12 @@ const rgb = (color: string) => parseInt(color.slice(1), 16);
 
 export function emitAdornments(
   emit: Emit, items: readonly Ornament[], state: GameState, scale: number,
-  bones?: Float32Array,
+  bones?: Float32Array, yaw = state.player.facing*.21,
 ): void {
   const { player, heroId, time } = state;
   const { tilt, metal, rise, shoulder } = styles[heroId];
   const trim = rgb(metal);
   const f = player.facing;
-  const yaw = f*.21;
   const c = cos(yaw), s = sin(yaw);
   // Общая иерархия четырёх героев: корень, грудь, голова. Реликвия парит независимо.
   let bone = 0;

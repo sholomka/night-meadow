@@ -162,6 +162,8 @@ export interface GameState {
 
 /** Направление движения от -1 до 1 по каждой оси. */
 export interface Input {
+  /** true — атака с выбором ближайшего противника, вектор — ручное направление. */
+  attack?: true | Vec;
   interact?: boolean;
   dash?: boolean;
   ultimate?: boolean;

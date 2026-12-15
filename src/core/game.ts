@@ -129,7 +129,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
     updateChapterEncounters(state, previousTime, events);
   }
   const previousKills = state.kills;
-  updateWeapons(state, d, events);
+  updateWeapons(state, d, events, input.attack);
   updateLightning(state, d, events);
   updateFireRing(state, d, events);
   updateFrostPulse(state, d, events);

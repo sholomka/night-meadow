@@ -124,6 +124,10 @@ export class Renderer {
   }
 
   /** Подгоняет canvas под размер контейнера; возвращает размер в CSS-пикселях. */
+  aim(s: GameState, x: number, y: number, drag: boolean) {
+    return drag ? {x,y} : { x:x-this.w/2+this.camX-s.player.x, y:y-this.h/2+this.camY-s.player.y };
+  }
+
   resize(width: number, height: number): { w: number; h: number } {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (dpr !== this.dpr) {

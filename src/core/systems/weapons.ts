@@ -1,7 +1,7 @@
 import { terrain } from '../areas';
 import { clearPath } from '../navigation';
 import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION } from '../config';
-import type { Enemy, GameEvent, GameState } from '../types';
+import type { Enemy, GameEvent, GameState, Input } from '../types';
 import { damageEnemy } from './combat';
 import { hasLunarEvolution } from './evolution';
 import { enemyRadius } from './elites';
@@ -44,15 +44,23 @@ export function orbitBladePosition(state: GameState, index: number): { x: number
 }
 
 /** Автострельба по ближайшему видимому врагу, полёт снарядов и вращающиеся клинки. */
-export function updateWeapons(state: GameState, dt: number, events: GameEvent[]): void {
+export function updateWeapons(state: GameState, dt: number, events: GameEvent[], attack?: Input['attack']): void {
   const p = state.player;
   const st = state.stats;
 
   state.fireTimer = Math.max(0, state.fireTimer - dt);
-  const target = nearestEnemy(state);
-  if (state.fireTimer === 0 && target) {
+  const command = state.story ? attack : true;
+  const target = command === true ? nearestEnemy(state) : undefined;
+  const aim = command === true
+    ? target ? {x:target.x-p.x, y:target.y-p.y} : state.story && {x:p.facing,y:0}
+    : command;
+  if (state.story) {
+    state.story.aim = aim;
+    if (aim?.x) p.facing = aim.x > 0 ? 1 : -1;
+  }
+  if (state.fireTimer === 0 && aim) {
     state.fireTimer = st.cooldown;
-    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    const base = Math.atan2(aim.y, aim.x);
     for (let i = 0; i < st.projectiles; i++) {
       const a = base + (i - (st.projectiles - 1) / 2) * BALANCE.projectileSpread;
       state.projectiles.push({

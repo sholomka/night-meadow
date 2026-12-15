@@ -60,7 +60,20 @@ export function storyGuide(g:CanvasRenderingContext2D,s:GameState,x:(v:Vec)=>num
     g.beginPath(); g.ellipse(x(t),y(t),STORY.trapRadius*k,STORY.trapRadius*k*tilt,0,0,Math.PI*2);
     g.stroke(); g.fill();
   }
-  if (!puzzle && Math.hypot(target.x-p.x,target.y-p.y)>STORY.reach) {
+  if (q.aim) {
+    // Пунктир показывает только направление, не обещая попадание за препятствием.
+    const angle=Math.atan2(q.aim.y*tilt,q.aim.x);
+    g.save();
+    g.translate(x(p),y(p)-12*k);
+    g.rotate(angle);
+    g.strokeStyle='#ffde9a'; g.lineWidth=2;
+    g.shadowColor='#461d11'; g.shadowBlur=3;
+    g.beginPath(); g.moveTo(32,0); g.lineTo(45,0);
+    g.moveTo(50,0); g.lineTo(57,0);
+    g.moveTo(61,-5); g.lineTo(68,0); g.lineTo(61,5); g.stroke();
+    g.restore();
+  }
+  if (!q.aim && !puzzle && Math.hypot(target.x-p.x,target.y-p.y)>STORY.reach) {
     const n = bearing(a,p,target,PLAYER_START.radius,true);
     const angle = Math.atan2(y(n)-y(p), x(n)-x(p));
     g.save(); g.translate(x(p),y(p)); g.rotate(angle);
