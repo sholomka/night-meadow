@@ -121,6 +121,8 @@ export interface Objective {
 }
 
 export interface GameState {
+  magic?: { mana:number; maxMana:number; cooldowns:number[] };
+  story?: import('./story').Story;
   adventure?: import('./adventure').Adventure;
   equipment: readonly Item[];
   chapterId: ChapterId;
@@ -161,6 +163,11 @@ export interface GameState {
 
 /** Направление движения от -1 до 1 по каждой оси. */
 export interface Input {
+  /** true — атака с выбором ближайшего противника, вектор — ручное направление. */
+  attack?: true | Vec;
+  interact?: boolean;
+  dash?: boolean;
+  spell?: number;
   ultimate?: boolean;
   moveX: number;
   moveY: number;
@@ -169,7 +176,8 @@ export interface Input {
 /** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
 export type GameEvent =
   | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
-  | { type: 'enemyHit'; x: number; y: number; amount: number }
+  | { type: 'spell'; slot:number; x:number; y:number; radius:number; points:Vec[] }
+  | { type: 'enemyHit'; x: number; y: number; amount: number; critical?:boolean }
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; radius?: number; phase?: number }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }
@@ -180,6 +188,8 @@ export type GameEvent =
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
   /** Цель уровня выполнена; приходит вместе с victory. */
+  | { type: 'passage' }
+  | { type: 'dialogue'; text: string }
   | { type: 'waypoint'; index: number }
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */

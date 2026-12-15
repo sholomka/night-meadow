@@ -18,6 +18,7 @@ import './talent-tree.css';
 import { heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from '../render/hero-tiers';
 
 export interface CampData {
+  story?: boolean;
   inventory?: Inventory;
   wardrobe?: Wardrobe;
   heroes: HeroProgress;
@@ -126,7 +127,7 @@ export class HeroCamp {
       tabs.append(tab);
     }
 
-    const simulate=(inventory?:Inventory)=>createGame({heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
+    const simulate=(inventory?:Inventory)=>createGame({story:data.story, heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
     const current=simulate(data.inventory);
     const open=this.root.closest('dialog')?.open;
     if(open) this.portrait ??= new HeroPortrait();

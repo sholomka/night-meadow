@@ -8,6 +8,10 @@ function nearestWithin(state: GameState, from: Vec, radius: number, skip: Set<nu
   let bestD = radius * radius;
   for (const e of state.enemies) {
     if (e.dead || skip.has(e.id)) continue;
+    if (state.story?.aim && from === state.player) {
+      const {x,y} = state.story.aim;
+      if ((e.x-from.x)*x + (e.y-from.y)*y < 0) continue;
+    }
     const d = (e.x - from.x) ** 2 + (e.y - from.y) ** 2;
     if (d <= bestD) {
       bestD = d;
@@ -27,7 +31,7 @@ export function updateLightning(state: GameState, dt: number, events: GameEvent[
   if (level <= 0) return;
 
   state.lightningTimer = Math.max(0, state.lightningTimer - dt);
-  if (state.lightningTimer > 0) return;
+  if (state.lightningTimer > 0 || (state.story && !state.story.aim)) return;
 
   const p = state.player;
   const hit = new Set<number>();

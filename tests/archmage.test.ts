@@ -2,6 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { archmage } from '../src/render/three/archmage';
 
 describe('archmage', () => {
+  it('keeps the grip and crystal rig aligned through every upgrade', () => {
+    const base = archmage(0);
+    expect(base.bones.slice(16)).toEqual([
+      { parent: 14, x: 16, y: 32, z: 9 },
+      { parent: 16, x: 16, y: 60, z: 9 },
+    ]);
+    for (const tier of [1,2,3,4]) {
+      const upgraded = archmage(tier);
+      expect(upgraded.bones).toEqual(base.bones);
+      expect(upgraded.pose(.7,1.4,1,1)).toEqual(base.pose(.7,1.4,1,1));
+    }
+  });
+
   it.each([0,1,2,3,4])('packs a skinnable mesh with outward winding at tier %i', tier => {
     const model = archmage(tier);
     const { vertices: v, indices, bones } = model;

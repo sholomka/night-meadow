@@ -42,6 +42,7 @@ const server = await createServer({
     transformIndexHtml(_html, { path, originalUrl }) {
       if (path === '/tests/browser/scene.html' || path === '/tests/browser/crowd.html') return;
       if (path === '/tests/browser/hero-contrast.html' || path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
+      if (originalUrl?.includes('story-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/story.ts'},injectTo:'body'}];
       if (originalUrl?.includes('loot-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/loot.ts'},injectTo:'body'}];
       return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('camp-test') ? '/tests/browser/camp.ts' : originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
@@ -49,6 +50,7 @@ const server = await createServer({
 });
 
 const scenarios = [
+  { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/?loot-test', name: 'Сундук, поражение, экипировка и новый забег', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/crowd.html', name: 'WebGL 2: 600 врагов и три режима детализации', flags: ['--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/scene.html', name: 'WebGL 2: четыре локации и герои', flags: ['--enable-unsafe-swiftshader'] },

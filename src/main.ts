@@ -2,6 +2,10 @@
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
  */
 import './style.css';
+import './spellbar.css';
+import { Spellbar } from './ui/spellbar';
+import { SPELLS } from './core/config';
+import { ULTIMATES } from './core/systems/ultimate';
 import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
@@ -21,10 +25,13 @@ import { InputController } from './input/input';
 import { ITEMS, awardItem, equip, parseInventory } from './core/equipment';
 import { gearArt } from './ui/gear-art';
 import { Wardrobe } from './ui/inventory';
+import { AttackControl } from './input/attack';
 import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
+import { journey, nearby, nextSite, verbs, type Checkpoint } from './core/story';
+import { area, type Zone } from './core/areas';
 import { route } from './core/adventure';
 import { sentinel } from './core/systems/encounters';
 import { showBanner, hideBanner } from './ui/banner';
@@ -58,7 +65,24 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   return el as T;
 };
 
+const chaptersText: Record<Zone, string> = {
+  village: 'Every hearth is cold. Only the lamplighter has stayed behind.',
+  forest: 'Two shrines feed the curse. Cleanse both to call the Thorn Stag.',
+  bridge: 'The river has swallowed the road. Open both sluices and face the Toll Keeper.',
+  crypt: 'Nightwing nests below. Find the ossuary key and disarm the vault traps.',
+  temple: 'The door remembers the sky. Touch the three stones in the order of the clues.',
+  lair: 'The Warden draws strength from ash and ember. Break the bonds and take the Heartstone.',
+};
+
 const view = $('view');
+const action = $<HTMLButtonElement>('storyAction');
+const dodge = $<HTMLButtonElement>('dodge');
+let interact = false, dash = false;
+action.onclick = () => { interact = true; };
+dodge.onclick = () => { dash = true; };
+
+let requested:number|undefined;
+const spellbar = new Spellbar($('spellbar'), slot => { requested = slot; });
 const ultimate = new UltimateButton($<HTMLButtonElement>('ultimate'));
 const surface = $<HTMLCanvasElement>('c');
 const world = $<HTMLCanvasElement>('world3d');
@@ -92,7 +116,8 @@ function chooseRenderer() {
   return classic ??= new Renderer(surface);
 }
 let renderer = chooseRenderer();
-const input = new InputController(view);
+const attack = new AttackControl(view,$<HTMLButtonElement>('attack'));
+const input = new InputController(view, () => !!state?.story);
 const overlays = {
   start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO'),
   intro: $('introO'), end: $('endO'),
@@ -277,7 +302,7 @@ function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
+  heroCamp.update({ story:playMode.value === 'story' && !!journey(selectedLevel), heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
   if(firstGear) {
     const note = document.createElement('div');
     note.className='gear-guide';
@@ -304,7 +329,6 @@ function openCharacter() {
 shopButton.addEventListener('click',openCharacter);
 $('characterB').addEventListener('click',openCharacter);
 if(firstGear) $('characterB').textContent='Character · New';
-updateShop();
 
 const VOLUME_KEY = 'night-meadow-volume';
 let volumePref: string | null = null;
@@ -389,11 +413,25 @@ function dispatch(events: GameEvent[]): void {
     routeXp += gain;
     const rank = heroLevel(heroProgress[id]);
     const promotion = rank > heroLevel(before) ? ' · Rank ' + rank + ' · +1 talent point' : '';
-    const next = route(state.levelId)[e.index]!;
+    const next = state.story ? nextSite(state.story) : route(state.levelId)[e.index]!;
     const reward = gain ? '+' + gain + ' hero XP' : 'Max hero rank';
-    const message = reward + promotion + ' · Next: ' + next.name;
+    const effect = state.story?.zone === 'bridge' ? 'Sluice opened · ' :
+      state.story?.zone === 'crypt' && next.kind === 'gate' ? 'Traps disarmed · ' : '';
+    const message = effect + reward + promotion + ' · Next: ' + next.name;
     if (state.phase === 'levelUp') waypointChoice = message;
     else showBanner(message);
+  }
+  if (state?.story) for (const e of events) {
+    if (e.type === 'dialogue') showBanner(e.text, e.text.startsWith('“') ? 6000 : 2600);
+    if (e.type === 'passage') {
+      const {level, xp} = state.player;
+      attack.clear();
+      const saved = savePassage(state, {level, xp, skills: state.story.skills});
+      renderer.reset(state);
+      if (!reducedMotion.matches) view.animate([{opacity:.18},{opacity:1}], {duration:680});
+      showBanner(area(state.story.zone).name + (saved ? ' · Checkpoint saved' : ''));
+    }
+    if (e.type === 'levelComplete') savePassage(state, null);
   }
   awardHero(events);
   for (const e of events) if (e.type === 'levelComplete') completion = e;
@@ -480,19 +518,37 @@ tallMap.addEventListener('change', () => renderCampaign());
 
 const playMode = $('playMode') as HTMLSelectElement;
 try {
-  if (localStorage.getItem('nightMeadow.mode') === 'classic') playMode.value = 'classic';
+  const saved = localStorage.getItem('nightMeadow.mode');
+  if (saved === 'classic' || saved === 'adventure') playMode.value = saved;
 } catch { /* Хранилище недоступно. */ }
 playMode.addEventListener('change', () => {
   try { localStorage.setItem('nightMeadow.mode', playMode.value); } catch { /* Только на эту сессию. */ }
   renderCampaign();
+  updateShop();
 });
 
-function renderCampaign(journey: JourneyPlan | null = null): void {
+function checkpointKey(level: LevelId, hero: string) { return 'nightMeadow.story.1.' + level + '.' + hero; }
+function passage(level: LevelId, hero: string): Checkpoint | undefined {
+  try {
+    const data = JSON.parse(localStorage.getItem(checkpointKey(level, hero)) ?? 'null');
+    if (data && Array.isArray(data.skills)) return data;
+  } catch { /* Нет сохранения. */ }
+}
+function savePassage(s: GameState, checkpoint: Checkpoint | null) {
+  try {
+    const key = checkpointKey(s.levelId, s.heroId);
+    if (checkpoint) localStorage.setItem(key, JSON.stringify(checkpoint));
+    else localStorage.removeItem(key);
+    return true;
+  } catch { return false; }
+}
+
+function renderCampaign(animation: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
   const heroId = heroForLevel(selectedLevel);
   renderWorldMap($('worldMap'), {
     progress: levels, selected: selectedLevel, heroId, orientation: tallMap.matches ? 'tall' : 'wide',
-    journey, animate: !reducedMotion.matches,
+    journey: animation, animate: !reducedMotion.matches,
     onSelect: (id) => {
       selectedLevel = id;
       renderCampaign();
@@ -501,7 +557,19 @@ function renderCampaign(journey: JourneyPlan | null = null): void {
     },
   });
   const card = levelCard(levels, selectedLevel);
-  if (playMode.value === 'adventure') {
+  const pair = journey(selectedLevel);
+  const story = playMode.value === 'story' && pair;
+  $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
+    'Hold Attack or drag to aim. Tap spells to spend mana.' : 'Click to aim and fire. Hold F to target. Cast spells with 1–4.') : 'Your hero attacks automatically.';
+  $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
+  const resume = story && passage(selectedLevel, heroId);
+  $('restartStory').hidden = !resume;
+  playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
+  if (story) {
+    card.goal = (resume ? 'Resume in ' + area(story[1]).name : area(story[0]).name + ' → ' + area(story[1]).name)
+      + ' · ' + sentinel(selectedLevel).name;
+    if (resume) card.playLabel = 'Resume';
+  } else if (playMode.value !== 'classic') {
     card.goal = route(selectedLevel).length + ' sites · Defeat ' + sentinel(selectedLevel).name;
   }
   renderLevelCard($('levelCard'), card);
@@ -517,9 +585,17 @@ function renderCampaign(journey: JourneyPlan | null = null): void {
   $('boosts').textContent = boosts.length ? `Boons earned: ${boosts.join(', ')}` : `Clear all three stages of a land: +${CAMPAIGN_HP_PER_CHAPTER} health forever.`;
 }
 renderCampaign(takeJourney());
+updateShop();
 
 function showOverlay(which: keyof typeof overlays | null): void {
-  if (which) ultimate.hide();
+  if (which) {
+    ultimate.hide();
+    spellbar.hide();
+    requested = undefined;
+    attack.show(false);
+    action.hidden = dodge.hidden = true;
+    interact = dash = false;
+  }
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
@@ -527,7 +603,8 @@ function showOverlay(which: keyof typeof overlays | null): void {
  * Запуск уровня: сразу создаём забег (за заставкой видна новая локация), но шаги симуляции
  * начинаются только после заставки.
  */
-function startRun(levelId: LevelId = selectedLevel): void {
+$('restartStory').onclick = () => startRun(selectedLevel, true);
+function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   runLevel = levelId;
   selectedLevel = levelId;
   const heroId = heroForLevel(levelId);
@@ -539,12 +616,20 @@ function startRun(levelId: LevelId = selectedLevel): void {
   chestChoice = false;
   waypointChoice = '';
   routeXp = 0;
-  state = createGame({ adventure: playMode.value === 'adventure', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  const story = playMode.value === 'story' && !!journey(levelId);
+  state = createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
+    adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  if (fresh) savePassage(state, null);
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
   const view = introFor(levelId, lastChapter, heroId, state.heroRank);
+  if (state.story) {
+    view.stage = area(state.story.zone).name;
+    view.description = chaptersText[state.story.zone];
+    view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
+  }
   if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
   lastChapter = view.chapterId;
   showOverlay('intro');
@@ -552,7 +637,8 @@ function startRun(levelId: LevelId = selectedLevel): void {
   intro.show(view, () => {
     showOverlay(null);
     last = performance.now();
-    showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
+    if (state?.story) showBanner(chaptersText[state.story.zone],4500);
+    else showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
   });
 }
 
@@ -739,6 +825,10 @@ function finishRun(s: GameState): void {
   $('wonSum').textContent = lastResult
     ? `You stood your ground for ${fmt(s.time)}. Campaign stars: \u2605 ${lastResult.totalStars} / ${lastResult.maxStars}.`
     : '';
+  if (s.story) {
+    $('sum').textContent = 'Fell in ' + area(s.story.zone).name + ' · ' + fmt(s.time);
+    $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · Passage secured';
+  }
   if (s.adventure) {
     $('sum').textContent = 'Reached ' + route(s.levelId)[s.adventure.index]!.name + ' · ' + fmt(s.time);
     $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · ' + fmt(s.time) + ' · All sites secured';
@@ -772,7 +862,7 @@ let lastLevel = 1;
 
 function updateHud(s: GameState): void {
   const wave = wavePace(s.time);
-  waveStatus.hidden = s.phase !== 'playing' || wave.phase === 'normal';
+  waveStatus.hidden = !!s.story || s.phase !== 'playing' || wave.phase === 'normal';
   if (!waveStatus.hidden) {
     const label = wave.phase === 'warning' ? 'Rush in' : wave.phase === 'rush' ? 'Enemy rush' : 'Regroup';
     const text = `${label} ${wave.seconds}s`;
@@ -801,7 +891,10 @@ function updateHud(s: GameState): void {
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  const goal = s.adventure ? {
+  const goal = s.story ? {
+    text: area(s.story.zone).name,
+    fraction: s.objective.current / s.objective.target,
+  } : s.adventure ? {
     text: 'Site ' + (s.adventure.index + 1) + '/' + s.objective.target,
     fraction: s.objective.current / s.objective.target,
   } : objectiveHud(s.objective, getLevel(s.levelId).goal, s.time);
@@ -841,15 +934,50 @@ function frame(now: number): void {
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
     if (!intro.active) {
-      dispatch(step(state, { ...input.read(), ultimate: ultimate.consume() }, dt));
+      const current = state;
+      const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
+      const slot = requested;
+      const events = step(state, {
+        ...input.read(), attack:fire, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+      }, dt);
+      dispatch(events);
+      if (slot !== undefined && slot < 4 && state.magic && state.phase === 'playing'
+          && !events.some(e => e.type === 'spell') && !state.magic.cooldowns[slot]) {
+        const message = state.magic.mana < SPELLS[slot]!.cost ? 'Not enough mana'
+          : slot === 3 ? 'Health is full' : 'No target in sight';
+        showBanner(message,1100);
+      }
+      requested = undefined;
+      interact = dash = false;
       if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
     }
     renderer.updateEffects(dt);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
-    if (state.phase === 'playing' && !intro.active) ultimate.update(state);
+    const playing = state.phase === 'playing' && !intro.active;
+    if (playing && !state.magic) ultimate.update(state);
     else ultimate.hide();
+    const magic = state.magic;
+    if (playing && magic) {
+      spellbar.update({
+        mana:magic.mana, maxMana:magic.maxMana, hero:state.heroId,
+        ultimate:ULTIMATES[state.heroId].name, charge:state.charge,
+        skills:SPELLS.map(({name,cost,cooldown},i) => ({
+          name,cost,duration:cooldown,remaining:magic.cooldowns[i]!,
+        })),
+      });
+    } else spellbar.hide();
+    attack.show(!!state.story && state.phase === 'playing' && !intro.active,
+      1-Math.min(1,state.fireTimer/state.stats.cooldown));
+    if (state.story && state.phase === 'playing' && !intro.active) {
+      const site = nearby(state,state.story);
+      action.hidden = !site;
+      if (site) action.textContent = verbs[site.kind] + ' ' + site.name;
+      dodge.hidden = false;
+      dodge.disabled = state.story.cooldown > 0;
+      dodge.textContent = dodge.disabled ? state.story.cooldown.toFixed(1) : 'Dash';
+    } else action.hidden = dodge.hidden = true;
   }
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
   const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
@@ -882,7 +1010,7 @@ addEventListener('keydown', (e) => {
   if (overlays.end.classList.contains('on')) return;
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.
-    if ((e.target as Element | null)?.closest?.('button')) return;
+    if ((e.target as Element | null)?.closest?.('button,select')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
       if (state?.phase === 'won') goNext();
@@ -891,7 +1019,20 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) ultimate.request();
+  if (state.story && state.phase === 'playing' && (e.code === 'KeyE' || e.code === 'Space')) {
+    e.preventDefault();
+    if (!e.repeat) {
+      if (e.code === 'KeyE') interact = true;
+      else dash = true;
+    }
+  }
+  if (state.phase === 'playing' && !intro.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (state.magic && /^Digit[1-4]$/.test(e.code)) requested = Number(e.code.slice(5))-1;
+    if (e.code === 'KeyQ') {
+      if (state.magic) requested = 4;
+      else ultimate.request();
+    }
+  }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
   if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
 });

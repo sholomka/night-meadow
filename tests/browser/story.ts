@@ -1,0 +1,77 @@
+import '../../src/main';
+import { game } from './upgrade-cards-fixture';
+import { area } from '../../src/core/areas';
+import { reportBrowserResult } from './report-result';
+
+const frame = () => new Promise(requestAnimationFrame);
+const button = (id: string) => document.querySelector<HTMLButtonElement>(id)!;
+function check(value: unknown, message: string) { if (!value) throw Error(message); }
+
+try {
+  const resumed = sessionStorage.getItem('crossed');
+  if (resumed) check(button('#startB').textContent==='Resume','Нет продолжения');
+  button('#startB').click();
+  game.gems = [];
+  button('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+  await frame();
+  if (resumed) {
+    check(game.story?.zone==='forest' && game.story.skills.length===1,'Не восстановились лес и навык');
+    await reportBrowserResult();
+  } else {
+    check(game.story?.zone==='village','Не запущена деревня');
+    const canvas=button('#c');
+    const attack=button('#attack');
+    const rect=canvas.getBoundingClientRect();
+    const pointer=(el:HTMLElement,type:string,x:number,y:number,kind='mouse')=>
+      el.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:42,pointerType:kind,
+        clientX:rect.left+x,clientY:rect.top+y}));
+    check(!attack.hidden,'Скрыта кнопка атаки');
+    pointer(canvas,'pointerdown',rect.width*.8,rect.height/2);
+    pointer(canvas,'pointerup',rect.width*.8,rect.height/2);
+    await frame();
+    check((game.projectiles[0]?.vx ?? 0)>0,'Потерян короткий клик');
+    await frame();
+    check(!game.story?.aim,'Стрельба не остановилась');
+    game.fireTimer=0;
+    pointer(attack,'pointerdown',300,350,'touch');
+    pointer(attack,'pointermove',300,285,'touch');
+    await frame();
+    check((game.projectiles.at(-1)?.vy ?? 0)<0,'Неверное направление сенсорной атаки');
+    pointer(attack,'pointercancel',300,285,'touch');
+    await frame();
+    check(!game.story?.aim,'Прерванный жест не сброшен');
+    game.fireTimer=0;
+    pointer(attack,'pointerdown',300,350,'touch');
+    pointer(attack,'pointerup',300,350,'touch');
+    await frame();
+    check(game.fireTimer>0,'Потеряно касание атаки');
+    game.projectiles=[];
+    const slots = document.querySelectorAll<HTMLButtonElement>('#spellbar button');
+    check(slots.length===5 && button('#ultimate').hidden,'Не отображается панель заклинаний');
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit2'}));
+    await frame();
+    check(game.magic && game.magic.mana<game.magic.maxMana && slots[1]!.disabled,'Не сработала ледяная волна');
+    game.player.hp-=10;
+    slots[3]!.click();
+    await frame();
+    check(game.player.hp===game.player.maxHp && slots[3]!.disabled,'Не сработало лечение');
+    for (const i of [0,1,3]) {
+      const site = area('village').sites[i]!;
+      game.player.x=site.x; game.player.y=site.y;
+      await frame();
+      check(!button('#storyAction').hidden,'Нет взаимодействия у '+site.name);
+      game.enemies=[];
+      if (i===0) window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
+      else button('#storyAction').click();
+      await frame();
+      if (i===1) {
+        check(game.phase==='levelUp','Нет награды за ключ');
+        button('#cards .card').click();
+        await frame();
+      }
+    }
+    check(game.story?.zone==='forest','Не сработал переход');
+    sessionStorage.setItem('crossed','true');
+    location.reload();
+  }
+} catch (error) { await reportBrowserResult(error); }

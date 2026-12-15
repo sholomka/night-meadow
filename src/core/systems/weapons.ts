@@ -1,5 +1,7 @@
+import { terrain } from '../areas';
+import { clearPath } from '../navigation';
 import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION } from '../config';
-import type { Enemy, GameEvent, GameState } from '../types';
+import type { Enemy, GameEvent, GameState, Input } from '../types';
 import { damageEnemy } from './combat';
 import { hasLunarEvolution } from './evolution';
 import { enemyRadius } from './elites';
@@ -24,7 +26,7 @@ export function nearestEnemy(state: GameState): Enemy | undefined {
   for (const e of state.enemies) {
     if (e.dead) continue;
     const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
-    if (d < bestD && isOnScreen(state, e)) {
+    if (d < bestD && isOnScreen(state, e) && (!state.story || clearPath(terrain(state.story),p,e))) {
       bestD = d;
       best = e;
     }
@@ -42,15 +44,23 @@ export function orbitBladePosition(state: GameState, index: number): { x: number
 }
 
 /** Автострельба по ближайшему видимому врагу, полёт снарядов и вращающиеся клинки. */
-export function updateWeapons(state: GameState, dt: number, events: GameEvent[]): void {
+export function updateWeapons(state: GameState, dt: number, events: GameEvent[], attack?: Input['attack']): void {
   const p = state.player;
   const st = state.stats;
 
   state.fireTimer = Math.max(0, state.fireTimer - dt);
-  const target = nearestEnemy(state);
-  if (state.fireTimer === 0 && target) {
+  const command = state.story ? attack : true;
+  const target = command === true ? nearestEnemy(state) : undefined;
+  const aim = command === true
+    ? target ? {x:target.x-p.x, y:target.y-p.y} : state.story && {x:p.facing,y:0}
+    : command;
+  if (state.story) {
+    state.story.aim = aim;
+    if (aim?.x) p.facing = aim.x > 0 ? 1 : -1;
+  }
+  if (state.fireTimer === 0 && aim) {
     state.fireTimer = st.cooldown;
-    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    const base = Math.atan2(aim.y, aim.x);
     for (let i = 0; i < st.projectiles; i++) {
       const a = base + (i - (st.projectiles - 1) / 2) * BALANCE.projectileSpread;
       state.projectiles.push({
@@ -72,6 +82,10 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
     : undefined;
 
   for (const b of state.projectiles) {
+    if (state.story && !clearPath(terrain(state.story),b,{x:b.x+b.vx*dt,y:b.y+b.vy*dt})) {
+      b.life = 0;
+      continue;
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;

@@ -1,0 +1,88 @@
+import type { Input, Vec } from '../core/types';
+
+interface Pointer {
+  id: number;
+  start: number;
+  drag: boolean;
+  origin: Vec;
+  x: number;
+  y: number;
+}
+
+/** Сохраняет короткий клик до шага симуляции. Палец движения независим от атаки. */
+export class AttackControl {
+  private pointer?: Pointer;
+  private tap?: Pointer;
+  private held = false;
+  private keyTap = false;
+
+  constructor(private view: HTMLElement, private button: HTMLButtonElement) {
+    view.addEventListener('pointerdown', e => {
+      if (button.hidden || e.button !== 0 || this.pointer) return;
+      const drag = e.target instanceof Element && button.contains(e.target);
+      if (!drag && (e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement))) return;
+      e.preventDefault();
+      const owner = drag ? button : view;
+      this.pointer = {id:e.pointerId, start:performance.now(), drag, x:e.clientX, y:e.clientY, origin:{x:e.clientX,y:e.clientY}};
+      this.tap = this.pointer;
+      if (owner.hasPointerCapture(e.pointerId) || !e.isTrusted) return;
+      owner.setPointerCapture(e.pointerId);
+    });
+    view.addEventListener('pointermove', e => {
+      if (this.pointer?.id !== e.pointerId) return;
+      this.pointer.x = e.clientX;
+      this.pointer.y = e.clientY;
+    });
+    const release = (e: PointerEvent) => {
+      if (this.pointer?.id !== e.pointerId) return;
+      this.pointer = undefined;
+      if (e.type !== 'pointerup') this.tap = undefined;
+    };
+    for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) view.addEventListener(type, release);
+    button.addEventListener('click', e => { if (!e.detail && !button.hidden) this.keyTap=true; });
+    window.addEventListener('keydown', e => {
+      if (button.hidden || e.code!=='KeyF' || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.held = this.keyTap = true;
+    });
+    window.addEventListener('keyup', e => { if (e.code==='KeyF') this.held=false; });
+    for (const type of ['blur','pagehide']) window.addEventListener(type, () => this.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
+    matchMedia('(orientation: portrait)').addEventListener('change', () => this.clear());
+  }
+
+  clear() {
+    this.tap=this.pointer=undefined;
+    this.held=this.keyTap=false;
+    this.button.classList.remove('casting');
+  }
+
+  show(active:boolean, charge=1) {
+    if (active) this.button.style.setProperty('--ready',Math.round(360*charge)+'deg');
+    if (!active && !this.button.hidden) this.clear();
+    this.button.hidden=!active;
+    this.view.classList.toggle('aiming',active);
+  }
+
+  read(project:(x:number,y:number,drag:boolean)=>Vec):Input['attack'] {
+    const p = this.pointer ?? this.tap;
+    const key = this.held || this.keyTap;
+    this.tap=undefined;
+    this.keyTap=false;
+    this.button.classList.toggle('casting',!!p || key);
+    if (!p) return key || undefined;
+    const rect = this.view.getBoundingClientRect();
+    const x = p.x-(p.drag?p.origin.x:rect.left);
+    const y = p.y-(p.drag?p.origin.y:rect.top);
+    if (p.drag && Math.hypot(x,y)<10) {
+      // Отличаем нажатие от начала жеста: первый снаряд должен лететь по движению пальца.
+      if (this.pointer && performance.now()-p.start<130) {
+        this.tap=p;
+        return undefined;
+      }
+      return true;
+    }
+    const dir = project(x,y,p.drag);
+    return Math.hypot(dir.x,dir.y)<1 ? true : dir;
+  }
+}

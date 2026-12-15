@@ -1,7 +1,11 @@
+import { SpellEffects } from '../grimoire';
 import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
 import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
 import { CombatMotion, falling } from './combat-motion';
+import { terrain } from '../../core/areas';
+import { storyGuide } from '../story-guide';
+import { storyLand } from './story-land';
 import { route } from '../../core/adventure';
 import { sentinel } from '../../core/systems/encounters';
 import { drawGuide } from '../route-guide';
@@ -51,6 +55,7 @@ export function camera(width:number,height:number) {
 
 /** Отдельный прозрачный холст сохраняет резкость текста при ограниченном разрешении 3D. */
 export class Scene {
+  private spells = new SpellEffects();
   private combat = new CombatEffects();
   quality:Quality='3d';
   private gpu:WorldGPU;
@@ -100,6 +105,7 @@ export class Scene {
     this.lastFrame=-1;
     this.effects=[];
     this.combat.reset();
+    this.spells.reset();
     this.motion.clear();
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
@@ -110,10 +116,11 @@ export class Scene {
   }
   handleEvents(events:GameEvent[]) {
     this.combat.handle(events);
+    for (const e of events) if (e.type === 'spell') this.spells.add(e);
     for (const event of events) {
       this.motion.record(event,this.previous,this.quality);
       if(event.type==='bossShot'||event.type==='bossImpact') this.slam=1;
-      if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate') this.gesture=1;
+      if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate'||event.type==='spell') this.gesture=1;
       const duration=life[event.type as keyof typeof life];
       if (!duration) continue;
       if (this.effects.length>=128 && (event.type==='enemyHit'||event.type==='enemyKilled')) continue;
@@ -121,14 +128,31 @@ export class Scene {
     }
   }
   updateEffects(dt:number) {
+    this.spells.update(dt);
     if(this.motion.advance(dt,this.quality)) this.lastFrame=-1;
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
   }
 
+  aim(s:GameState,x:number,y:number,drag:boolean) {
+    if (drag) return { x, y:y/sin };
+    const {scale} = camera(this.width,this.height);
+    // В проекции целимся в корпус, а не в точку контакта с землёй.
+    const u = (x-this.width/2)/scale;
+    const v = (y-this.height/2)/scale;
+    let best = Infinity, direction = {x:u,y:v/sin};
+    for (const e of s.enemies) {
+      if (e.dead) continue;
+      const dx=e.x-s.player.x, dy=e.y-s.player.y, r=enemyRadius(e);
+      const gap=Math.hypot(u-dx,v-(dy*sin+14-r*cos));
+      if (gap < r*1.35 && gap < best) { best=gap; direction={x:dx,y:dy}; }
+    }
+    return direction;
+  }
+
   private monster(kind:EnemyKind,s:GameState) {
-    const special=kind==='boss' && s.adventure && !s.levelId.endsWith('-3');
+    const special=kind==='boss' && (s.adventure || s.story) && !s.levelId.endsWith('-3');
     const key=special?s.levelId:kind==='boss'?s.chapterId:kind;
     let model=this.monsters.get(key);
     if(!model) {
@@ -163,7 +187,8 @@ export class Scene {
     }
     this.lastFrame=t;
     gpu.begin(p.x,p.y,w/2,h/2);
-    landscape(emit,s,w/2,h/2);
+    if (s.story) storyLand(emit,s,terrain(s.story),s.story.used,w/2,h/2);
+    else landscape(emit,s,w/2,h/2);
     if (s.adventure) expedition(emit,s,route(s.levelId),s.adventure.index,w/2,h/2);
     for (const gem of s.gems) if (visible(gem)) {
       emit('gem',gem.value>=5?0xff95ef:0x50fce6,gem.x,7+Math.sin(t*3+gem.x),gem.y,4,7,4,t,0,0,.72);
@@ -218,8 +243,10 @@ export class Scene {
     const pose=hero.pose(t,this.walk,this.run,Math.max(cast,this.gesture));
     const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
     const scale3d=heroScale(gear.tier,p.level);
-    const row=gpu.skins.add(hero,pose,0,0,scale3d,p.facing*.21,p.facing,flash);
-    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12));
+    const aim=s.story?.aim;
+    const yaw=aim ? Math.atan2(aim.x,aim.y) : p.facing*.21;
+    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,p.facing,flash);
+    if (s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12),yaw);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
       const a=i*tau/count+(this.reduced.matches?0:t*1.35);
@@ -247,7 +274,7 @@ export class Scene {
       emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,'fire',.8,lights);
     }
-    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);
   }
 
@@ -307,8 +334,10 @@ export class Scene {
       }
     }
     drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    storyGuide(g,s,x,y,k,sin,w,h);
     drawGuide(g,s,x,y,k,sin,w,h);
     this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
+    this.spells.draw(g,x,y,k,sin,this.reduced.matches);
     const labels:Vec[]=[];
     for (const f of this.effects) {
       const e=f.event,a=f.remaining/f.duration;
@@ -317,13 +346,15 @@ export class Scene {
         const px=x(e), py=y(e,36)-(this.reduced.matches?0:26*(1-a));
         if(px<0 || px>w || py<0 || py>h || labels.some(v=>Math.abs(v.x-px)<28 && Math.abs(v.y-py)<16)) continue;
         labels.push({x:px,y:py});
-        label(String(Math.round(e.amount*10)/10),px,py,'#fff5cd');
+        const amount = String(Math.round(e.amount*10)/10);
+        if (e.critical) label('CRIT '+amount,px,py,'#ffc347',19);
+        else label(amount,px,py,'#fff5cd');
       }
       if (e.type==='enemyKilled' && !this.reduced.matches) {
         g.fillStyle='#ffd696';
         for(let i=0;i<6;i++) g.fillRect(x(e)+Math.cos(i*1.05)*24*(1-a),y(e,18)+Math.sin(i*1.05)*24*(1-a),3,3);
       }
-      if (e.type==='bossSpawn') label(s.adventure?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
+      if (e.type==='bossSpawn') label(s.adventure||s.story?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
       if (e.type==='playerHit') { g.strokeStyle='#f02444';g.lineWidth=9;g.strokeRect(0,0,w,h); }
     }
     g.globalAlpha=1;

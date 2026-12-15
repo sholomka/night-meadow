@@ -40,6 +40,17 @@
       <div class="view" id="view">
         <canvas id="world3d" hidden aria-hidden="true"></canvas>
         <canvas id="c"></canvas>
+        <div id="spellbar" hidden></div>
+        <button id="attack" aria-label="Attack. Hold to repeat or drag to aim" aria-keyshortcuts="F" type="button" hidden>
+          <svg width="35" height="35" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M5 35 17 16 34 6 24 23Z" fill="#ffb355" stroke="#fff3ba"/>
+            <path d="m8 32 13-14 10-9-8 12Z" fill="#fff9d8"/>
+            <path d="M4 23 14 9l8-3M17 36l14-10 4-9" stroke="#ff9662" stroke-width="2"/>
+          </svg>
+          <span>Attack</span>
+        </button>
+        <button id="storyAction" type="button" aria-keyshortcuts="E" hidden></button>
+        <button id="dodge" type="button" aria-keyshortcuts="Space" hidden>Dash</button>
         <button id="ultimate" type="button" aria-keyshortcuts="Q" hidden>
           <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
           <span></span><small></small>
@@ -57,15 +68,16 @@
             <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
             <button type="button" class="snd" id="characterB">Character</button>
           </div>
-          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> The hero attacks on their own. Pick a level on the map.</p>
+          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
           <div class="world-map" id="worldMap"></div>
           <div class="map-bottom">
             <div class="level-card" id="levelCard" aria-live="polite">
               <div class="lc-place"></div>
-              <select id="playMode" aria-label="Campaign mode"><option value="adventure">Adventure</option><option value="classic">Classic</option></select>
+              <select id="playMode" aria-label="Campaign mode"><option value="story">Story</option><option value="adventure">Adventure</option><option value="classic">Classic</option></select>
               <b class="lc-name"></b>
               <div class="lc-goal"></div>
               <div class="lc-best"></div>
+              <button id="restartStory" type="button" class="snd" hidden>From the beginning</button>
               <button class="go" id="startB">Play</button>
             </div>
             <div class="pick" id="campaignPick">
@@ -142,7 +154,7 @@
           </div>
         </div>
       </div>
-      <p class="keys"><span class="kb">P / Esc — pause. M — sound. </span><span class="tc">Pause, sound and fullscreen buttons sit in the field corner. </span>Spells seek out the nearest shadow on their own.</p>
+      <p class="keys"><span class="kb">P / Esc — pause. M — sound. </span><span class="tc">Pause, sound and fullscreen buttons sit in the field corner. </span><span id="combatKeys"></span></p>
     </div>
   </div>
   <dialog id="settings" class="settings" aria-labelledby="settingsTitle">

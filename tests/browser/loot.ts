@@ -14,14 +14,14 @@ try {
   game.gems=[];
   if(saved) {
     verify(game.equipment.length===1 && game.equipment[0]?.id===saved,'Комплект не применился после перезагрузки');
-    game.chests.push({x:0,y:0,collected:false});
+    game.chests.push({x:game.player.x,y:game.player.y,collected:false});
     document.querySelector('#introO')!.dispatchEvent(new PointerEvent('pointerdown'));
     await frame();
     verify(!document.querySelector('#loot')?.textContent?.includes('Yours to keep'),'Обучение повторилось');
     verify(!localStorage.getItem('night-meadow-first-gear'),'Осталась подсказка о первом предмете');
     await reportBrowserResult();
   } else {
-    game.chests.push({x:0,y:0,collected:false});
+    game.chests.push({x:game.player.x,y:game.player.y,collected:false});
     document.querySelector('#introO')!.dispatchEvent(new PointerEvent('pointerdown'));
     await frame();
     const id=JSON.parse(localStorage.getItem(key)!).owned[0];
@@ -33,7 +33,7 @@ try {
     game.fireTimer=10;
     game.projectiles=[];
     game.stats.orbitBlades=game.stats.lightningLevel=0;
-    spawnEnemy(game,'golem',{x:0,y:0});
+    spawnEnemy(game,'golem',{x:game.player.x,y:game.player.y});
     await frame();
     verify(game.phase==='dead','Ожидалось поражение');
     click('#lootGuide button');
