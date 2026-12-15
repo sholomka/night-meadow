@@ -121,6 +121,7 @@ export interface Objective {
 }
 
 export interface GameState {
+  story?: import('./story').Story;
   adventure?: import('./adventure').Adventure;
   equipment: readonly Item[];
   chapterId: ChapterId;
@@ -161,6 +162,8 @@ export interface GameState {
 
 /** Направление движения от -1 до 1 по каждой оси. */
 export interface Input {
+  interact?: boolean;
+  dash?: boolean;
   ultimate?: boolean;
   moveX: number;
   moveY: number;
@@ -180,6 +183,8 @@ export type GameEvent =
   /** Герой дожил до рассвета. */
   | { type: 'victory' }
   /** Цель уровня выполнена; приходит вместе с victory. */
+  | { type: 'passage' }
+  | { type: 'dialogue'; text: string }
   | { type: 'waypoint'; index: number }
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */

@@ -1,3 +1,5 @@
+import { terrain } from '../areas';
+import { clearPath } from '../navigation';
 import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { damageEnemy } from './combat';
@@ -24,7 +26,7 @@ export function nearestEnemy(state: GameState): Enemy | undefined {
   for (const e of state.enemies) {
     if (e.dead) continue;
     const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
-    if (d < bestD && isOnScreen(state, e)) {
+    if (d < bestD && isOnScreen(state, e) && (!state.story || clearPath(terrain(state.story),p,e))) {
       bestD = d;
       best = e;
     }
@@ -72,6 +74,10 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[])
     : undefined;
 
   for (const b of state.projectiles) {
+    if (state.story && !clearPath(terrain(state.story),b,{x:b.x+b.vx*dt,y:b.y+b.vy*dt})) {
+      b.life = 0;
+      continue;
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;

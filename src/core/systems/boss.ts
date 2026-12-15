@@ -1,3 +1,5 @@
+import { terrain } from '../areas';
+import { clearPath } from '../navigation';
 import { sentinel } from './encounters';
 import { ARENA_DISTANCE, BALANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
@@ -9,11 +11,11 @@ function spawnBoss(state: GameState, arena?: { x: number; y: number }): Enemy {
   const angle = arena ? Math.atan2(arena.y - state.player.y, arena.x - state.player.x)
     : state.rng.range(0, Math.PI * 2);
   const dist = arena ? ARENA_DISTANCE : Math.hypot(state.view.w, state.view.h) / 2 + BOSS.spawnOffset;
-  const boss = spawnEnemy(state, 'boss', {
+  const boss = spawnEnemy(state, 'boss', state.story && arena ? {x:arena.x,y:arena.y} : {
     x: state.player.x + Math.cos(angle) * dist,
     y: state.player.y + Math.sin(angle) * dist,
   });
-  const hp = state.adventure ? sentinel(state.levelId).hp : BOSS_BY_CHAPTER[state.chapterId].hp;
+  const hp = state.adventure || state.story ? sentinel(state.levelId).hp : BOSS_BY_CHAPTER[state.chapterId].hp;
   boss.hp = hp;
   boss.maxHp = hp;
   boss.shotTimer = BOSS.firstShotDelay;
@@ -94,7 +96,7 @@ function updateBossPhase(state: GameState, boss: Enemy, dt: number, events: Game
 }
 
 export function updateBossShooting(state: GameState, dt: number, events: GameEvent[]): void {
-  const pattern = state.adventure ? sentinel(state.levelId) : BOSS_BY_CHAPTER[state.chapterId];
+  const pattern = state.adventure || state.story ? sentinel(state.levelId) : BOSS_BY_CHAPTER[state.chapterId];
   const p = state.player;
   for (const e of state.enemies) {
     if (e.dead || e.kind !== 'boss') continue;
@@ -125,6 +127,10 @@ export function updateBossProjectiles(state: GameState, dt: number, events: Game
   const p = state.player;
   const hitRadius = BOSS.projectileRadius + PLAYER_START.radius;
   for (const b of state.bossProjectiles) {
+    if (state.story && !clearPath(terrain(state.story),b,{x:b.x+b.vx*dt,y:b.y+b.vy*dt})) {
+      b.life = 0;
+      continue;
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;

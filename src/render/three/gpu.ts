@@ -1,3 +1,5 @@
+import type { Zone } from '../../core/areas';
+import { storyPalette } from '../story-guide';
 import { mesh, shapes, type Shape } from './geometry';
 import { vertex, depth, fragment, mirror } from './shaders';
 import { terrainPixels } from './terrain';
@@ -171,7 +173,7 @@ export class WorldGPU {
     }
   };
 
-  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d',level?:LevelId) {
+  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d',level?:LevelId,zone?:Zone) {
     const gl=this.gl, size=this.resolution;
     this.skins.prepare();
     for (const shape of shapes) {
@@ -206,14 +208,14 @@ export class WorldGPU {
         gl.uniform1i(loc('terrain'),3);
         gl.uniform1i(loc('reflection'),4);
         gl.uniform1i(loc('detailed'),quality==='3d-lite'?0:1);
-        gl.uniform1f(loc('flood'),flood[chapter]);
+        gl.uniform1f(loc('flood'),zone ? (['crypt','temple','lair'].includes(zone)?-2:-1) : flood[chapter]);
         gl.uniform1i(loc('fabrics'),1);
         gl.uniform2f(loc('origin'),this.x,this.z);
-        gl.uniform1i(loc('meadow'),chapter==='meadow'?1:0);
+        gl.uniform1i(loc('meadow'),!zone && chapter==='meadow'?1:0);
         gl.uniform4fv(loc('lamps[0]'),this.lamps);
         gl.uniform1i(loc('spellCount'),this.spellCount);
         if(this.spellCount) gl.uniform4fv(loc('spells[0]'),this.spells);
-        const [ground,mist]=level ? expeditionColors[level] : palettes[chapter];
+        const [ground,mist]=zone ? storyPalette[zone] : level ? expeditionColors[level] : palettes[chapter];
         for (const [name,c] of [['ground',ground],['mist',mist]] as const) {
           gl.uniform3f(loc(name),(c>>16)/255,(c>>8&255)/255,(c&255)/255);
         }

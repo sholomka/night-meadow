@@ -403,6 +403,19 @@ export const eliteChance = (t: number): number =>
     : Math.min(ELITE.maxChance, ELITE.baseChance + (t - ELITE.startTime) * ELITE.chancePerSecond);
 
 /** Прокачка героев между уровнями: опыт героя, очки талантов и дерево талантов. */
+export const STORY = {
+  reach: 94, guardRange: 180, arena: 305, dashDuration: .16, dashSpeed: 645, dashCooldown: 2.4,
+  trapPeriod: 3.6, trapWarning: 1.4, trapRadius: 62, trapDamage: 14,
+  bridgeHp: 140, heal: .35, bossScale: 2.8,
+  alert: 335, sentryHp: 5, campHp: 1.65,
+  sight: 345, windup: 1.1, reload: 2.4, lifetime: 3, bolt: 148, fan: [-.39,0,.39],
+  watch: {
+    village: ['golem','bat','slime'], forest: ['rotcap','lurker','bat'],
+    bridge: ['lurker','rotcap','bat'], crypt: ['ghost','golem','ghost'],
+    temple: ['gargoyle','ghost','bat'], lair: ['golem','gargoyle','wraith'],
+  },
+} as const;
+
 export const WAYPOINT_XP = 12;
 export const ARENA_DISTANCE = 165;
 
@@ -522,4 +535,24 @@ export const ADVENTURE = {
   radius: { entry: 125, visit: 95, hold: 535, hunt: 680, boss: 230 },
   seconds: { seal: 20, brief: 45, standard: 60, long: 75, siege: 90 },
   kills: { small: 80, medium: 125, large: 175, horde: 230 },
+} as const;
+
+// Первый лагерь встречает только дозором, дальше к нему присоединяется страж.
+export const PATROL = {
+  reveal: 580,
+  sight: 255,
+  ambush: 165,
+  safeDistance: 110,
+  stride: 105,
+  arrival: 10,
+  spacing: 48,
+  rings: 3,
+  squads: {
+    village: { scouts: ['slime', 'slime'], guard: 'slime', ambush: ['bat'] },
+    forest: { scouts: ['rotcap', 'bat'], guard: 'rotcap', ambush: ['bat', 'bat'] },
+    bridge: { scouts: ['lurker', 'slime'], guard: 'bat', ambush: ['rotcap', 'bat'] },
+    crypt: { scouts: ['ghost', 'bat', 'bat'], guard: 'lurker', ambush: ['ghost', 'bat'] },
+    temple: { scouts: ['gargoyle', 'rotcap'], guard: 'ghost', ambush: ['bat', 'gargoyle'] },
+    lair: { scouts: ['golem', 'bat', 'ghost'], guard: 'gargoyle', ambush: ['wraith', 'bat'] },
+  },
 } as const;

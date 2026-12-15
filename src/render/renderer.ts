@@ -10,6 +10,7 @@
  * цифры урона → искажение при низком здоровье → виньетка → красная рамка →
  * кровавая луна → рассвет → снаряды стража, надписи, джойстик.
  */
+import { flatTown, storyGuide } from './story-guide';
 import { drawGuide } from './route-guide';
 import { sentinel } from '../core/systems/encounters';
 import { BOSS, BOSS_NAMES, ELITE, ENEMIES, LUNAR_EVOLUTION, RUN_LENGTH } from '../core/config';
@@ -218,6 +219,7 @@ export class Renderer {
 
     // Мир: земля, туман, осколки, враги, маг.
     this.meadow.drawGround(g, this.camX, this.camY, ox, oy, W, H);
+    flatTown(g,state,ox,oy);
     this.meadow.drawFog(g, this.camX, this.camY, ox, oy, W, H, t);
     this.effects.drawSolid(g, ox, oy);
     this.drawEnemies(state, ox, oy, bossLook);
@@ -281,7 +283,8 @@ export class Renderer {
     this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
-    this.drawBossAnnouncement(state.adventure ? sentinel(state.levelId).name : BOSS_NAMES[biome.id]);
+    storyGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
+    this.drawBossAnnouncement(state.adventure || state.story ? sentinel(state.levelId).name : BOSS_NAMES[biome.id]);
     drawGuide(g,state,v=>v.x+ox,v=>v.y+oy,1,1,W,H);
 
     this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);

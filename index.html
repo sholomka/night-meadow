@@ -40,6 +40,8 @@
       <div class="view" id="view">
         <canvas id="world3d" hidden aria-hidden="true"></canvas>
         <canvas id="c"></canvas>
+        <button id="storyAction" type="button" aria-keyshortcuts="E" hidden></button>
+        <button id="dodge" type="button" aria-keyshortcuts="Space" hidden>Dash</button>
         <button id="ultimate" type="button" aria-keyshortcuts="Q" hidden>
           <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
           <span></span><small></small>
@@ -62,10 +64,11 @@
           <div class="map-bottom">
             <div class="level-card" id="levelCard" aria-live="polite">
               <div class="lc-place"></div>
-              <select id="playMode" aria-label="Campaign mode"><option value="adventure">Adventure</option><option value="classic">Classic</option></select>
+              <select id="playMode" aria-label="Campaign mode"><option value="story">Story</option><option value="adventure">Adventure</option><option value="classic">Classic</option></select>
               <b class="lc-name"></b>
               <div class="lc-goal"></div>
               <div class="lc-best"></div>
+              <button id="restartStory" type="button" class="snd" hidden>From the beginning</button>
               <button class="go" id="startB">Play</button>
             </div>
             <div class="pick" id="campaignPick">

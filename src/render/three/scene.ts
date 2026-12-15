@@ -2,6 +2,9 @@ import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
 import { emitAdornments } from '../adornments';
 import { CombatEffects } from '../combat-effects';
 import { CombatMotion, falling } from './combat-motion';
+import { terrain } from '../../core/areas';
+import { storyGuide } from '../story-guide';
+import { storyLand } from './story-land';
 import { route } from '../../core/adventure';
 import { sentinel } from '../../core/systems/encounters';
 import { drawGuide } from '../route-guide';
@@ -128,7 +131,7 @@ export class Scene {
   }
 
   private monster(kind:EnemyKind,s:GameState) {
-    const special=kind==='boss' && s.adventure && !s.levelId.endsWith('-3');
+    const special=kind==='boss' && (s.adventure || s.story) && !s.levelId.endsWith('-3');
     const key=special?s.levelId:kind==='boss'?s.chapterId:kind;
     let model=this.monsters.get(key);
     if(!model) {
@@ -163,7 +166,8 @@ export class Scene {
     }
     this.lastFrame=t;
     gpu.begin(p.x,p.y,w/2,h/2);
-    landscape(emit,s,w/2,h/2);
+    if (s.story) storyLand(emit,s,terrain(s.story),s.story.used,w/2,h/2);
+    else landscape(emit,s,w/2,h/2);
     if (s.adventure) expedition(emit,s,route(s.levelId),s.adventure.index,w/2,h/2);
     for (const gem of s.gems) if (visible(gem)) {
       emit('gem',gem.value>=5?0xff95ef:0x50fce6,gem.x,7+Math.sin(t*3+gem.x),gem.y,4,7,4,t,0,0,.72);
@@ -247,7 +251,7 @@ export class Scene {
       emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,'fire',.8,lights);
     }
-    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);
   }
 
@@ -307,6 +311,7 @@ export class Scene {
       }
     }
     drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    storyGuide(g,s,x,y,k,sin,w,h);
     drawGuide(g,s,x,y,k,sin,w,h);
     this.combat.draw(g,s,x,y,k,sin,this.reduced.matches);
     const labels:Vec[]=[];
@@ -323,7 +328,7 @@ export class Scene {
         g.fillStyle='#ffd696';
         for(let i=0;i<6;i++) g.fillRect(x(e)+Math.cos(i*1.05)*24*(1-a),y(e,18)+Math.sin(i*1.05)*24*(1-a),3,3);
       }
-      if (e.type==='bossSpawn') label(s.adventure?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
+      if (e.type==='bossSpawn') label(s.adventure||s.story?sentinel(s.levelId).name:BOSS_NAMES[s.chapterId],w/2,52,'#ffc397',22);
       if (e.type==='playerHit') { g.strokeStyle='#f02444';g.lineWidth=9;g.strokeRect(0,0,w,h); }
     }
     g.globalAlpha=1;

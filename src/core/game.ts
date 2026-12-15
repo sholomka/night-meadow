@@ -24,6 +24,7 @@ import { updateChests } from './systems/elites';
 import { updateChapterEncounters } from './systems/chapter-encounters';
 import { updateBossProjectiles, updateBossShooting, updateBossSpawning } from './systems/boss';
 
+import { startStory, storyStep, updateStory, type Checkpoint } from './story';
 import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 
@@ -34,6 +35,8 @@ const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight
 
 export interface CreateGameOptions {
   adventure?: boolean;
+  story?: boolean;
+  checkpoint?: Checkpoint;
   /** Уровень кампании. Если задан, локация берётся из него, а chapterId игнорируется. */
   levelId?: LevelId;
   chapterId?: ChapterId;
@@ -105,6 +108,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   if (options.meta) applyMetaUpgrades(state, options.meta);
   if (options.heroProgress) applyHeroProgress(state, options.heroProgress);
   if (state.equipment.length) applyEquipment(state,state.equipment);
+  if (options.story && state.chapterId === 'meadow') startStory(state, options.checkpoint);
   return state;
 }
 
@@ -115,10 +119,15 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
   const previousTime = state.time;
   state.time += d;
-  updatePlayer(state, input, d);
-  updateSpawning(state, d, events);
-  updateBossSpawning(state, events);
-  updateChapterEncounters(state, previousTime, events);
+  if (state.story) {
+    storyStep(state, state.story, input, d, events);
+    if (state.phase !== 'playing') return events;
+  } else {
+    updatePlayer(state, input, d);
+    updateSpawning(state, d, events);
+    updateBossSpawning(state, events);
+    updateChapterEncounters(state, previousTime, events);
+  }
   const previousKills = state.kills;
   updateWeapons(state, d, events);
   updateLightning(state, d, events);
@@ -130,7 +139,8 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   updateBossShooting(state, d, events);
   updateBossProjectiles(state, d, events);
   if (state.phase !== 'playing') return events;
-  updateObjective(state, events, d);
+  if (state.story) updateStory(state, state.story, input, events);
+  else updateObjective(state, events, d);
   if (state.phase !== 'playing') return events;
   updatePickups(state, d, events);
   updateChests(state, d, events);

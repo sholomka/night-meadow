@@ -276,6 +276,11 @@ void main() {
   } else if(timber) {
     float grain=noise(vec2(surface.x+surface.z,surface.y*.14));
     albedo*=1.+(grain-.5)*.94;
+  } else if(flood<0. && masonry && !land && material.a==0. && material.b>material.r*1.8 && p.y<2.1) {
+    vec2 waves=uv*vec2(.045,.15);
+    float foam=noise(waves+time*.4)+noise(waves*.61-time*.27);
+    albedo=mix(vec3(.016,.09,.16),vec3(.12,.58,.64),smoothstep(.48,1.65,foam));
+    gloss=.85;
   } else if(masonry && !land && material.a==0.) {
     // Проекция по трём осям сохраняет рисунок трещин на своде и боковых гранях.
     vec3 weights=n*n;
@@ -303,15 +308,16 @@ void main() {
     float runes=step(.24,sin(angle*36.))*step(.5,sin(angle*12.));
     float cut=min(abs(r-86.),abs(r-98.));
     float seal=max(1.-smoothstep(.3,1.4,cut),runes*(1.-smoothstep(2.,3.,abs(r-92.))));
-    albedo+=vec3(.14,.28,.29)*seal*smoothstep(.25,.55,patchiness);
+    if(flood>=0.) albedo+=vec3(.14,.28,.29)*seal*smoothstep(.25,.55,patchiness);
   }
   float water=0.;
   vec2 ripple=vec2(0.);
   if(land) {
-    float bank=shore(uv);
+    float bank=flood<0. ? 1. : shore(uv);
     water=1.-smoothstep(.447,.54,bank);
     float track=abs(uv.x+sin(uv.y*.013)*47.+sin(uv.y*.031)*8.);
     float paving=max(1.-smoothstep(19.,48.,track),1.-smoothstep(10.,15.,abs(length(uv)-91.)));
+    if(flood<0.) paving=flood < -1.5 ? 1. : 0.;
     float grass=smoothstep(.29,.64,noise(uv*.029))*(1.-paving);
     vec2 st=uv/141.;
     vec4 texel=mix(texture(terrain,vec3(st,1.)),texture(terrain,vec3(st,0.)),grass);
