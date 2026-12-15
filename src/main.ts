@@ -16,7 +16,8 @@ import './forge.css';
 import { spellsFor, spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
 import { ULTIMATES } from './core/systems/ultimate';
-import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
+import { CAMPAIGN_HP_PER_CHAPTER, DAILY_STEP, ENEMIES, wavePace } from './core/config';
+import { dailyChallenge } from './core/daily';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
   awardWaypoint, heroLevel, awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
@@ -65,6 +66,7 @@ import { introFor, LevelIntro } from './ui/level-intro';
 import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
+import { recordDailyBest } from './ui/daily-best';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -449,7 +451,7 @@ export function heroRewardLines(): string[] {
   return lastHeroAward ? heroAwardLines(lastHeroAward) : [];
 }
 function awardHero(events: GameEvent[]): void {
-  if (!state) return;
+  if (!state || daily) return;
   const done = events.find((e) => e.type === 'levelComplete');
   if (!done && !events.some((e) => e.type === 'victory')) return;
   const stars = done && done.type === 'levelComplete' ? done.stars : 1;
@@ -463,7 +465,7 @@ function awardHero(events: GameEvent[]): void {
 
 function dispatch(events: GameEvent[]): void {
   if (state) for (const e of events) if (e.type === 'chestOpened') {
-    const loot = collectItem(state,'chest');
+    const loot = daily ? 'Elite chest' : collectItem(state,'chest');
     if (e.reward === 'upgrade') $('loot').textContent = loot;
     else showBanner(loot+' · Health restored');
   }
@@ -539,11 +541,13 @@ function announce(events: GameEvent[]): void {
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let state: GameState | null = null;
+let daily: ReturnType<typeof dailyChallenge> | undefined;
+let dailyElapsed = 0;
 let size = { w: 800, h: 500 };
 
 function resizeGame() {
   size = renderer.resize(view.clientWidth, view.clientHeight);
-  if (state) state.view = size;
+  if (state && !daily) state.view = size;
 }
 const resizeObserver = new ResizeObserver(resizeGame);
 resizeObserver.observe(view);
@@ -678,15 +682,24 @@ function showOverlay(which: keyof typeof overlays | null): void {
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
-/**
- * Запуск уровня: сразу создаём забег (за заставкой видна новая локация), но шаги симуляции
- * начинаются только после заставки.
- */
 $('restartStory').onclick = () => startRun(selectedLevel, true);
-function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
+function startDaily(): void {
+  startRun('meadow-1', false, dailyChallenge(new Date()));
+}
+
+function retryRun(): void {
+  if (daily) startDaily();
+  else startRun(runLevel);
+}
+
+/** Создаём забег сразу, а симуляцию запускаем после заставки. */
+function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: typeof daily): void {
+  daily = challenge;
+  dailyElapsed = 0;
+  $('goldChip').hidden = $('bestChip').hidden = !!daily;
   runLevel = levelId;
-  selectedLevel = levelId;
-  const heroId = heroForLevel(levelId);
+  if (!daily) selectedLevel = levelId;
+  const heroId = daily ? 'mage' : heroForLevel(levelId);
   lastPhase = null;
   shownChoices = null;
   completion = null;
@@ -695,32 +708,44 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
   chestChoice = false;
   waypointChoice = '';
   routeXp = 0;
-  const story = playMode.value === 'story' && !!journey(levelId);
-  state = createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
-    adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  const story = !daily && playMode.value === 'story' && !!journey(levelId);
+  // Для Daily размеры игровой области берём из настроек по умолчанию, чтобы спавны совпадали.
+  state = daily
+    ? createGame({ seed: daily.seed, levelId, heroId })
+    : createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
+      adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
   arrival.clear();
-  applyForge(state);
-  applyRunes(state);
-  beginLegacy(state,clearedCampaign());
+  if (!daily) {
+    applyForge(state);
+    applyRunes(state);
+    beginLegacy(state,clearedCampaign());
+  } else {
+    $('combatKeys').textContent = 'Spells automatically seek enemies.';
+  }
   if (fresh) savePassage(state, null);
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
-  const view = introFor(levelId, lastChapter, heroId, state.heroRank);
+  const view = introFor(levelId, daily ? null : lastChapter, heroId, state.heroRank);
+  if (daily) {
+    view.chapterTitle = 'Daily Challenge';
+    view.stage = daily.date;
+  }
   if (state.story) {
     view.stage = area(state.story.zone,state.levelId).name;
     view.description = storyBrief(levelId,state.story.zone);
     view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
   }
   if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
-  lastChapter = view.chapterId;
+  if (!daily) lastChapter = view.chapterId;
   showOverlay('intro');
   updateHud(state);
   intro.show(view, () => {
     showOverlay(null);
     last = performance.now();
-    if (state?.story) showBanner(storyBrief(levelId,state.story.zone),4500);
+    if (challenge) showBanner('Daily Challenge · ' + challenge.date);
+    else if (state?.story) showBanner(storyBrief(levelId,state.story.zone),4500);
     else showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
   });
 }
@@ -728,6 +753,8 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false): void {
 function returnToMenu(): void {
   intro.cancel();
   state = null;
+  daily = undefined;
+  $('goldChip').hidden = $('bestChip').hidden = false;
   lastPhase = null;
   showOverlay('start');
   renderCampaign(takeJourney());
@@ -852,13 +879,13 @@ function el(tag: string, cls: string, html = ''): HTMLElement {
 }
 
 /** Итоговый экран: время, уровень, убийства по видам, урон, улучшения, золото. */
-function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
+function renderSummary(box: HTMLElement, s: GameState, gold?: number): void {
   const top = el('div', 'row');
   for (const [label, value] of [
     ['Time', fmt(s.time)], ['Level', String(s.player.level)],
     ['Kills', String(s.kills)], ['Damage', String(Math.round(runStats.damage))],
-    ['Gold', `+${gold} (total ${meta.gold})`],
   ]) top.append(el('span', 'big', `${label}: <em>${value}</em>`));
+  if (gold !== undefined) top.append(el('span', 'big', `Gold: <em>+${gold} (total ${meta.gold})</em>`));
 
   const kills = el('div', 'row');
   const kinds = Object.entries(runStats.kills).sort((a, b) => b[1]! - a[1]!);
@@ -883,6 +910,18 @@ function renderSummary(box: HTMLElement, s: GameState, gold: number): void {
 }
 
 function finishRun(s: GameState): void {
+  if (daily) {
+    const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills });
+    const label = daily.date === dailyChallenge(new Date()).date ? "Today's best" : 'Daily best';
+    $('deadTitle').textContent = 'Daily Challenge';
+    $('deadTagline').textContent = daily.date;
+    $('sum').textContent = `${label}: ${fmt(result.time)} · ${result.kills} kills`;
+    renderSummary($('sumD'), s);
+    document.getElementById('lootGuide')?.remove();
+    return;
+  }
+  $('deadTitle').textContent = 'The night won';
+  $('deadTagline').textContent = 'Darkness closed over the meadow.';
   if (s.time > best) {
     best = s.time;
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* не страшно */ }
@@ -967,7 +1006,7 @@ function updateHud(s: GameState): void {
   }
   lastLevel = p.level;
   $('hpT').textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
-  $('gd').textContent = String(goldForRun(s) + salvage);
+  if (!daily) $('gd').textContent = String(goldForRun(s) + salvage);
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
   document.querySelector('.hud')?.classList.toggle('low', p.hp > 0 && p.hp / p.maxHp <= 0.3);
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
@@ -1004,12 +1043,34 @@ function syncOverlay(s: GameState): void {
     renderUpgradeCards(s);
     showOverlay('levelUp');
   } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
-  else if (s.phase === 'won') { finishRun(s); showOverlay('won'); }
+  else if (s.phase === 'won') { finishRun(s); showOverlay(daily ? 'dead' : 'won'); }
   else if (s.phase === 'paused') showOverlay('pause');
   else showOverlay(null);
 }
 
 let last = performance.now();
+
+function advanceRun(current: GameState, dt: number): void {
+  const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
+  const slot = requested;
+  const advancing = current.phase === 'playing';
+  const events = step(current, {
+    ...input.read(), attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+  }, dt);
+  const resources = !daily && advancing && events.length ? gather(current,events) : undefined;
+  const progress = !daily && advancing ? trackLegacy(current,events,dt) : undefined;
+  dispatch(events);
+  if (progress || resources) rewardToast([progress,resources].filter(Boolean).join(' · '));
+  if (slot !== undefined && slot < 4 && current.magic && current.phase === 'playing'
+      && !events.some(e => e.type === 'spell') && !current.magic.cooldowns[slot]) {
+    const message = current.magic.mana < spellCost(current.magic,slot,current.heroId) ? 'Not enough mana'
+      : slot === 3 ? 'Health is full' : 'No target in sight';
+    showBanner(message,1100);
+  }
+  requested = undefined;
+  interact = dash = false;
+  if (current.phase === 'playing' && current.fireTimer === current.stats.cooldown) sound.playerShot();
+}
 
 function frame(now: number): void {
   const elapsed = (now - last) / 1000;
@@ -1019,26 +1080,16 @@ function frame(now: number): void {
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
     if (!intro.active && !conversation.open) {
-      const current = state;
-      const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
-      const slot = requested;
-      const advancing = state.phase === 'playing';
-      const events = step(state, {
-        ...input.read(), attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
-      }, dt);
-      const resources = advancing && events.length ? gather(state,events) : undefined;
-      const progress = advancing ? trackLegacy(state,events,dt) : undefined;
-      dispatch(events);
-      if (progress || resources) rewardToast([progress,resources].filter(Boolean).join(' · '));
-      if (slot !== undefined && slot < 4 && state.magic && state.phase === 'playing'
-          && !events.some(e => e.type === 'spell') && !state.magic.cooldowns[slot]) {
-        const message = state.magic.mana < spellCost(state.magic,slot,state.heroId) ? 'Not enough mana'
-          : slot === 3 ? 'Health is full' : 'No target in sight';
-        showBanner(message,1100);
+      if (daily) {
+        dailyElapsed += dt;
+        while (state.phase === 'playing' && dailyElapsed >= DAILY_STEP) {
+          dailyElapsed -= DAILY_STEP;
+          advanceRun(state, DAILY_STEP);
+        }
+        if (state.phase !== 'playing') dailyElapsed = 0;
+      } else {
+        advanceRun(state, dt);
       }
-      requested = undefined;
-      interact = dash = false;
-      if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
     }
     if (!conversation.open) renderer.updateEffects(dt);
@@ -1111,8 +1162,8 @@ addEventListener('keydown', (e) => {
     if ((e.target as Element | null)?.closest?.('button,select')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
-      if (state?.phase === 'won') goNext();
-      else if (state) startRun(runLevel);
+      if (state?.phase === 'won' && !daily) goNext();
+      else if (state) retryRun();
       else startRun(selectedLevel);
     }
     return;
@@ -1142,7 +1193,11 @@ $('startB').addEventListener('click', () => {
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
   startRun(selectedLevel);
 });
-$('againB').addEventListener('click', () => startRun(runLevel));
+$('dailyB').addEventListener('click', () => {
+  if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
+  startDaily();
+});
+$('againB').addEventListener('click', retryRun);
 $('againWonB').addEventListener('click', () => startRun(runLevel));
 $('nextB').addEventListener('click', goNext);
 $('menuB').addEventListener('click', returnToMenu);
