@@ -31,8 +31,8 @@
           <span class="chip obj" id="objC" title="Level goal"><span id="objT">Survive 4:00</span><span class="bar objbar"><i id="objB"></i></span></span>
           <span class="chip" title="Time">&#9201; <span id="tm">0:00</span></span>
           <span class="chip" title="Kills">&#9876; <span id="kl">0</span></span>
-          <span class="chip gold" title="Gold this run">&#9733; <span id="gd">0</span></span>
-          <span class="chip dim" title="Best">Best <span id="bt">0:00</span></span>
+          <span class="chip gold" id="goldChip" title="Gold this run">&#9733; <span id="gd">0</span></span>
+          <span class="chip dim" id="bestChip" title="Best">Best <span id="bt">0:00</span></span>
           <span id="ev" class="chip dawn" hidden></span>
           <button class="snd" id="sndB" type="button" aria-pressed="true" aria-keyshortcuts="M">Sound: on</button>
         </div>
@@ -99,6 +99,7 @@
           </div>
           <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
           <div class="menu-actions">
+            <button class="go" id="dailyB" type="button">Daily</button>
             <button class="snd" id="shopB" type="button">Camp</button>
             <button class="snd" id="settingsB" type="button">Settings</button>
           </div>
@@ -115,8 +116,8 @@
           <p><span class="kb">P or click the field — return to the dark</span><span class="tc">Tap the field and the dark moves on</span></p>
         </div>
         <div class="over scroll" id="deadO">
-          <h2>The night won</h2>
-          <p class="tagline">Darkness closed over the meadow.</p>
+          <h2 id="deadTitle">The night won</h2>
+          <p class="tagline" id="deadTagline">Darkness closed over the meadow.</p>
           <p id="sum"></p>
           <div class="summary" id="sumD"></div>
           <div class="menu-actions">

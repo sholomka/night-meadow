@@ -234,6 +234,9 @@ export const BALANCE = {
   enemyDespawnExtraY: 200,
 } as const;
 
+/** Общий шаг симуляции ежедневного испытания для любой частоты кадров. */
+export const DAILY_STEP = 1 / 60;
+
 /** Усиление Лунных клинков после эволюции. */
 export const LUNAR_EVOLUTION = {
   bladeRadiusMultiplier: 1.5,
