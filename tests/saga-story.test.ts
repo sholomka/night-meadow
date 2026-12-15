@@ -74,6 +74,7 @@ it.each(levels)('$id uses local dialogue, guards and rune clues', ({ id, stage, 
     expect(CHAPTER_ENEMIES[chapterId]).toContain(s.enemies.find(e => e.id === q.guard)?.kind);
   } else {
     if (stage === 3) expect(q.used).toEqual([]);
-    expect(events).toContainEqual({ type: 'dialogue', text: stage === 3 ? storyBrief(id, q.zone) : target.dialogue });
+    expect(events).toContainEqual({ type: 'dialogue', text: stage === 3 ? storyBrief(id, q.zone) : target.dialogue,
+      speaker: stage === 3 ? undefined : target.name });
   }
 });

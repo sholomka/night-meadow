@@ -166,6 +166,7 @@ export interface GameState {
 export interface Input {
   /** true — атака с выбором ближайшего противника, вектор — ручное направление. */
   attack?: true | Vec;
+  autoFire?: boolean;
   interact?: boolean;
   dash?: boolean;
   spell?: number;
@@ -191,7 +192,7 @@ export type GameEvent =
   /** Цель уровня выполнена; приходит вместе с victory. */
   | { type: 'passage' }
   | { type: 'purchase'; item: Item }
-  | { type: 'dialogue'; text: string }
+  | { type: 'dialogue'; text: string; speaker?: string }
   | { type: 'waypoint'; index: number }
   | { type: 'levelComplete'; levelId: LevelId; stars: Stars }
   /** Страж поляны появился на поляне. */

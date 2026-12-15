@@ -78,6 +78,36 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 void preloadHeroes();
 
 const view = $('view');
+const autoButton = $<HTMLButtonElement>('autoFire');
+const fireKey = 'night-meadow-auto-fire';
+let automatic = false;
+try { automatic = localStorage.getItem(fireKey)==='on'; } catch { /* Только текущая сессия. */ }
+function displayFireMode() {
+  autoButton.setAttribute('aria-pressed',String(automatic));
+  autoButton.querySelector('span')!.textContent=automatic?'On':'Off';
+}
+displayFireMode();
+autoButton.onclick=()=>{
+  automatic=!automatic;
+  displayFireMode();
+  try { localStorage.setItem(fireKey,automatic?'on':'off'); } catch { /* Только текущая сессия. */ }
+};
+const conversation = $<HTMLDialogElement>('conversation');
+function resumeStory() {
+  input.clear();
+  attack.clear();
+  conversation.close();
+}
+conversation.querySelector('button')!.onclick=resumeStory;
+conversation.oncancel=e=>{ e.preventDefault(); resumeStory(); };
+function speak(name:string,text:string) {
+  input.clear();
+  attack.clear();
+  hideBanner();
+  $('speaker').textContent=name;
+  $('speech').textContent=text.startsWith(name+' · ')?text.slice(name.length+3):text;
+  conversation.showModal();
+}
 const arrival = new Arrival(view);
 const action = $<HTMLButtonElement>('storyAction');
 const dodge = $<HTMLButtonElement>('dodge');
@@ -465,7 +495,10 @@ function dispatch(events: GameEvent[]): void {
       arrival.show(state,true,reducedMotion.matches);
       continue;
     }
-    if (e.type === 'dialogue') showBanner(e.text, e.text.startsWith('“') ? 6000 : 2600);
+    if (e.type === 'dialogue') {
+      if (e.speaker) speak(e.speaker,e.text);
+      else showBanner(e.text,2600);
+    }
     if (e.type === 'passage') {
       const {level, xp} = state.player;
       attack.clear();
@@ -604,7 +637,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   const pair = journey(selectedLevel);
   const story = playMode.value === 'story' && pair;
   $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
-    'Hold Attack or drag to aim. Tap spells to spend mana.' : 'Click to aim and fire. Hold F to target. Cast spells with 1–4.') : 'Your hero attacks automatically.';
+    'Tap Auto to fire at nearby enemies or drag Attack to aim.' : 'Click to aim and fire. R toggles Auto. Cast spells with 1–4.') : 'Your hero attacks automatically.';
   $('combatKeys').textContent = story ? 'Hold click to fire · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
   const resume = story && passage(selectedLevel, heroId);
   $('restartStory').hidden = !resume;
@@ -638,6 +671,7 @@ function showOverlay(which: keyof typeof overlays | null): void {
     spellbar.hide();
     requested = undefined;
     attack.show(false);
+    autoButton.hidden = true;
     action.hidden = dodge.hidden = true;
     interact = dash = false;
   }
@@ -984,13 +1018,13 @@ function frame(now: number): void {
   last = now;
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
-    if (!intro.active) {
+    if (!intro.active && !conversation.open) {
       const current = state;
       const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
       const slot = requested;
       const advancing = state.phase === 'playing';
       const events = step(state, {
-        ...input.read(), attack:fire, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+        ...input.read(), attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
       }, dt);
       const resources = advancing && events.length ? gather(state,events) : undefined;
       const progress = advancing ? trackLegacy(state,events,dt) : undefined;
@@ -1007,10 +1041,11 @@ function frame(now: number): void {
       if (state.phase === 'playing' && state.fireTimer === state.stats.cooldown) sound.playerShot();
       syncOverlay(state);
     }
-    renderer.updateEffects(dt);
+    if (!conversation.open) renderer.updateEffects(dt);
     renderer.draw(state, input.joystick, input.joyRadius);
     updateHud(state);
-    const playing = state.phase === 'playing' && !intro.active;
+    const playing = state.phase === 'playing' && !intro.active && !conversation.open;
+    autoButton.hidden = !state.story || !playing;
     if (playing && !state.magic) ultimate.update(state);
     else ultimate.hide();
     const magic = state.magic;
@@ -1023,9 +1058,9 @@ function frame(now: number): void {
         })),
       });
     } else spellbar.hide();
-    attack.show(!!state.story && state.phase === 'playing' && !intro.active,
+    attack.show(!!state.story && playing,
       1-Math.min(1,state.fireTimer/state.stats.cooldown));
-    if (state.story && state.phase === 'playing' && !intro.active) {
+    if (state.story && playing) {
       const site = nearby(state,state.story);
       const prompt = site ? verbs[site.kind] + ' ' + site.name : hamletAction(state);
       action.hidden = !prompt;
@@ -1036,7 +1071,7 @@ function frame(now: number): void {
     } else action.hidden = dodge.hidden = true;
   }
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
-  const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
+  const hold = !document.hidden && (conversation.open || state?.phase === 'levelUp' || state?.phase === 'paused');
   sound.setTension(state?.phase === 'playing' && !document.hidden
     ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null,
     hold, state ? musicCue(state) : undefined);
@@ -1056,6 +1091,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 addEventListener('keydown', (e) => {
+  if (conversation.open) {
+    if (['KeyE','Enter','Space','Escape'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) resumeStory();
+    }
+    return;
+  }
   if (settings.open || camp.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (intro.active) {
@@ -1083,6 +1125,7 @@ addEventListener('keydown', (e) => {
     }
   }
   if (state.phase === 'playing' && !intro.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (state.story && e.code==='KeyR') autoButton.click();
     if (state.magic && /^Digit[1-4]$/.test(e.code)) requested = Number(e.code.slice(5))-1;
     if (e.code === 'KeyQ') {
       if (state.magic) requested = 4;

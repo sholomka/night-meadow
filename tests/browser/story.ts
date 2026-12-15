@@ -15,6 +15,7 @@ try {
   button('#introO').dispatchEvent(new PointerEvent('pointerdown'));
   await frame();
   if (resumed) {
+    check(button('#autoFire').getAttribute('aria-pressed')==='true','Auto was not restored');
     check(game.story?.zone==='forest' && game.story.skills.length===1,'Не восстановились лес и навык');
     check(game.player.maxHp===Number(sessionStorage.getItem('villageHp')),'В лесу пропала награда Нелл');
     await reportBrowserResult();
@@ -61,7 +62,14 @@ try {
     check(button('#storyAction').textContent?.includes('Nell'),'Нет диалога с Нелл');
     button('#storyAction').click();
     await frame();
-    check(button('#banner').textContent?.includes('wax seals'),'Нет задания с печатями');
+    const dialog = document.querySelector<HTMLDialogElement>('#conversation')!;
+    check(dialog.open && button('#speech').textContent?.includes('wax seals'),'Нет задания с печатями');
+    const frozen=game.time;
+    await frame();
+    await frame();
+    check(dialog.open && game.time===frozen,'Combat advanced during conversation');
+    button('#conversation button').click();
+    check(!dialog.open,'Continue did not close the dialogue');
     for (const [x,y] of [[560,1510],[1260,1040],[340,1290],[1710,845]] as const) {
       game.player.x=x; game.player.y=y;
       game.enemies=[];
@@ -69,6 +77,7 @@ try {
       check(!button('#storyAction').hidden,'Недоступно взаимодействие в деревне');
       button('#storyAction').click();
       await frame();
+      if (dialog.open) button('#conversation button').click();
     }
     const bag=JSON.parse(localStorage.getItem('night-meadow-equipment-v1') ?? '{}');
     check(bag.owned?.includes('thorn'),'Покупка кузнеца не сохранена');
@@ -81,6 +90,11 @@ try {
       if (i===0) window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
       else button('#storyAction').click();
       await frame();
+      if (i===0) {
+        check(dialog.open && button('#speaker').textContent===site.name,'Missing story speaker');
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
+        check(!dialog.open,'E did not resume Story');
+      }
       if (i===1) {
         check(game.phase==='levelUp','Нет награды за ключ');
         button('#cards .card').click();
@@ -88,6 +102,8 @@ try {
       }
     }
     check(game.story?.zone==='forest','Не сработал переход');
+    button('#autoFire').click();
+    check(button('#autoFire').getAttribute('aria-pressed')==='true','Auto did not switch on');
     sessionStorage.setItem('villageHp',String(game.player.maxHp));
     sessionStorage.setItem('crossed','true');
     location.reload();

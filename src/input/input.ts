@@ -90,7 +90,7 @@ export class InputController {
   constructor(surface: HTMLElement, manual = () => false) {
     this.surface = surface;
     this.spells = surface.querySelector('#spellbar');
-    surface.querySelectorAll<HTMLButtonElement>('#dodge, #storyAction').forEach(activateOnTouch);
+    surface.querySelectorAll<HTMLButtonElement>('#dodge, #storyAction, #autoFire').forEach(activateOnTouch);
     addEventListener('keydown', (e) => {
       const dir = MOVE_KEYS[e.code];
       if (!dir) return;
@@ -110,7 +110,7 @@ export class InputController {
 
     // У панелей своя прокрутка. Не передаём жест глобальному блокировщику поля в main.ts.
     surface.addEventListener('touchmove', (e) => {
-      if (e.target instanceof Element && e.target.closest('.over.on')) e.stopPropagation();
+      if (e.target instanceof Element && e.target.closest('.over.on, #conversation')) e.stopPropagation();
     }, { passive: true });
 
     surface.addEventListener('pointerdown', (e) => {

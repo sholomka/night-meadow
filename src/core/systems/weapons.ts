@@ -44,15 +44,15 @@ export function orbitBladePosition(state: GameState, index: number): { x: number
 }
 
 /** Автострельба по ближайшему видимому врагу, полёт снарядов и вращающиеся клинки. */
-export function updateWeapons(state: GameState, dt: number, events: GameEvent[], attack?: Input['attack']): void {
+export function updateWeapons(state: GameState, dt: number, events: GameEvent[], attack?: Input['attack'], autoFire = false): void {
   const p = state.player;
   const st = state.stats;
 
   state.fireTimer = Math.max(0, state.fireTimer - dt);
-  const command = state.story ? attack : true;
+  const command = state.story ? attack ?? (autoFire ? true : undefined) : true;
   const target = command === true ? nearestEnemy(state) : undefined;
   const aim = command === true
-    ? target ? {x:target.x-p.x, y:target.y-p.y} : state.story && {x:p.facing,y:0}
+    ? target ? {x:target.x-p.x, y:target.y-p.y} : state.story && attack === true ? {x:p.facing,y:0} : undefined
     : command;
   if (state.story) {
     state.story.aim = aim;
