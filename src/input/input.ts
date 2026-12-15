@@ -1,4 +1,5 @@
 import type { Input } from '../core/types';
+import { GamepadInput } from './gamepad';
 import { activateOnTouch } from './touch';
 
 const MOVE_KEYS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
@@ -53,6 +54,8 @@ export function inFixedZone(base: { x: number; y: number }, x: number, y: number
 
 /** Клавиатура и «виртуальный джойстик» (палец или мышь по полю) превращаются в Input. */
 export class InputController {
+  private readonly gamepad = new GamepadInput();
+  private gamepadMovement: Input = { moveX: 0, moveY: 0 };
   private held = new Set<'up' | 'down' | 'left' | 'right'>();
   private active: Joystick | null = null;
   mode: JoystickMode = 'floating';
@@ -153,6 +156,10 @@ export class InputController {
     surface.addEventListener('lostpointercapture', end);
   }
 
+  pollGamepad(): void {
+    this.gamepadMovement = this.gamepad.poll();
+  }
+
   read(): Input {
     const j = this.active;
     if (j) {
@@ -163,10 +170,9 @@ export class InputController {
       }
     }
     const h = this.held;
-    return {
-      moveX: (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0),
-      moveY: (h.has('down') ? 1 : 0) - (h.has('up') ? 1 : 0),
-    };
+    const moveX = Number(h.has('right')) - Number(h.has('left'));
+    const moveY = Number(h.has('down')) - Number(h.has('up'));
+    return moveX || moveY ? { moveX, moveY } : this.gamepadMovement;
   }
 
   clear(): void {

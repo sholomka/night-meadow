@@ -399,6 +399,8 @@ try { volumePref = localStorage.getItem(VOLUME_KEY); } catch { /* хранили
 const volume = $('volume') as HTMLInputElement;
 const volumeValue = $('volumeValue');
 const settings = $('settings') as HTMLDialogElement;
+settings.querySelector('h2')?.insertAdjacentHTML('afterend',
+  '<small>Gamepad supported · Left stick / D-pad to move · A / Cross to confirm · B / Circle to pause</small>');
 const volumeLevel = parseSoundVolume(volumePref);
 const sound = new SoundPlayer(parseSoundPref(soundPref), volumeLevel);
 volume.value = String(volumeLevel);
@@ -1016,6 +1018,7 @@ function frame(now: number): void {
   if (state?.phase === 'playing' && !intro.active && isCoarse && renderer === scene) scene.adapt(elapsed);
   const dt = Math.min(0.05, elapsed) * arrival.speed(now);
   last = now;
+  input.pollGamepad();
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
     if (!intro.active && !conversation.open) {
