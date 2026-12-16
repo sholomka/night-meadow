@@ -339,8 +339,73 @@ export const META_BALANCE = {
   },
 } as const;
 
+/**
+ * Дерево мета-талантов за золото забегов (systems/meta.ts). Уровней у таланта столько,
+ * сколько цен в `costs`; `requires` — какие таланты и каких уровней нужны для покупки.
+ * Полный забег приносит 400–2000 монет: первая покупка доступна сразу, всё дерево — не сразу.
+ */
+export const META_TALENTS = {
+  branches: { arsenal: 'Arsenal', insight: 'Insight', fortune: 'Fortune' },
+  talents: {
+    whetstone: { branch: 'arsenal', name: 'Whetstone', description: '+5% damage per level',
+      costs: [300, 600, 900], requires: {} },
+    kindled: { branch: 'arsenal', name: 'Kindled Weapon',
+      description: 'Start with a bonus weapon level: Mage pierce, Warden blade, Seer lightning, Knight damage',
+      costs: [1500], requires: { whetstone: 2 } },
+    lodestone: { branch: 'insight', name: 'Lodestone', description: 'Crystals fly 30% faster and from 10% farther per level',
+      costs: [250, 500], requires: {} },
+    foresight: { branch: 'insight', name: 'Foresight', description: 'Start every run with one free upgrade choice',
+      costs: [1200], requires: { lodestone: 1 } },
+    lore: { branch: 'insight', name: 'Moonlit Lore', description: 'Weapon synergies need one less passive level',
+      costs: [2000], requires: { foresight: 1, kindled: 1 } },
+    scavenger: { branch: 'fortune', name: 'Scavenger', description: '+10% gold from runs per level',
+      costs: [400, 800, 1200], requires: {} },
+    secondWind: { branch: 'fortune', name: 'Second Wind', description: '25% chance per level to rise once after a fatal hit',
+      costs: [1200, 2400], requires: { scavenger: 1 } },
+  },
+  effects: {
+    damagePerLevel: 0.05,
+    magnetPerLevel: 0.1,
+    pullSpeedPerLevel: 0.3,
+    /** Проценты: целые числа, чтобы золото считалось без погрешностей. */
+    goldPercentPerLevel: 10,
+    reviveChancePerLevel: 0.25,
+    /** Доля максимального здоровья и секунды неуязвимости после воскрешения. */
+    reviveHpShare: 0.4,
+    reviveInvuln: 2.5,
+    synergyDiscount: 1,
+    startingWeapon: { mage: 'pierce', warden: 'orbit', seer: 'lightning', knight: 'damage' },
+  },
+} as const;
+
 /** Длина забега, секунды: продержался столько — наступает рассвет и победа. */
 export const RUN_LENGTH = 600;
+
+export const ENDLESS = {
+  spawnIntervalStart: 0.22,
+  spawnIntervalMin: 0.11,
+  hpBonus: 1.8,
+  eliteChanceStart: 0.025,
+  eliteChanceMax: 0.10,
+  waveInterval: 30,
+  waveSize: 10,
+  maxEnemies: 240,
+  firstBossAt: 60,
+  bossIntervalStart: 90,
+  bossIntervalMin: 45,
+  bossHpMultiplier: 3,
+} as const;
+
+export function endlessDifficulty(elapsed: number) {
+  // Половина прироста достигается на шестой минуте, затем рост замедляется.
+  const ramp = elapsed / (elapsed + 360);
+  return {
+    spawnInterval: ENDLESS.spawnIntervalStart - (ENDLESS.spawnIntervalStart - ENDLESS.spawnIntervalMin) * ramp,
+    hpMultiplier: 1 + ENDLESS.hpBonus * ramp,
+    eliteChance: ENDLESS.eliteChanceStart + (ENDLESS.eliteChanceMax - ENDLESS.eliteChanceStart) * ramp,
+    bossInterval: ENDLESS.bossIntervalStart - (ENDLESS.bossIntervalStart - ENDLESS.bossIntervalMin) * ramp,
+  };
+}
 
 export const CAMPAIGN_HP_PER_CHAPTER = 5;
 
@@ -756,3 +821,28 @@ export const CLASS_MAGIC = {
 } as const;
 
 export const LEGACY = { hunt:20,surge:3,trail:1,cache:5,slayer:3,dawn:1,spokes:8,enraged:12 } as const;
+
+export const ACHIEVEMENT_TARGETS = {
+  enemyKills: {
+    slime: [25, 250],
+    bat: [25, 250],
+    golem: [10, 100],
+    ghost: [10, 100],
+    boss: [1, 10],
+    rotcap: [10, 100],
+    lurker: [10, 100],
+    gargoyle: [10, 100],
+    wraith: [10, 100],
+    iceGolem: [10, 100],
+  } as const satisfies Record<EnemyKind, readonly number[]>,
+  kills: [1, 100, 1_000, 5_000],
+  survivalSeconds: [60, 180, 360, 600],
+  level: [5, 10, 15, 20],
+  synergy: 1,
+  synergiesInRun: 3,
+  ultimate: 1,
+  ultimateKinds: 4,
+  wins: [1, 10, 25],
+  dailyWins: [1, 5],
+  chests: [1, 10, 30],
+} as const;

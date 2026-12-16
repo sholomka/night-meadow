@@ -222,7 +222,7 @@ export class Renderer {
     const ox = W / 2 - this.camX + sx;
     const oy = H / 2 - this.camY + sy;
     const hx = p.x + ox, hy = p.y + oy;
-    const dawn = dawnProgress(t);
+    const dawn = state.endless ? 0 : dawnProgress(t);
     // Туман сжимает круг света героя: видимость падает.
     const lightRadius = this.lightRadius() * fogLightScale(state);
     // Глава может смениться между забегами: земля другой главы запекается заново.

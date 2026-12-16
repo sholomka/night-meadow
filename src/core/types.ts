@@ -152,6 +152,9 @@ export interface Objective {
 }
 
 export interface GameState {
+  dawnRun?: true;
+  endless?: EndlessRun;
+  achievements?: import('./systems/achievements').AchievementRun;
   ownedGear?: readonly string[];
   magic?: { mana:number; maxMana:number; cooldowns:number[]; power?:number[]; efficiency?:number[] };
   story?: import('./story').Story;
@@ -197,8 +200,28 @@ export interface GameState {
   recording?: import('./systems/replay').ReplayLog;
   /** Призрак лучшего забега дня; есть только в Daily. */
   ghost?: import('./systems/replay').ReplayGhost;
+  /** Эффекты мета-талантов, которые действуют во время забега; нет поля — талантов нет. */
+  talents?: RunTalents;
   /** Погодные события ночи в несюжетных забегах. */
   weather?: WeatherState;
+}
+
+export interface EndlessRun {
+  startedAt: number;
+  spawnTimer: number;
+  nextWaveAt: number;
+  nextBossAt: number;
+}
+
+export interface RunTalents {
+  /** Прибавка к скорости притяжения кристаллов, доля. */
+  pullSpeed: number;
+  /** Прибавка к золоту за забег, проценты. */
+  goldPercent: number;
+  /** Шанс воскрешения; после попытки обнуляется. */
+  reviveChance: number;
+  /** На сколько уровней пассивного улучшения раньше открываются связки. */
+  synergyDiscount: number;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */
@@ -216,6 +239,7 @@ export interface Input {
 
 /** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
 export type GameEvent =
+  | { type: 'achievementUnlocked'; id: string }
   | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'spell'; slot:number; x:number; y:number; radius:number; points:Vec[] }
   | { type: 'enemyHit'; x: number; y: number; amount: number; shatter?:boolean; critical?:boolean }
@@ -231,6 +255,8 @@ export type GameEvent =
   /** Метеорит ударился: урон герою внутри круга. */
   | { type: 'meteorImpact'; x: number; y: number; radius: number }
   | { type: 'gameOver' }
+  /** Талант Second Wind поднял героя после смертельного удара. */
+  | { type: 'revived'; x: number; y: number }
   /** Цепочка разряда: от героя до последней цели. */
   | { type: 'lightning'; points: { x: number; y: number }[]; /** id задетых врагов по порядку. */ targets?: number[] }
   | { type: 'frostPulse'; x: number; y: number; radius: number }

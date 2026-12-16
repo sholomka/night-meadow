@@ -1,0 +1,3 @@
+/* Шапка взята из лагеря: там она растянута за отступы формы, здесь отступы другие. */
+#metaTalents .sheet-header { margin: 0; top: -1px; }
+#metaTalents h2 { margin-right: auto; }

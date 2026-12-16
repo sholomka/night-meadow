@@ -7,7 +7,7 @@ import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
-import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
+import { applyMetaUpgrades, offerStartingChoice, trySecondWind, type MetaProgress } from './systems/meta';
 import { applyEquipment, loadout, type Inventory } from './equipment';
 import { applyHeroProgress, type HeroProgress } from './hero-progress';
 import type { GameEvent, GameState, Input } from './types';
@@ -15,6 +15,7 @@ import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
+import { updateEndless } from './systems/endless';
 import { createWeather, updateWeather } from './systems/weather';
 import { initMagic, updateMagic } from './systems/magic';
 import { updateWeapons } from './systems/weapons';
@@ -33,6 +34,7 @@ import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 import { updateSynergies } from './systems/synergy';
 import { recordStep, updateGhostReplay } from './systems/replay';
+import { updateAchievements } from './systems/achievements';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -122,15 +124,26 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     // Погода живёт только в свободных забегах: сюжет не должен получать сюрпризов.
     state.weather = createWeather(state.rng.fork());
   }
+  if (options.meta) offerStartingChoice(state, options.meta, !!(options.story && options.checkpoint));
   return state;
 }
 
 /** Один шаг симуляции. Возвращает события для отрисовки и звука. */
 export function step(state: GameState, input: Input, dt: number): GameEvent[] {
+  const events = simulate(state, input, dt);
+  trySecondWind(state, events);
+  return events;
+}
+
+function simulate(state: GameState, input: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase !== 'playing') return events;
   if (state.recording) input = recordStep(state.recording, input);
   if (state.ghost) updateGhostReplay(state.ghost, step);
+  return updateAchievements(state, simulateStep(state, input, dt, events));
+}
+
+function simulateStep(state: GameState, input: Input, dt: number, events: GameEvent[]): GameEvent[] {
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
   const previousTime = state.time;
   state.time += d;
@@ -143,6 +156,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
     if (state.phase !== 'playing') return events;
   } else {
     updatePlayer(state, input, d);
+    updateEndless(state, d, events);
     updateWeather(state, events);
     if (state.phase !== 'playing') return events;
     updateSpawning(state, d, events);

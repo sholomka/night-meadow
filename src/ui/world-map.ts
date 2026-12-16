@@ -5,6 +5,7 @@
  */
 import { CHAPTERS, HEROES, type ChapterId, type HeroId } from '../core/campaign';
 import { drawHero } from '../render/hero';
+import { classicDawnGoal } from '../core/systems/endless';
 import {
   LEVELS, currentLevel, getLevel, isLevelUnlocked, levelsOf, totalStars,
   type LevelId, type LevelProgress, type Stage,
@@ -143,7 +144,7 @@ export function levelCard(progress: LevelProgress, id: LevelId): LevelCardView {
     id,
     place: `Chapter ${chapterNumber(level.chapterId)} · ${chapterName(level.chapterId)} — Stage ${level.stage} of 3`,
     name: level.name,
-    goal: goalLabel(level.goal),
+    goal: goalLabel(classicDawnGoal(id) ?? level.goal),
     best,
     bestLabel: best ? `Best: ${starString(best)}` : 'Not cleared yet',
     locked: !isLevelUnlocked(progress, id),

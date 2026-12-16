@@ -71,6 +71,9 @@ import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
 import { recordDailyBest } from './ui/daily-best';
 import { dailyGhostLog, mountGhostToggle } from './ui/daily-ghost';
+import { finishEndlessUi, prepareEndlessUi } from './ui/endless';
+import { beginAchievements, trackAchievements } from './ui/achievements';
+import { mountTalents } from './ui/talents';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -470,6 +473,8 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  trackAchievements(state, events);
+  if (events.some((e) => e.type === 'revived')) showBanner('Second Wind! You rise again');
   for (const e of events) if (e.type === 'synergyUnlocked') {
     const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
     rewardToast(`${synergy.name}: ${synergy.description}`);
@@ -678,6 +683,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
 }
 renderCampaign(takeJourney());
 updateShop();
+mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
@@ -724,6 +730,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
     ? createDailyGame(daily.seed, dailyGhostLog(daily.date))
     : createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
       adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  beginAchievements(state, !!daily);
   arrival.clear();
   if (!daily) {
     applyForge(state);
@@ -738,6 +745,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
   hideBanner();
   lastLevel = 1;
   const view = introFor(levelId, daily ? null : lastChapter, heroId, state.heroRank);
+  prepareEndlessUi(state, !daily && playMode.value === 'classic', view);
   if (daily) {
     view.chapterTitle = 'Daily Challenge';
     view.stage = daily.date;
@@ -922,6 +930,7 @@ function renderSummary(box: HTMLElement, s: GameState, gold?: number): void {
 }
 
 function finishRun(s: GameState): void {
+  if (finishEndlessUi(s, renderSummary)) return;
   if (daily) {
     const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills },
       s.recording && encodeReplay(s.recording));
