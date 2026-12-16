@@ -31,6 +31,7 @@ import { drawSpells } from './spells';
 import { guardian } from './guardian';
 import type { Skin } from './skeleton';
 import { drawFireRing } from '../fire-ring';
+import { ReplayGhostView } from '../replay-ghost';
 import { WorldGPU } from './gpu';
 import { enemyModel } from './cast';
 import { landscape } from './lands';
@@ -66,6 +67,7 @@ export class Scene {
   private spells = new SpellEffects();
   private heroMotion = new HeroMotion();
   private combat = new CombatEffects();
+  private replayGhost = new ReplayGhostView();
   quality:Quality='3d';
   private gpu:WorldGPU;
   private g:CanvasRenderingContext2D;
@@ -122,6 +124,7 @@ export class Scene {
     this.lastFrame=-1;
     this.effects=[];
     this.combat.reset();
+    this.replayGhost.reset();
     this.spells.reset();
     this.motion.clear();
     this.heroMotion.clear();
@@ -326,6 +329,7 @@ export class Scene {
       g.save();g.translate(x(s.fireRing),y(s.fireRing));g.scale(k,k*sin);
       drawFireRing(g,s.fireRing,-s.fireRing.x,-s.fireRing.y);g.restore();
     }
+    this.replayGhost.draw(g,s,x,y,k);
     const snow=s.chapterId==='peaks';
     const tick=this.reduced.matches?0:t;
     g.fillStyle=snow?'#e1faff':s.chapterId==='ruins'?'#ffac59':'#c3ffc0';

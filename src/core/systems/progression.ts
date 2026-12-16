@@ -25,6 +25,7 @@ export function chooseUpgrade(state: GameState, id: UpgradeId): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase !== 'levelUp' || !state.upgradeChoices.includes(id)) return events;
   state.story?.skills.push(id);
+  state.recording?.choices.push(state.upgradeChoices.indexOf(id));
   UPGRADES[id].apply(state);
   state.upgradeLevels[id] = (state.upgradeLevels[id] ?? 0) + 1;
   state.upgradeChoices = [];

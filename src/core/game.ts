@@ -32,6 +32,7 @@ import { nearby, startStory, storyStep, updateStory, type Checkpoint } from './s
 import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 import { updateSynergies } from './systems/synergy';
+import { recordStep, updateGhostReplay } from './systems/replay';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -125,6 +126,8 @@ export function createGame(options: CreateGameOptions = {}): GameState {
 export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase !== 'playing') return events;
+  if (state.recording) input = recordStep(state.recording, input);
+  if (state.ghost) updateGhostReplay(state.ghost, step);
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
   const previousTime = state.time;
   state.time += d;
