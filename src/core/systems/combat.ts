@@ -1,7 +1,20 @@
 import type { Enemy, GameEvent, GameState } from '../types';
 import { dropChest, enemyRadius, enemyXp } from './elites';
-import { HERO_PROGRESS } from '../config';
+import { BALANCE, HERO_PROGRESS, WEATHER } from '../config';
 import { applyKnockback } from './knockback';
+
+/** Урон герою с учётом неуязвимости и перехода к завершению забега. */
+export function hitPlayer(state: GameState, amount: number, events: GameEvent[]): void {
+  const p = state.player;
+  if (p.invuln > 0) return;
+  p.hp = Math.max(0, p.hp - amount);
+  p.invuln = BALANCE.contactInvuln;
+  events.push({ type: 'playerHit', amount });
+  if (p.hp === 0) {
+    state.phase = 'dead';
+    events.push({ type: 'gameOver' });
+  }
+}
 
 /**
  * Наносит урон врагу; при смерти засчитывает убийство и роняет кристалл.
@@ -21,7 +34,8 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, even
   }
   enemy.dead = true;
   state.kills += 1;
-  state.gems.push({ x: enemy.x, y: enemy.y, value: enemyXp(enemy), collected: false });
+  const gemValue = enemyXp(enemy) * (state.weather?.active?.kind === 'bloodMoon' ? WEATHER.bloodMoon.gemMultiplier : 1);
+  state.gems.push({ x: enemy.x, y: enemy.y, value: gemValue, collected: false });
   events.push({ type: 'enemyKilled', x: enemy.x, y: enemy.y, kind: enemy.kind,
     radius: enemyRadius(enemy), phase: enemy.phase });
   if (enemy.elite) dropChest(state, enemy, events);

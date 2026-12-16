@@ -9,6 +9,7 @@ import { villageModels } from './villagers';
 import { drawRaider } from './raiders';
 import { drawHamlet } from '../hamlet';
 import { drawWeather } from '../weather';
+import { drawWeatherEvents } from '../weather-events';
 import { storyGuide } from '../story-guide';
 import { storyLand } from './story-land';
 import { route } from '../../core/adventure';
@@ -325,6 +326,7 @@ export class Scene {
     shade.addColorStop(.38,'transparent');
     shade.addColorStop(1,p.hp/p.maxHp<.3?'#690915aa':'#03061596');
     g.fillStyle=shade;g.fillRect(0,0,w,h);
+    drawWeatherEvents(g,s,w,h,x,y,k,sin,this.reduced.matches);
     if (s.fireRing) {
       g.save();g.translate(x(s.fireRing),y(s.fireRing));g.scale(k,k*sin);
       drawFireRing(g,s.fireRing,-s.fireRing.x,-s.fireRing.y);g.restore();

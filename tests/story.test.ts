@@ -4,17 +4,14 @@ import { area, terrain } from '../src/core/areas';
 import { chooseUpgrade, createGame, step } from '../src/core/game';
 import { nearestEnemy } from '../src/core/systems/weapons';
 import { bearing, clearPath } from '../src/core/navigation';
-import { startStory, nextSite, traps, updateStory } from '../src/core/story';
-import { initMagic } from '../src/core/systems/magic';
+import { nextSite, traps, updateStory } from '../src/core/story';
 import type { UpgradeId } from '../src/core/upgrades';
 
 const order: UpgradeId[] = ['damage','multishot','fireRate','fireRing','pierce','orbit','lightning'];
 const use = {moveX:0,moveY:0,interact:true};
 
 it.each(LEVELS.map(level => level.id))('проходит %s с нуля по земле, с уклонениями и боями', levelId => {
-  const s = createGame({ levelId, seed: 42 });
-  startStory(s);
-  initMagic(s);
+  const s = createGame({ levelId, seed: 42, story: true });
   const p = s.player;
   const seen = new Set<string>();
   const signals: string[] = [];

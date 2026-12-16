@@ -2,7 +2,7 @@ import type { WorldGPU } from './three/gpu';
 import { SynergyEffects } from './synergy-effects';
 import type { GameEvent, GameState, Vec } from '../core/types';
 
-type Burst = Extract<GameEvent, {type:'ultimate'|'bossImpact'}>;
+type Burst = Extract<GameEvent, {type:'ultimate'|'bossImpact'|'meteorImpact'}>;
 const colors = { mage:'#70edff', knight:'#b0cfff', warden:'#ffd472', seer:'#ed96ff' };
 const tau = Math.PI * 2;
 
@@ -13,7 +13,7 @@ export class CombatEffects {
   reset() { this.bursts.length = 0; this.synergies.reset(); }
   handle(events: GameEvent[]) {
     this.synergies.handle(events);
-    for (const event of events) if (event.type === 'ultimate' || event.type === 'bossImpact') {
+    for (const event of events) if (event.type === 'ultimate' || event.type === 'bossImpact' || event.type === 'meteorImpact') {
       this.bursts.push({event, start:-1});
       if (this.bursts.length > 16) this.bursts.shift();
     }
@@ -26,7 +26,7 @@ export class CombatEffects {
       const hero = e.type === 'ultimate' ? e.hero : null;
       const age = (time - burst.start) / (hero ? .78 : .4);
       if (age >= 1) continue;
-      const hue = hero ? parseInt(colors[hero].slice(1),16) : 0xff4630;
+      const hue = e.type === 'meteorImpact' ? 0xffa040 : hero ? parseInt(colors[hero].slice(1),16) : 0xff4630;
       const light = !hero ? 'danger' : hero === 'knight' ? 'ice' : hero === 'warden' ? 'fire' : 'arc';
       gpu.spell(e.x,e.y,light,(1-age)*(hero ? .66 : .88),lights);
       const pieces = hero ? 18 : 6;
@@ -59,7 +59,7 @@ export class CombatEffects {
       const hero=e.type==='ultimate'?e.hero:null;
       const t=(state.time-burst.start)/(hero ? .78 : .4);
       if(t>=1) { this.bursts.splice(i,1); continue; }
-      const color=hero?colors[hero]:'#ff613f';
+      const color=e.type==='meteorImpact'?'#ffac55':hero?colors[hero]:'#ff613f';
       const r=e.radius*scale;
       const wave=reduced?r:r*(1-(1-t)**4);
       g.save();

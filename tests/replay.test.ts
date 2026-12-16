@@ -16,6 +16,7 @@ function joystick(tick: number): Input {
 
 const snapshot = (s: GameState) => ({
   ...s.player, time: s.time, kills: s.kills, charge: s.charge, enemies: s.enemies.length, upgrades: { ...s.upgradeLevels },
+  weather: s.weather?.active,
 });
 
 /** Играет Daily до конца забега или предела шагов и запоминает состояние после каждого шага. */
@@ -55,6 +56,7 @@ describe('Replay ghost', () => {
     const { game, frames, log } = recorded();
     expect(game.recording!.choices.length).toBeGreaterThan(1);
     expect(game.kills).toBeGreaterThan(0);
+    expect(frames.some(frame => frame.weather)).toBe(true);
 
     const first = ghostFrames(log, frames.length);
     expect(first.frames).toEqual(frames);
@@ -104,7 +106,7 @@ describe('Replay log', () => {
     const { log } = recorded(600);
     const [, sum, ...rest] = log.split('|');
     const broken = [null, undefined, 42, '', 'garbage', '1|||', log.slice(0, -3), log + '|x',
-      log.replace(/.$/, (c) => (c === '1' ? '2' : '1')), [REPLAY.version + 1, sum, ...rest].join('|')];
+      log.replace(/.$/, (c) => (c === '1' ? '2' : '1')), [REPLAY.version - 1, sum, ...rest].join('|')];
     for (const text of broken) {
       expect(decodeReplay(text)).toBeNull();
       expect(createDailyGame(SEED, text as string).ghost).toBeUndefined();

@@ -1,10 +1,11 @@
 import { terrain } from '../areas';
 import { clearPath } from '../navigation';
 import { sentinel } from './encounters';
-import { ARENA_DISTANCE, BALANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
+import { ARENA_DISTANCE, BOSS, BOSS_BY_CHAPTER, BOSS_HAZARDS, PLAYER_START } from '../config';
 import type { Enemy, GameEvent, GameState } from '../types';
 import { getLevel } from '../levels';
 import { spawnEnemy } from './spawning';
+import { hitPlayer } from './combat';
 
 /** Создаёт стража поляны за краем экрана и отправляет событие появления. */
 function spawnBoss(state: GameState, arena?: { x: number; y: number }): Enemy {
@@ -36,18 +37,6 @@ export function summonBoss(state: GameState, events: GameEvent[], arena?: { x: n
   const boss = spawnBoss(state, arena);
   state.bossSpawnIndex++;
   events.push({ type: 'bossSpawn', x: boss.x, y: boss.y });
-}
-
-function hitPlayer(state: GameState, amount: number, events: GameEvent[]): void {
-  const p = state.player;
-  if (p.invuln > 0) return;
-  p.hp = Math.max(0, p.hp - amount);
-  p.invuln = BALANCE.contactInvuln;
-  events.push({ type: 'playerHit', amount });
-  if (p.hp === 0) {
-    state.phase = 'dead';
-    events.push({ type: 'gameOver' });
-  }
 }
 
 function warnHazards(state: GameState, boss: Enemy, phase: 2 | 3): void {

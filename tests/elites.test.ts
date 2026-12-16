@@ -158,6 +158,7 @@ describe('Рой летучих мышей', () => {
     state.spawnTimer = Infinity;
     state.fireTimer = Infinity;
     state.player.hp = state.player.maxHp = 1e9;
+    state.weather = undefined;
     return state;
   };
 
@@ -196,14 +197,17 @@ describe('Рой летучих мышей', () => {
     }
   });
 
-  it('стая стартует за краем экрана с одной стороны и пролетает через поляну', () => {
+  it.each(['left', 'right', 'top', 'bottom'] as const)('стая стартует за краем экрана (%s) и пролетает через поляну', side => {
     const state = run();
+    state.swarm.pending = { side, offset: 0 };
     state.time = SWARM.firstAt - 0.01;
     step(state, idle, 0.02);
     const bats = state.enemies.filter((e) => e.swarm);
     const dir = bats[0]!.swarm!;
     const along = (b: { x: number; y: number }) => (b.x * dir.vx + b.y * dir.vy) / SWARM.speed;
-    for (const b of bats) expect(along(b)).toBeLessThan(-state.view.w / 2 + 1 - 0);
+    const half = (side === 'left' || side === 'right' ? state.view.w : state.view.h) / 2;
+    expect(bats).toHaveLength(SWARM.count);
+    for (const b of bats) expect(along(b) + ENEMIES.bat.radius).toBeLessThan(-half);
     // Через несколько секунд стая пересекает центр поляны.
     for (let i = 0; i < 360; i++) step(state, idle, 1 / 60);
     expect(state.enemies.some((e) => e.swarm && along(e) > 0)).toBe(true);

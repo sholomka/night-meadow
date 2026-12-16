@@ -27,6 +27,11 @@ export class Rng {
     return Math.floor(this.next() * n);
   }
 
+  /** Отдельная последовательность для расписаний, которым нужен свой поток. */
+  fork(): Rng {
+    return new Rng(this.int(0x100000000));
+  }
+
   pick<T>(items: readonly T[]): T {
     if (items.length === 0) throw new Error('Rng.pick: empty array');
     return items[this.int(items.length)] as T;
