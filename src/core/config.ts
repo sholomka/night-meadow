@@ -237,6 +237,18 @@ export const BALANCE = {
 /** Общий шаг симуляции ежедневного испытания для любой частоты кадров. */
 export const DAILY_STEP = 1 / 60;
 
+/**
+ * Журнал ввода Daily. Поднимайте version при любой правке, которая меняет ход симуляции
+ * (баланс, порядок систем, расход случайных чисел): старые записи тогда просто не загрузятся.
+ */
+export const REPLAY = {
+  version: 1,
+  /** Делений на единицу оси движения. */
+  axisSteps: 100,
+  /** Предел журнала: 30 минут забега. */
+  maxSteps: 30 * 60 * 60,
+} as const;
+
 /** Усиление Лунных клинков после эволюции. */
 export const LUNAR_EVOLUTION = {
   bladeRadiusMultiplier: 1.5,
@@ -367,6 +379,32 @@ export const META_TALENTS = {
 
 /** Длина забега, секунды: продержался столько — наступает рассвет и победа. */
 export const RUN_LENGTH = 600;
+
+export const ENDLESS = {
+  spawnIntervalStart: 0.22,
+  spawnIntervalMin: 0.11,
+  hpBonus: 1.8,
+  eliteChanceStart: 0.025,
+  eliteChanceMax: 0.10,
+  waveInterval: 30,
+  waveSize: 10,
+  maxEnemies: 240,
+  firstBossAt: 60,
+  bossIntervalStart: 90,
+  bossIntervalMin: 45,
+  bossHpMultiplier: 3,
+} as const;
+
+export function endlessDifficulty(elapsed: number) {
+  // Половина прироста достигается на шестой минуте, затем рост замедляется.
+  const ramp = elapsed / (elapsed + 360);
+  return {
+    spawnInterval: ENDLESS.spawnIntervalStart - (ENDLESS.spawnIntervalStart - ENDLESS.spawnIntervalMin) * ramp,
+    hpMultiplier: 1 + ENDLESS.hpBonus * ramp,
+    eliteChance: ENDLESS.eliteChanceStart + (ENDLESS.eliteChanceMax - ENDLESS.eliteChanceStart) * ramp,
+    bossInterval: ENDLESS.bossIntervalStart - (ENDLESS.bossIntervalStart - ENDLESS.bossIntervalMin) * ramp,
+  };
+}
 
 export const CAMPAIGN_HP_PER_CHAPTER = 5;
 
@@ -738,3 +776,28 @@ export const CLASS_MAGIC = {
 } as const;
 
 export const LEGACY = { hunt:20,surge:3,trail:1,cache:5,slayer:3,dawn:1,spokes:8,enraged:12 } as const;
+
+export const ACHIEVEMENT_TARGETS = {
+  enemyKills: {
+    slime: [25, 250],
+    bat: [25, 250],
+    golem: [10, 100],
+    ghost: [10, 100],
+    boss: [1, 10],
+    rotcap: [10, 100],
+    lurker: [10, 100],
+    gargoyle: [10, 100],
+    wraith: [10, 100],
+    iceGolem: [10, 100],
+  } as const satisfies Record<EnemyKind, readonly number[]>,
+  kills: [1, 100, 1_000, 5_000],
+  survivalSeconds: [60, 180, 360, 600],
+  level: [5, 10, 15, 20],
+  synergy: 1,
+  synergiesInRun: 3,
+  ultimate: 1,
+  ultimateKinds: 4,
+  wins: [1, 10, 25],
+  dailyWins: [1, 5],
+  chests: [1, 10, 30],
+} as const;

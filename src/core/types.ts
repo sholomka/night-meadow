@@ -123,6 +123,9 @@ export interface Objective {
 }
 
 export interface GameState {
+  dawnRun?: true;
+  endless?: EndlessRun;
+  achievements?: import('./systems/achievements').AchievementRun;
   ownedGear?: readonly string[];
   magic?: { mana:number; maxMana:number; cooldowns:number[]; power?:number[]; efficiency?:number[] };
   story?: import('./story').Story;
@@ -164,8 +167,19 @@ export interface GameState {
   synergy?: SynergyState;
   /** Уровень героя из лагеря (1–12): по нему рендер выбирает ступень облика. Нет поля — значит 1. */
   heroRank?: number;
+  /** Журнал ввода этого забега; есть только в Daily. */
+  recording?: import('./systems/replay').ReplayLog;
+  /** Призрак лучшего забега дня; есть только в Daily. */
+  ghost?: import('./systems/replay').ReplayGhost;
   /** Эффекты мета-талантов, которые действуют во время забега; нет поля — талантов нет. */
   talents?: RunTalents;
+}
+
+export interface EndlessRun {
+  startedAt: number;
+  spawnTimer: number;
+  nextWaveAt: number;
+  nextBossAt: number;
 }
 
 export interface RunTalents {
@@ -194,6 +208,7 @@ export interface Input {
 
 /** События одного шага: их читают отрисовка и звук, логика от них не зависит. */
 export type GameEvent =
+  | { type: 'achievementUnlocked'; id: string }
   | { type: 'ultimate'; hero: HeroId; x: number; y: number; radius: number }
   | { type: 'spell'; slot:number; x:number; y:number; radius:number; points:Vec[] }
   | { type: 'enemyHit'; x: number; y: number; amount: number; shatter?:boolean; critical?:boolean }

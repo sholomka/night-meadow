@@ -3,6 +3,7 @@ import { route } from '../../src/core/adventure';
 import { HERO_PROGRESS_KEY, parseHeroProgress } from '../../src/core/hero-progress';
 import { RUN_LENGTH, WAYPOINT_XP } from '../../src/core/config';
 import { LEVEL_PROGRESS_KEY, LEVELS } from '../../src/core/levels';
+import { spawnEnemy } from '../../src/core/systems/spawning';
 import { game } from './upgrade-cards-fixture';
 import { reportBrowserResult } from './report-result';
 
@@ -53,7 +54,36 @@ const litStars = () => document.querySelectorAll('#wonStars .lit').length;
 const saved = () => JSON.parse(localStorage.getItem(LEVEL_PROGRESS_KEY) ?? '{}').stars ?? {};
 
 try {
-  if (location.search.includes('legacy')) {
+  if (location.search.includes('endless')) {
+    const mode = $('#playMode') as HTMLSelectElement;
+    mode.value = 'classic';
+    mode.dispatchEvent(new Event('change'));
+    button('#startB').click();
+    await play('meadow-1', true);
+    check(game.objective.target === RUN_LENGTH, 'Classic начинается с цели 10:00');
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    game.spawnTimer = game.swarm.nextAt = Infinity;
+    game.time = RUN_LENGTH;
+    check(await until(() => isOn('#wonO'), 1500), 'Рассвет открывает экран победы');
+    button('#continueNightB').click();
+    check(await until(() => !isOn('#wonO'), 1500), 'Продолжение закрывает экран победы');
+    check($('#nightII').textContent === 'Night II' && game.phase === 'playing', 'HUD показывает вторую ночь');
+    game.time = game.endless!.startedAt + 17;
+    game.player.hp = 1;
+    spawnEnemy(game, 'bat', game.player);
+    check(await until(() => isOn('#deadO'), 1500), 'Гибель завершает вторую ночь');
+    check($('#sum').textContent?.includes('Night II: 0:17 · Best: 0:17') === true, 'Итоги показывают время Night II');
+    check(Number(localStorage.getItem('night-meadow-endless-best')) >= 17, 'Рекорд сохраняется');
+    button('#menuB').click();
+    button('#dailyB').click();
+    check(!document.getElementById('nightII'), 'Новый забег очищает метку Night II');
+    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+    game.gems = [];
+    game.time = game.objective.target;
+    check(await until(() => isOn('#deadO'), 1500), 'Daily заканчивается привычным экраном итогов');
+    check(!document.getElementById('continueNightB'), 'Daily не предлагает продолжение');
+    await reportBrowserResult();
+  } else if (location.search.includes('legacy')) {
     if (!sessionStorage.getItem('legacy-seeded')) {
       localStorage.removeItem('night-meadow-campaign');
       localStorage.removeItem(LEVEL_PROGRESS_KEY);
@@ -107,7 +137,7 @@ try {
     check($('#levelCard .lc-goal').textContent?.includes('Thorn Stag') === true, 'Карточка показывает босса маршрута');
     mode.value = 'classic';
     mode.dispatchEvent(new Event('change'));
-    check($('#levelCard .lc-goal').textContent === 'Survive 4:00', 'Карточка показывает цель первого уровня');
+    check($('#levelCard .lc-goal').textContent === 'Survive 10:00', 'Карточка показывает время до рассвета в Classic');
     mode.value = 'adventure';
     mode.dispatchEvent(new Event('change'));
     check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');

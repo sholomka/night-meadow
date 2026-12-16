@@ -15,6 +15,7 @@ import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
+import { updateEndless } from './systems/endless';
 import { initMagic, updateMagic } from './systems/magic';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
@@ -31,6 +32,8 @@ import { nearby, startStory, storyStep, updateStory, type Checkpoint } from './s
 import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 import { updateSynergies } from './systems/synergy';
+import { recordStep, updateGhostReplay } from './systems/replay';
+import { updateAchievements } from './systems/achievements';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -131,6 +134,12 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
 function simulate(state: GameState, input: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase !== 'playing') return events;
+  if (state.recording) input = recordStep(state.recording, input);
+  if (state.ghost) updateGhostReplay(state.ghost, step);
+  return updateAchievements(state, simulateStep(state, input, dt, events));
+}
+
+function simulateStep(state: GameState, input: Input, dt: number, events: GameEvent[]): GameEvent[] {
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
   const previousTime = state.time;
   state.time += d;
@@ -143,6 +152,7 @@ function simulate(state: GameState, input: Input, dt: number): GameEvent[] {
     if (state.phase !== 'playing') return events;
   } else {
     updatePlayer(state, input, d);
+    updateEndless(state, d, events);
     updateSpawning(state, d, events);
     updateBossSpawning(state, events);
     updateChapterEncounters(state, previousTime, events);

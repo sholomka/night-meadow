@@ -61,6 +61,7 @@ const scenarios = [
   { path: '/tests/browser/hero-look.html', name: 'Лагерь: новая ступень облика вспыхивает надписью New look', flags: [] },
   { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
   { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },
+  { path: '/?campaign-test=endless', name: 'Вторая ночь: переход, гибель, рекорд и завершение Daily', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
   { path: '/tests/browser/music.html', name: 'Музыка локаций: темы звучат, различаются и сменяются плавно', flags: [] },
   {

@@ -17,7 +17,8 @@ import { spellsFor, spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
 import { ULTIMATES } from './core/systems/ultimate';
 import { CAMPAIGN_HP_PER_CHAPTER, DAILY_STEP, ENEMIES, wavePace } from './core/config';
-import { dailyChallenge } from './core/daily';
+import { createDailyGame, dailyChallenge } from './core/daily';
+import { encodeReplay } from './core/systems/replay';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
   awardWaypoint, heroLevel, awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
@@ -68,6 +69,9 @@ import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/lev
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
 import { recordDailyBest } from './ui/daily-best';
+import { dailyGhostLog, mountGhostToggle } from './ui/daily-ghost';
+import { finishEndlessUi, prepareEndlessUi } from './ui/endless';
+import { beginAchievements, trackAchievements } from './ui/achievements';
 import { mountTalents } from './ui/talents';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
@@ -468,6 +472,7 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  trackAchievements(state, events);
   if (events.some((e) => e.type === 'revived')) showBanner('Second Wind! You rise again');
   for (const e of events) if (e.type === 'synergyUnlocked') {
     const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
@@ -719,11 +724,11 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
   waypointChoice = '';
   routeXp = 0;
   const story = !daily && playMode.value === 'story' && !!journey(levelId);
-  // Для Daily размеры игровой области берём из настроек по умолчанию, чтобы спавны совпадали.
   state = daily
-    ? createGame({ seed: daily.seed, levelId, heroId })
+    ? createDailyGame(daily.seed, dailyGhostLog(daily.date))
     : createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
       adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  beginAchievements(state, !!daily);
   arrival.clear();
   if (!daily) {
     applyForge(state);
@@ -738,6 +743,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
   hideBanner();
   lastLevel = 1;
   const view = introFor(levelId, daily ? null : lastChapter, heroId, state.heroRank);
+  prepareEndlessUi(state, !daily && playMode.value === 'classic', view);
   if (daily) {
     view.chapterTitle = 'Daily Challenge';
     view.stage = daily.date;
@@ -922,8 +928,10 @@ function renderSummary(box: HTMLElement, s: GameState, gold?: number): void {
 }
 
 function finishRun(s: GameState): void {
+  if (finishEndlessUi(s, renderSummary)) return;
   if (daily) {
-    const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills });
+    const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills },
+      s.recording && encodeReplay(s.recording));
     const label = daily.date === dailyChallenge(new Date()).date ? "Today's best" : 'Daily best';
     $('deadTitle').textContent = 'Daily Challenge';
     $('deadTagline').textContent = daily.date;
@@ -1210,6 +1218,7 @@ $('dailyB').addEventListener('click', () => {
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
   startDaily();
 });
+mountGhostToggle($('dailyB'));
 $('againB').addEventListener('click', retryRun);
 $('againWonB').addEventListener('click', () => startRun(runLevel));
 $('nextB').addEventListener('click', goNext);
