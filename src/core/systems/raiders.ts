@@ -1,7 +1,9 @@
 ﻿import { constrain, terrain, type Area } from '../areas';
-import { BALANCE, ENEMIES, PLAYER_START, STORY } from '../config';
+import { ENEMIES, PLAYER_START, STORY } from '../config';
 import { clearPath } from '../navigation';
 import type { Enemy, GameEvent, GameState, Vec } from '../types';
+import { hitPlayer } from './combat';
+import { blowFrom } from './death';
 import { enemyRadius } from './elites';
 import { spawnEnemy } from './spawning';
 
@@ -54,7 +56,8 @@ function release(s: GameState, e: Raider, kind: Role, cast: Cast, map: Area, eve
   if (kind === 'archer') {
     const angle = Math.atan2(point.y-e.y,point.x-e.x);
     s.bossProjectiles.push({x:e.x,y:e.y,vx:Math.cos(angle)*RAIDERS.arrowSpeed,
-      vy:Math.sin(angle)*RAIDERS.arrowSpeed,life:STORY.lifetime});
+      vy:Math.sin(angle)*RAIDERS.arrowSpeed,life:STORY.lifetime,
+      blow:blowFrom(s,e,'arrow')});
     events.push({type:'bossShot',x:e.x,y:e.y});
     return;
   }
@@ -70,14 +73,9 @@ function release(s: GameState, e: Raider, kind: Role, cast: Cast, map: Area, eve
     events.push({type:'bossImpact',x,y,radius});
     if (p.invuln > 0 || Math.hypot(p.x-x,p.y-y) >= radius+PLAYER_START.radius ||
         !clearPath(map,{x,y},p)) continue;
-    p.hp = Math.max(0,p.hp-damage);
-    p.invuln = BALANCE.contactInvuln;
-    events.push({type:'playerHit',amount:damage});
-    if (!p.hp) {
-      s.phase = 'dead';
-      events.push({type:'gameOver'});
-      return;
-    }
+    hitPlayer(s,damage,events,blowFrom(s,e,
+      kind === 'necromancer' ? 'curse' : kind === 'werewolf' ? 'pounce' : 'slam'));
+    if (!p.hp) return;
   }
 }
 

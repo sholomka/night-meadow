@@ -1,6 +1,8 @@
 import { bearing } from '../navigation';
 import { terrain, constrain } from '../areas';
 import { patrolTarget } from './patrol';
+import { hitPlayer } from './combat';
+import { blowFrom } from './death';
 import { BALANCE, ELITE, ENEMIES, PLAYER_START, wavePace, WEATHER } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
@@ -46,15 +48,8 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     updateGhostMovement(e, state.time, moveDt, directionX, directionY);
 
     if (contact < enemyRadius(e) + PLAYER_START.radius && p.invuln <= 0) {
-      p.hp -= def.damage;
-      p.invuln = BALANCE.contactInvuln;
-      events.push({ type: 'playerHit', amount: def.damage });
-      if (p.hp <= 0) {
-        p.hp = 0;
-        state.phase = 'dead';
-        events.push({ type: 'gameOver' });
-        return;
-      }
+      hitPlayer(state, def.damage, events, blowFrom(state, e, e.swarm ? 'swarm' : 'contact'));
+      if (p.hp === 0) return;
     }
 
     updateEnemyKnockback(e, dt);

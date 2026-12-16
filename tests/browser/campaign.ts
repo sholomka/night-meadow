@@ -73,6 +73,8 @@ try {
     spawnEnemy(game, 'bat', game.player);
     check(await until(() => isOn('#deadO'), 1500), 'Гибель завершает вторую ночь');
     check($('#sum').textContent?.includes('Night II: 0:17 · Best: 0:17') === true, 'Итоги показывают время Night II');
+    const recap = $('#deathRecap');
+    check(recap.textContent?.includes('Night Bat') === true && recap.textContent.includes('first night'), 'Разбор называет убийцу и начало первой ночи');
     check(Number(localStorage.getItem('night-meadow-endless-best')) >= 17, 'Рекорд сохраняется');
     button('#menuB').click();
     button('#dailyB').click();
@@ -81,6 +83,7 @@ try {
     game.gems = [];
     game.time = game.objective.target;
     check(await until(() => isOn('#deadO'), 1500), 'Daily заканчивается привычным экраном итогов');
+    check($('#deathRecap').hidden, 'После дожитого Daily нет разбора смерти');
     check(!document.getElementById('continueNightB'), 'Daily не предлагает продолжение');
     await reportBrowserResult();
   } else if (location.search.includes('legacy')) {

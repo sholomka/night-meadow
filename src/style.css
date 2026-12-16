@@ -249,6 +249,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   @keyframes defeat-reveal { 0%,58% { opacity:0; } 100% { opacity:1; } }
 }
 #deadO { background: radial-gradient(ellipse at 50% 40%, #1a0609, #03040a 75%); }
+/* Разбор смерти: кто убил, чем и откуда начнётся повтор. */
+.death-recap { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; width: min(440px, 100%); margin: 0; padding: 10px 14px; text-align: left; font-size: 15px; background: var(--panel-glass); border: 1px solid var(--edge); border-radius: 8px; }
+.death-recap[hidden] { display: none; }
+.death-recap dt { color: var(--dim); }
+.death-recap dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .over.won { background: linear-gradient(#3a2a14, #0b0d14 75%); }
 
 /* Сенсорные устройства: кнопки паузы и звука в углу поля, без клавиатурных подсказок. */

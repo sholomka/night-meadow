@@ -1,6 +1,7 @@
 import { LEGACY } from './config';
 import { area } from './areas';
 import { BOSS, HERO_PROGRESS, SENTINELS, STORY } from './config';
+import { blowFrom } from './systems/death';
 import { spawnEnemy } from './systems/spawning';
 import type { Enemy, GameEvent, GameState, Vec } from './types';
 
@@ -79,8 +80,9 @@ export function secretName(enemy: Enemy): string | undefined {
 function volley(s: GameState, boss: Enemy, secret: Secret) {
   const aim = Math.atan2(s.player.y - boss.y, s.player.x - boss.x);
   const enraged = boss.hp <= boss.maxHp * BOSS.enrageHpFraction;
+  const blow = blowFrom(s, boss, secret.kind === 'golem' ? 'volley' : 'ring');
   const shoot = (angle: number) => s.bossProjectiles.push({
-    x: boss.x, y: boss.y, life: BOSS.projectileLife,
+    x: boss.x, y: boss.y, life: BOSS.projectileLife, blow,
     vx: Math.cos(angle) * secret.spec.speed, vy: Math.sin(angle) * secret.spec.speed,
   });
   if (secret.kind === 'golem') {

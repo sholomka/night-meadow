@@ -46,6 +46,7 @@ import { journey, storyBrief, nearby, nextSite, verbs, type Checkpoint } from '.
 import { area } from './core/areas';
 import { route } from './core/adventure';
 import { sentinel } from './core/systems/encounters';
+import { showDeathRecap } from './ui/death-recap';
 import { showBanner, hideBanner } from './ui/banner';
 import { announceWeather } from './ui/weather-banner';
 import { iconSvg } from './ui/icons';
@@ -930,6 +931,7 @@ function renderSummary(box: HTMLElement, s: GameState, gold?: number): void {
 }
 
 function finishRun(s: GameState): void {
+  showDeathRecap(s, { daily: !!daily, checkpoint: s.story && passage(runLevel, heroForLevel(runLevel)) });
   if (finishEndlessUi(s, renderSummary)) return;
   if (daily) {
     const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills },

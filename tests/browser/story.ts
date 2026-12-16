@@ -1,5 +1,6 @@
 import '../../src/main';
 import { game } from './upgrade-cards-fixture';
+import { spawnEnemy } from '../../src/core/systems/spawning';
 import { area } from '../../src/core/areas';
 import { reportBrowserResult } from './report-result';
 
@@ -18,6 +19,14 @@ try {
     check(button('#autoFire').getAttribute('aria-pressed')==='true','Auto was not restored');
     check(game.story?.zone==='forest' && game.story.skills.length===1,'Не восстановились лес и навык');
     check(game.player.maxHp===Number(sessionStorage.getItem('villageHp')),'В лесу пропала награда Нелл');
+    game.player.hp=1;
+    game.player.invuln=0;
+    spawnEnemy(game,'golem',game.player);
+    for (let i=0;i<5 && game.phase==='playing';i++) await frame();
+    const retry=document.querySelector('#deathRecap')!.textContent!;
+    check(retry.includes(area('forest').name+' · checkpoint'),'Разбор не называет контрольную точку: '+retry);
+    button('#againB').click();
+    check(game.phase==='playing' && game.story?.zone==='forest','Повтор начался не с обещанной точки');
     await reportBrowserResult();
   } else {
     check(game.story?.zone==='village','Не запущена деревня');
