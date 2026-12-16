@@ -7,7 +7,7 @@ import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
 import { Rng } from './rng';
-import { applyMetaUpgrades, type MetaProgress } from './systems/meta';
+import { applyMetaUpgrades, offerStartingChoice, trySecondWind, type MetaProgress } from './systems/meta';
 import { applyEquipment, loadout, type Inventory } from './equipment';
 import { applyHeroProgress, type HeroProgress } from './hero-progress';
 import type { GameEvent, GameState, Input } from './types';
@@ -117,11 +117,18 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     startStory(state, options.checkpoint);
     initMagic(state);
   }
+  if (options.meta) offerStartingChoice(state, options.meta, !!(options.story && options.checkpoint));
   return state;
 }
 
 /** Один шаг симуляции. Возвращает события для отрисовки и звука. */
 export function step(state: GameState, input: Input, dt: number): GameEvent[] {
+  const events = simulate(state, input, dt);
+  trySecondWind(state, events);
+  return events;
+}
+
+function simulate(state: GameState, input: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase !== 'playing') return events;
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);

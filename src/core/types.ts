@@ -164,6 +164,19 @@ export interface GameState {
   synergy?: SynergyState;
   /** Уровень героя из лагеря (1–12): по нему рендер выбирает ступень облика. Нет поля — значит 1. */
   heroRank?: number;
+  /** Эффекты мета-талантов, которые действуют во время забега; нет поля — талантов нет. */
+  talents?: RunTalents;
+}
+
+export interface RunTalents {
+  /** Прибавка к скорости притяжения кристаллов, доля. */
+  pullSpeed: number;
+  /** Прибавка к золоту за забег, проценты. */
+  goldPercent: number;
+  /** Шанс воскрешения; после попытки обнуляется. */
+  reviveChance: number;
+  /** На сколько уровней пассивного улучшения раньше открываются связки. */
+  synergyDiscount: number;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */
@@ -188,6 +201,8 @@ export type GameEvent =
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }
   | { type: 'gameOver' }
+  /** Талант Second Wind поднял героя после смертельного удара. */
+  | { type: 'revived'; x: number; y: number }
   /** Цепочка разряда: от героя до последней цели. */
   | { type: 'lightning'; points: { x: number; y: number }[]; /** id задетых врагов по порядку. */ targets?: number[] }
   | { type: 'frostPulse'; x: number; y: number; radius: number }

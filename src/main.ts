@@ -68,6 +68,7 @@ import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/lev
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
 import { recordDailyBest } from './ui/daily-best';
+import { mountTalents } from './ui/talents';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -467,6 +468,7 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  if (events.some((e) => e.type === 'revived')) showBanner('Second Wind! You rise again');
   for (const e of events) if (e.type === 'synergyUnlocked') {
     const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
     rewardToast(`${synergy.name}: ${synergy.description}`);
@@ -674,6 +676,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
 }
 renderCampaign(takeJourney());
 updateShop();
+mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {

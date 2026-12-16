@@ -56,9 +56,13 @@ export const SYNERGIES: readonly SynergyDef[] = [
 
 const passiveLevel = (state: GameState, def: SynergyDef): number => state.upgradeLevels[def.passive] ?? 0;
 
+/** Талант Moonlit Lore снижает требование, но хотя бы один уровень нужен всегда. */
+const requiredLevel = (state: GameState, def: SynergyDef): number =>
+  Math.max(1, def.passiveLevel - (state.talents?.synergyDiscount ?? 0));
+
 export function hasSynergy(state: GameState, id: SynergyId): boolean {
   const def = SYNERGIES.find((synergy) => synergy.id === id)!;
-  return def.armed(state) && passiveLevel(state, def) >= def.passiveLevel;
+  return def.armed(state) && passiveLevel(state, def) >= requiredLevel(state, def);
 }
 
 /** Подпись на карточке: только когда одна половина пары уже собрана, чтобы не засорять выбор. */
@@ -69,11 +73,11 @@ export function synergyHint(state: GameState, id: UpgradeId): string | null {
     const level = passiveLevel(state, def);
     if (id === def.passive ? !armed : level === 0) continue;
     const completes = id === def.passive
-      ? level + 1 >= def.passiveLevel
-      : !armed && level >= def.passiveLevel;
+      ? level + 1 >= requiredLevel(state, def)
+      : !armed && level >= requiredLevel(state, def);
     return completes
       ? `Unlocks ${def.name}: ${def.description}`
-      : `${def.name}: ${UPGRADES[def.weapon].name} and ${UPGRADES[def.passive].name} ${level}/${def.passiveLevel}`;
+      : `${def.name}: ${UPGRADES[def.weapon].name} and ${UPGRADES[def.passive].name} ${level}/${requiredLevel(state, def)}`;
   }
   return null;
 }
