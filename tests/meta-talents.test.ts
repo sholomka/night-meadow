@@ -61,6 +61,15 @@ describe('meta talents', () => {
       .toEqual({ whetstone: talentMaxLevel('whetstone') });
   });
 
+  it('leaves the Daily Challenge run untouched', () => {
+    // Daily создаётся без мета-прогресса: те же опции, что в main.ts.
+    const state = createGame({ seed: 20261216, levelId: 'meadow-1', heroId: 'mage' });
+    expect(state.talents).toBeUndefined();
+    expect(state.stats).toEqual(STATS_START);
+    expect(state).toMatchObject({ phase: 'playing', upgradeLevels: {}, upgradeChoices: [] });
+    expect(strike(state)).toContainEqual({ type: 'gameOver' });
+  });
+
   it('loads old saves without talents', () => {
     const old = parseMetaProgress('{"gold":50,"levels":{"heart":2,"speed":1}}');
     expect(old).toEqual({ gold: 50, levels: { heart: 2, speed: 1 }, talents: {} });
