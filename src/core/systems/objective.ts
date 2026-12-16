@@ -11,6 +11,7 @@ export function createObjective(goal: LevelGoal): GameState['objective'] {
 }
 
 export function updateObjective(state: GameState, events: GameEvent[], dt = 0): void {
+  if (state.endless) return;
   const goal = state.objective;
   if (state.adventure) {
     const quest = state.adventure;
