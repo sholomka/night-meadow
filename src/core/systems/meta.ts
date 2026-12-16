@@ -139,6 +139,7 @@ export function trySecondWind(state: GameState, events: GameEvent[]): void {
   p.hp = Math.ceil(p.maxHp * META_TALENTS.effects.reviveHpShare);
   p.invuln = META_TALENTS.effects.reviveInvuln;
   state.phase = 'playing';
+  state.fatalBlow = undefined;
   const death = events.findIndex((event) => event.type === 'gameOver');
   if (death >= 0) events.splice(death, 1);
   events.push({ type: 'revived', x: p.x, y: p.y });

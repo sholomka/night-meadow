@@ -6,6 +6,7 @@ import type { Enemy, GameEvent, GameState } from '../types';
 import { getLevel } from '../levels';
 import { spawnEnemy } from './spawning';
 import { hitPlayer } from './combat';
+import { blowFrom } from './death';
 
 /** Создаёт стража поляны за краем экрана и отправляет событие появления. */
 function spawnBoss(state: GameState, arena?: { x: number; y: number }): Enemy {
@@ -77,7 +78,7 @@ function updateBossPhase(state: GameState, boss: Enemy, dt: number, events: Game
       if (Math.hypot(state.player.x - x, state.player.y - y) < radius + PLAYER_START.radius) hit = true;
     }
     if (boss.hazards[0]!.remaining <= 0) boss.hazards = [];
-    if (hit) hitPlayer(state, BOSS_HAZARDS.damage, events);
+    if (hit) hitPlayer(state, BOSS_HAZARDS.damage, events, blowFrom(state, boss, 'eruption'));
   }
   if (state.phase === 'playing' && !boss.hazards?.length && boss.hazardTimer <= 0) {
     warnHazards(state, boss, phase);
@@ -97,6 +98,7 @@ export function updateBossShooting(state: GameState, dt: number, events: GameEve
     e.shotTimer += pattern.cooldown * (enraged ? BOSS.enrageCooldownMultiplier : 1);
 
     const aim = Math.atan2(p.y - e.y, p.x - e.x);
+    const blow = blowFrom(state, e, pattern.angles.length > 1 ? 'volley' : 'bolt');
     for (const offset of pattern.angles) {
       state.bossProjectiles.push({
         x: e.x,
@@ -104,6 +106,7 @@ export function updateBossShooting(state: GameState, dt: number, events: GameEve
         vx: Math.cos(aim + offset) * pattern.speed,
         vy: Math.sin(aim + offset) * pattern.speed,
         life: BOSS.projectileLife,
+        blow,
       });
     }
     events.push({ type: 'bossShot', x: e.x, y: e.y });
@@ -127,7 +130,7 @@ export function updateBossProjectiles(state: GameState, dt: number, events: Game
     if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 >= hitRadius * hitRadius) continue;
 
     b.life = 0;
-    hitPlayer(state, BOSS.projectileDamage, events);
+    hitPlayer(state, BOSS.projectileDamage, events, b.blow ?? { attack: 'bolt', source: 'Unseen foe' });
     if (p.hp === 0) break;
   }
   state.bossProjectiles = state.bossProjectiles.filter((b) => b.life > 0);

@@ -66,5 +66,6 @@ export function updateWeather(state: GameState, events: GameEvent[]): void {
     dropChest(state, impact, events);
     weather.chestPending = false;
   }
-  if (Math.hypot(player.x - x, player.y - y) <= radius) hitPlayer(state, meteor.damage, events);
+  if (Math.hypot(player.x - x, player.y - y) <= radius) hitPlayer(state, meteor.damage, events,
+    { attack: 'meteor', source: 'Meteor shower' });
 }

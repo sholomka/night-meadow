@@ -1,10 +1,12 @@
 import { clearPath } from './navigation';
 import { area, terrain, constrain, type Site, type Zone } from './areas';
-import { HAMLET, BALANCE, ENCOUNTERS, CHAPTER_ENEMIES, nextXpRequirement, PLAYER_START, STORY } from './config';
+import { HAMLET, ENCOUNTERS, CHAPTER_ENEMIES, nextXpRequirement, PLAYER_START, STORY } from './config';
 import { getLevel, starsFor, type LevelId, type Stage } from './levels';
 import type { GameEvent, GameState, Input, Vec } from './types';
 import { availableUpgrades, rollUpgradeChoices, UPGRADES, type UpgradeId } from './upgrades';
 import { summonBoss } from './systems/boss';
+import { hitPlayer } from './systems/combat';
+import { blowFrom } from './systems/death';
 import { updatePlayer } from './systems/movement';
 import { createPatrol, updatePatrol, type Patrol } from './systems/patrol';
 import { spawnEnemy } from './systems/spawning';
@@ -58,13 +60,22 @@ function enter(s: GameState, zone: Zone, skills: UpgradeId[]): void {
   s.player.hp = s.player.maxHp;
 }
 
+export function validCheckpoint(value: unknown): value is Checkpoint {
+  const c = value as Partial<Checkpoint> | null;
+  return !!c && Array.isArray(c.skills) && typeof c.level === 'number' && Number.isInteger(c.level)
+    && c.level > 0 && c.level <= c.skills.length + 1
+    && c.skills.length <= 64 && Number.isFinite(c.xp);
+}
+
+export function startZone(id: LevelId, checkpoint?: Checkpoint): Zone {
+  return journey(id)[validCheckpoint(checkpoint) ? 1 : 0];
+}
+
 export function startStory(s: GameState, checkpoint?: Checkpoint): void {
-  const pair = journey(s.levelId);
+  const zone = startZone(s.levelId, checkpoint);
   s.adventure = undefined;
   const skills: UpgradeId[] = [];
-  if (checkpoint && Array.isArray(checkpoint.skills) && Number.isInteger(checkpoint.level)
-    && checkpoint.level > 0 && checkpoint.level <= checkpoint.skills.length + 1
-    && checkpoint.skills.length <= 64 && Number.isFinite(checkpoint.xp)) {
+  if (validCheckpoint(checkpoint)) {
     for (const id of checkpoint.skills) {
       if (!availableUpgrades(s).includes(id)) continue;
       UPGRADES[id].apply(s);
@@ -80,12 +91,12 @@ export function startStory(s: GameState, checkpoint?: Checkpoint): void {
       if (checkpoint.tempered === true) s.stats.damage += HAMLET.damage;
       if (checkpoint.charm === true) s.player.maxHp += HAMLET.vitality;
     }
-    enter(s, pair[1], skills);
-  } else enter(s, pair[0], skills);
+  }
+  enter(s, zone, skills);
 }
 
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-export function nextSite(q: Story): Site {
+export function nextSite(q: Pick<Story, 'zone' | 'levelId' | 'used'>): Site {
   const sites = area(q.zone, q.levelId).sites;
   return sites.find((site, i) => site.kind !== 'chest' && !q.used.includes(i)) ?? sites[sites.length - 1]!;
 }
@@ -130,10 +141,8 @@ export function storyStep(s: GameState, q: Story, input: Input, dt: number, even
   const pos = constrain(a, from, p, PLAYER_START.radius);
   p.x = pos.x; p.y = pos.y;
   for (const t of traps(q)) if (t.remaining <= dt && distance(t,p) < STORY.trapRadius && !p.invuln) {
-    p.hp = Math.max(0, p.hp - STORY.trapDamage);
-    p.invuln = BALANCE.contactInvuln;
-    events.push({ type: 'playerHit', amount: STORY.trapDamage });
-    if (!p.hp) { s.phase = 'dead'; events.push({type:'gameOver'}); return; }
+    hitPlayer(s, STORY.trapDamage, events, { attack: 'trap', source: 'Floor trap' });
+    if (!p.hp) return;
   }
   q.elapsed += dt;
   const id = s.nextId;
@@ -157,8 +166,10 @@ export function storyStep(s: GameState, q: Story, input: Input, dt: number, even
     if (captain.shotTimer > 0) continue;
     captain.shotTimer = STORY.reload;
     const aim = Math.atan2(p.y-captain.y,p.x-captain.x);
-    for (const offset of a.sites[i]!.kind==='shrine' ? STORY.fan : [0]) {
-      s.bossProjectiles.push({x:captain.x,y:captain.y,life:STORY.lifetime,
+    const fan = a.sites[i]!.kind === 'shrine';
+    const blow = blowFrom(s, captain, fan ? 'volley' : 'bolt');
+    for (const offset of fan ? STORY.fan : [0]) {
+      s.bossProjectiles.push({x:captain.x,y:captain.y,life:STORY.lifetime,blow,
         vx:Math.cos(aim+offset)*STORY.bolt,vy:Math.sin(aim+offset)*STORY.bolt});
     }
   }

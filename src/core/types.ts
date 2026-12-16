@@ -122,11 +122,25 @@ export interface SwarmState {
   pending: { side: SwarmSide; /** Смещение полосы от героя поперёк полёта. */ offset: number } | null;
 }
 
+/** Чем именно ударили героя: нужно для разбора смерти. */
+export type AttackKind =
+  | 'contact' | 'swarm' | 'bolt' | 'volley' | 'ring' | 'arrow'
+  | 'eruption' | 'curse' | 'pounce' | 'slam' | 'trap' | 'meteor';
+
+/** Удар по герою: кто или что ударило и какой атакой. */
+export interface Blow {
+  attack: AttackKind;
+  /** Имя источника для игрока. */
+  source: string;
+}
+
 /** Медленный вражеский снаряд босса, летящий по прямой к точке выстрела. */
 export interface BossProjectile extends Vec {
   vx: number;
   vy: number;
   life: number;
+  /** Кто и чем выстрелил; сохраняется и после гибели стрелка. */
+  blow?: Blow;
 }
 
 export interface Projectile extends Vec {
@@ -202,6 +216,8 @@ export interface GameState {
   ghost?: import('./systems/replay').ReplayGhost;
   /** Эффекты мета-талантов, которые действуют во время забега; нет поля — талантов нет. */
   talents?: RunTalents;
+  /** Последний смертельный удар; сбрасывается, если Second Wind поднял героя. */
+  fatalBlow?: Blow & { damage: number };
   /** Погодные события ночи в несюжетных забегах. */
   weather?: WeatherState;
 }

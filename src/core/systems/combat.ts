@@ -1,10 +1,10 @@
-import type { Enemy, GameEvent, GameState } from '../types';
+import type { Blow, Enemy, GameEvent, GameState } from '../types';
 import { dropChest, enemyRadius, enemyXp } from './elites';
 import { BALANCE, HERO_PROGRESS, WEATHER } from '../config';
 import { applyKnockback } from './knockback';
 
 /** Урон герою с учётом неуязвимости и перехода к завершению забега. */
-export function hitPlayer(state: GameState, amount: number, events: GameEvent[]): void {
+export function hitPlayer(state: GameState, amount: number, events: GameEvent[], blow: Blow): void {
   const p = state.player;
   if (p.invuln > 0) return;
   p.hp = Math.max(0, p.hp - amount);
@@ -12,6 +12,7 @@ export function hitPlayer(state: GameState, amount: number, events: GameEvent[])
   events.push({ type: 'playerHit', amount });
   if (p.hp === 0) {
     state.phase = 'dead';
+    state.fatalBlow = { ...blow, damage: amount };
     events.push({ type: 'gameOver' });
   }
 }
