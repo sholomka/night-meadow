@@ -33,6 +33,7 @@ import { createAdventure, route } from './adventure';
 import { updateFireRing } from './systems/fire-ring';
 import { updateSynergies } from './systems/synergy';
 import { recordStep, updateGhostReplay } from './systems/replay';
+import { updateAchievements } from './systems/achievements';
 
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
@@ -128,6 +129,10 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
   if (state.phase !== 'playing') return events;
   if (state.recording) input = recordStep(state.recording, input);
   if (state.ghost) updateGhostReplay(state.ghost, step);
+  return updateAchievements(state, simulateStep(state, input, dt, events));
+}
+
+function simulateStep(state: GameState, input: Input, dt: number, events: GameEvent[]): GameEvent[] {
   const d = Math.min(Math.max(dt, 0), BALANCE.maxDt);
   const previousTime = state.time;
   state.time += d;

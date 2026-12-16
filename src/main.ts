@@ -71,6 +71,7 @@ import { levelPlace } from './ui/level-text';
 import { recordDailyBest } from './ui/daily-best';
 import { dailyGhostLog, mountGhostToggle } from './ui/daily-ghost';
 import { finishEndlessUi, prepareEndlessUi } from './ui/endless';
+import { beginAchievements, trackAchievements } from './ui/achievements';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -470,6 +471,7 @@ function awardHero(events: GameEvent[]): void {
 }
 
 function dispatch(events: GameEvent[]): void {
+  trackAchievements(state, events);
   for (const e of events) if (e.type === 'synergyUnlocked') {
     const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
     rewardToast(`${synergy.name}: ${synergy.description}`);
@@ -723,6 +725,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
     ? createDailyGame(daily.seed, dailyGhostLog(daily.date))
     : createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
       adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  beginAchievements(state, !!daily);
   arrival.clear();
   if (!daily) {
     applyForge(state);
