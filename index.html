@@ -80,6 +80,9 @@
             <button type="button" class="snd" id="characterB">Character</button>
           </div>
           <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
+          <button type="button" class="snd" id="continueStory" hidden>
+            <strong>Continue Story</strong> <span id="continueSummary"></span>
+          </button>
           <div class="world-map" id="worldMap"></div>
           <div class="map-bottom">
             <div class="level-card" id="levelCard" aria-live="polite">
@@ -112,6 +115,10 @@
         </div>
         <div class="over" id="pauseO">
           <h2>The dark waits</h2>
+          <div id="pauseStory" hidden>
+            <p id="pauseEvent"></p>
+            <strong id="pauseGoal"></strong>
+          </div>
           <p class="keys kb">P / Esc — pause · M — sound<br><span id="combatKeys"></span></p>
           <p><span class="kb">P or click the field — return to the dark</span><span class="tc">Tap the field and the dark moves on</span></p>
         </div>

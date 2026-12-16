@@ -60,22 +60,22 @@ function enter(s: GameState, zone: Zone, skills: UpgradeId[]): void {
   s.player.hp = s.player.maxHp;
 }
 
-function usable(checkpoint?: Checkpoint): checkpoint is Checkpoint {
-  return !!checkpoint && Array.isArray(checkpoint.skills) && Number.isInteger(checkpoint.level)
-    && checkpoint.level > 0 && checkpoint.level <= checkpoint.skills.length + 1
-    && checkpoint.skills.length <= 64 && Number.isFinite(checkpoint.xp);
+export function validCheckpoint(value: unknown): value is Checkpoint {
+  const c = value as Partial<Checkpoint> | null;
+  return !!c && Array.isArray(c.skills) && typeof c.level === 'number' && Number.isInteger(c.level)
+    && c.level > 0 && c.level <= c.skills.length + 1
+    && c.skills.length <= 64 && Number.isFinite(c.xp);
 }
 
-/** Зона, с которой начнётся забег: испорченное сохранение возвращает к началу уровня. */
 export function startZone(id: LevelId, checkpoint?: Checkpoint): Zone {
-  return journey(id)[usable(checkpoint) ? 1 : 0];
+  return journey(id)[validCheckpoint(checkpoint) ? 1 : 0];
 }
 
 export function startStory(s: GameState, checkpoint?: Checkpoint): void {
   const zone = startZone(s.levelId, checkpoint);
   s.adventure = undefined;
   const skills: UpgradeId[] = [];
-  if (usable(checkpoint)) {
+  if (validCheckpoint(checkpoint)) {
     for (const id of checkpoint.skills) {
       if (!availableUpgrades(s).includes(id)) continue;
       UPGRADES[id].apply(s);
@@ -96,7 +96,7 @@ export function startStory(s: GameState, checkpoint?: Checkpoint): void {
 }
 
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-export function nextSite(q: Story): Site {
+export function nextSite(q: Pick<Story, 'zone' | 'levelId' | 'used'>): Site {
   const sites = area(q.zone, q.levelId).sites;
   return sites.find((site, i) => site.kind !== 'chest' && !q.used.includes(i)) ?? sites[sites.length - 1]!;
 }

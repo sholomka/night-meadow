@@ -42,7 +42,8 @@ import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
-import { journey, storyBrief, nearby, nextSite, verbs, type Checkpoint } from './core/story';
+import { journey, storyBrief, nearby, nextSite, verbs } from './core/story';
+import { storyProgress, storyGoal, storyEvent } from './ui/story-progress';
 import { area } from './core/areas';
 import { route } from './core/adventure';
 import { sentinel } from './core/systems/encounters';
@@ -503,6 +504,7 @@ function dispatch(events: GameEvent[]): void {
     else showBanner(message);
   }
   if (state?.story) for (const e of events) {
+    lastStoryEvent = storyEvent(state.levelId, state.story, e) ?? lastStoryEvent;
     if (e.type === 'purchase' && !inventory.owned.includes(e.item.id)) {
       inventory = {...inventory,owned:[...inventory.owned,e.item.id]};
       found.push(e.item.name);
@@ -619,27 +621,27 @@ try {
   const saved = localStorage.getItem('nightMeadow.mode');
   if (saved === 'classic' || saved === 'adventure') playMode.value = saved;
 } catch { /* Хранилище недоступно. */ }
-playMode.addEventListener('change', () => {
+function savePlayMode() {
   try { localStorage.setItem('nightMeadow.mode', playMode.value); } catch { /* Только на эту сессию. */ }
+}
+playMode.addEventListener('change', () => {
+  savePlayMode();
   renderCampaign();
   updateShop();
 });
 
-function checkpointKey(level: LevelId, hero: string) { return 'nightMeadow.story.1.' + level + '.' + hero; }
-function passage(level: LevelId, hero: string): Checkpoint | undefined {
-  try {
-    const data = JSON.parse(localStorage.getItem(checkpointKey(level, hero)) ?? 'null');
-    if (data && Array.isArray(data.skills)) return data;
-  } catch { /* Нет сохранения. */ }
-}
-function savePassage(s: GameState, checkpoint: Checkpoint | null) {
-  try {
-    const key = checkpointKey(s.levelId, s.heroId);
-    if (checkpoint) localStorage.setItem(key, JSON.stringify(checkpoint));
-    else localStorage.removeItem(key);
-    return true;
-  } catch { return false; }
-}
+const { passage, savePassage, latestPassage } = storyProgress(() => localStorage);
+let lastStoryEvent = '';
+$('continueStory').onclick = () => {
+  const saved = latestPassage(levels);
+  if (!saved) return renderCampaign();
+  selectedLevel = saved.levelId;
+  playMode.value = 'story';
+  savePlayMode();
+  chooseHero(saved.heroId);
+  startSelectedLevel();
+  intro.skip();
+};
 
 function renderCampaign(animation: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
@@ -661,6 +663,9 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
     'Tap Auto to fire at nearby enemies or drag Attack to aim.' : 'Click to aim and fire. R toggles Auto. Cast spells with 1–4.') : 'Your hero attacks automatically.';
   $('combatKeys').textContent = story ? 'R auto fire · Hold click to aim · F target nearest · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
   const resume = story && passage(selectedLevel, heroId);
+  const latest = latestPassage(levels);
+  $('continueStory').hidden = !latest;
+  $('continueSummary').textContent = latest?.summary ?? '';
   $('restartStory').hidden = !resume;
   playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
   if (story) {
@@ -753,6 +758,7 @@ function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: t
   }
   if (state.story) {
     view.stage = area(state.story.zone,state.levelId).name;
+    lastStoryEvent = 'Reached ' + view.stage;
     view.description = storyBrief(levelId,state.story.zone);
     view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
   }
@@ -1068,7 +1074,14 @@ function syncOverlay(s: GameState): void {
     showOverlay('levelUp');
   } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
   else if (s.phase === 'won') { finishRun(s); showOverlay(daily ? 'dead' : 'won'); }
-  else if (s.phase === 'paused') showOverlay('pause');
+  else if (s.phase === 'paused') {
+    $('pauseStory').hidden = !s.story;
+    if (s.story) {
+      $('pauseEvent').textContent = lastStoryEvent;
+      $('pauseGoal').textContent = 'Next · ' + storyGoal(s.levelId, s.story);
+    }
+    showOverlay('pause');
+  }
   else showOverlay(null);
 }
 
@@ -1213,11 +1226,12 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('blur', () => { if (state?.phase === 'playing' && !intro.active) togglePause(state); });
 view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
-$('startB').addEventListener('click', () => {
+function startSelectedLevel() {
   // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
   startRun(selectedLevel);
-});
+}
+$('startB').addEventListener('click', startSelectedLevel);
 $('dailyB').addEventListener('click', () => {
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
   startDaily();
