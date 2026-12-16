@@ -23,7 +23,12 @@ let reportResult;
 const server = await createServer({
   root,
   resolve: {
-    alias: { './core/game': join(root, 'tests/browser/upgrade-cards-fixture.ts') },
+    // Фикстура перехватывает и './game' (импорт в core/daily.ts), иначе Daily в сценариях
+    // создавал бы настоящий game мимо фикстуры.
+    alias: {
+      './core/game': join(root, 'tests/browser/upgrade-cards-fixture.ts'),
+      './game': join(root, 'tests/browser/upgrade-cards-fixture.ts'),
+    },
   },
   server: { host: '127.0.0.1', port: 0 },
   plugins: [{
