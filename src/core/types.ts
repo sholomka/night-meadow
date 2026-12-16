@@ -123,6 +123,8 @@ export interface Objective {
 }
 
 export interface GameState {
+  dawnRun?: true;
+  endless?: EndlessRun;
   achievements?: import('./systems/achievements').AchievementRun;
   ownedGear?: readonly string[];
   magic?: { mana:number; maxMana:number; cooldowns:number[]; power?:number[]; efficiency?:number[] };
@@ -165,6 +167,17 @@ export interface GameState {
   synergy?: SynergyState;
   /** Уровень героя из лагеря (1–12): по нему рендер выбирает ступень облика. Нет поля — значит 1. */
   heroRank?: number;
+  /** Журнал ввода этого забега; есть только в Daily. */
+  recording?: import('./systems/replay').ReplayLog;
+  /** Призрак лучшего забега дня; есть только в Daily. */
+  ghost?: import('./systems/replay').ReplayGhost;
+}
+
+export interface EndlessRun {
+  startedAt: number;
+  spawnTimer: number;
+  nextWaveAt: number;
+  nextBossAt: number;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */

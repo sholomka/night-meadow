@@ -237,6 +237,18 @@ export const BALANCE = {
 /** Общий шаг симуляции ежедневного испытания для любой частоты кадров. */
 export const DAILY_STEP = 1 / 60;
 
+/**
+ * Журнал ввода Daily. Поднимайте version при любой правке, которая меняет ход симуляции
+ * (баланс, порядок систем, расход случайных чисел): старые записи тогда просто не загрузятся.
+ */
+export const REPLAY = {
+  version: 1,
+  /** Делений на единицу оси движения. */
+  axisSteps: 100,
+  /** Предел журнала: 30 минут забега. */
+  maxSteps: 30 * 60 * 60,
+} as const;
+
 /** Усиление Лунных клинков после эволюции. */
 export const LUNAR_EVOLUTION = {
   bladeRadiusMultiplier: 1.5,
@@ -328,6 +340,32 @@ export const META_BALANCE = {
 
 /** Длина забега, секунды: продержался столько — наступает рассвет и победа. */
 export const RUN_LENGTH = 600;
+
+export const ENDLESS = {
+  spawnIntervalStart: 0.22,
+  spawnIntervalMin: 0.11,
+  hpBonus: 1.8,
+  eliteChanceStart: 0.025,
+  eliteChanceMax: 0.10,
+  waveInterval: 30,
+  waveSize: 10,
+  maxEnemies: 240,
+  firstBossAt: 60,
+  bossIntervalStart: 90,
+  bossIntervalMin: 45,
+  bossHpMultiplier: 3,
+} as const;
+
+export function endlessDifficulty(elapsed: number) {
+  // Половина прироста достигается на шестой минуте, затем рост замедляется.
+  const ramp = elapsed / (elapsed + 360);
+  return {
+    spawnInterval: ENDLESS.spawnIntervalStart - (ENDLESS.spawnIntervalStart - ENDLESS.spawnIntervalMin) * ramp,
+    hpMultiplier: 1 + ENDLESS.hpBonus * ramp,
+    eliteChance: ENDLESS.eliteChanceStart + (ENDLESS.eliteChanceMax - ENDLESS.eliteChanceStart) * ramp,
+    bossInterval: ENDLESS.bossIntervalStart - (ENDLESS.bossIntervalStart - ENDLESS.bossIntervalMin) * ramp,
+  };
+}
 
 export const CAMPAIGN_HP_PER_CHAPTER = 5;
 

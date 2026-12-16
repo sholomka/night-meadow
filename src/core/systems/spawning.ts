@@ -35,6 +35,7 @@ export function spawnEnemy(state: GameState, kind?: EnemyKind, at?: Vec): Enemy 
 }
 
 export function updateSpawning(state: GameState, dt: number, events?: GameEvent[]): void {
+  if (state.endless) return;
   const rate = state.bossSpawnIndex > 0 ? BOSS.reinforcementRate : wavePace(state.time).spawnRate;
   state.spawnTimer -= dt * rate;
   while (state.spawnTimer <= 0) {

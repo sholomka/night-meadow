@@ -38,6 +38,7 @@ import { HORROR, clamp01, heartbeat, lowHealthIntensity, nightAlpha, twitchOffse
 import { GlowCache, makeLayer, rgb, type Layer } from './sprites';
 
 import { drawFireRing } from './fire-ring';
+import { ReplayGhostView } from './replay-ghost';
 
 interface FloatText { critical?: boolean; x: number; y: number; text: string; life: number }
 /** Момент, когда герой в забеге перешёл на новую ступень облика. Время — игровое. */
@@ -74,6 +75,7 @@ const CANVAS_FONT = '"Philosopher", "Inter", sans-serif';
 export class Renderer {
   private spells = new SpellEffects();
   private combat = new CombatEffects();
+  private replayGhost = new ReplayGhostView();
   private g: CanvasRenderingContext2D;
   private w = 800;
   private h = 500;
@@ -146,6 +148,7 @@ export class Renderer {
 
   reset(state: GameState): void {
     this.combat.reset();
+    this.replayGhost.reset();
     this.spells.reset();
     this.camX = state.player.x;
     this.camY = state.player.y;
@@ -218,7 +221,7 @@ export class Renderer {
     const ox = W / 2 - this.camX + sx;
     const oy = H / 2 - this.camY + sy;
     const hx = p.x + ox, hy = p.y + oy;
-    const dawn = dawnProgress(t);
+    const dawn = state.endless ? 0 : dawnProgress(t);
     const lightRadius = this.lightRadius();
     // Глава может смениться между забегами: земля другой главы запекается заново.
     const biome = BIOMES[chapterLook(state.chapterId)];
@@ -265,6 +268,7 @@ export class Renderer {
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
 
+    this.replayGhost.draw(g, state, v => v.x + ox, v => v.y + oy, 1);
     // Свет поля и частицы остаются за силуэтом героя.
     const orb = this.drawHero(state, hx, hy);
     g.save();
