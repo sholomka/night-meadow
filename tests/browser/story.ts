@@ -9,10 +9,17 @@ function check(value: unknown, message: string) { if (!value) throw Error(messag
 
 try {
   const resumed = sessionStorage.getItem('crossed');
-  if (resumed) check(button('#startB').textContent==='Resume','Нет продолжения');
-  button('#startB').click();
+  const resume = button('#continueStory');
+  if (resumed) {
+    check(!resume.hidden && resume.textContent?.includes('Mage · Whispering Wood · Cleanse Root Shrine'), 'Wrong checkpoint');
+    resume.click();
+    check(!button('#introO').classList.contains('on') && button('#playMode').value === 'story', 'Continue needs another click');
+  } else {
+    check(resume.hidden, 'Unexpected checkpoint');
+    button('#startB').click();
+  }
   game.gems = [];
-  button('#introO').dispatchEvent(new PointerEvent('pointerdown'));
+  if (!resumed) button('#introO').dispatchEvent(new PointerEvent('pointerdown'));
   await frame();
   if (resumed) {
     check(button('#autoFire').getAttribute('aria-pressed')==='true','Auto was not restored');
@@ -94,6 +101,12 @@ try {
         check(dialog.open && button('#speaker').textContent===site.name,'Missing story speaker');
         window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
         check(!dialog.open,'E did not resume Story');
+        button('#pauseB').click();
+        await frame();
+        check(!button('#pauseStory').hidden && button('#pauseEvent').textContent?.includes(site.name)
+          && button('#pauseGoal').textContent?.includes('Take Mill Key'), 'Missing story recap');
+        button('#pauseB').click();
+        await frame();
       }
       if (i===1) {
         check(game.phase==='levelUp','Нет награды за ключ');
@@ -106,6 +119,7 @@ try {
     check(button('#autoFire').getAttribute('aria-pressed')==='true','Auto did not switch on');
     sessionStorage.setItem('villageHp',String(game.player.maxHp));
     sessionStorage.setItem('crossed','true');
+    localStorage.setItem('nightMeadow.mode', 'classic');
     location.reload();
   }
 } catch (error) { await reportBrowserResult(error); }
