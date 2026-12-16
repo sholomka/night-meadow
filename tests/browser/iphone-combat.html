@@ -1,0 +1,20 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone combat benchmark</title>
+<style>
+  body { margin: 0; background: #10191c; color: white; font: 16px system-ui; }
+  main { position: relative; height: 75vh; touch-action: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  main button { position: absolute; right: 12px; bottom: 12px; }
+  #dodge { bottom: 60px; }
+  button { padding: .6em 1em; }
+  section { padding: 10px; }
+  pre { white-space: pre-wrap; }
+</style>
+<main><canvas id="world"></canvas><canvas id="hud"></canvas><button id="aim">Aim</button><button id="dodge">Dash</button></main>
+<section><button id="run">Run comparison</button>
+<pre id="result" aria-live="polite">Keep this tab visible and the phone still. Gestures replay automatically.</pre></section>
+<script type="module" src="./iphone-combat.ts"></script>
+</html>
