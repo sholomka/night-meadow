@@ -9,6 +9,8 @@ const idle = { moveX: 0, moveY: 0 };
 
 function encounter(levelId: LevelId) {
   const state = createGame({ levelId, seed: 42 });
+  // Проверяем попадания по герою только от атак босса.
+  state.weather = undefined;
   const { goal } = getLevel(levelId);
   if (goal.type !== 'boss') throw new Error('Expected boss goal');
   state.spawnTimer = Infinity;

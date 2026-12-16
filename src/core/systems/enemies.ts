@@ -1,7 +1,7 @@
 import { bearing } from '../navigation';
 import { terrain, constrain } from '../areas';
 import { patrolTarget } from './patrol';
-import { BALANCE, ELITE, ENEMIES, PLAYER_START, wavePace } from '../config';
+import { BALANCE, ELITE, ENEMIES, PLAYER_START, wavePace, WEATHER } from '../config';
 import type { GameEvent, GameState } from '../types';
 import { enemyRadius } from './elites';
 import { updateGhostMovement } from './ghost';
@@ -14,6 +14,7 @@ import { updateEnemyKnockback } from './knockback';
 export function updateEnemies(state: GameState, dt: number, events: GameEvent[]): void {
   const p = state.player;
   const pace = wavePace(state.story ? 0 : state.time);
+  const bloodMoonSpeed = state.weather?.active?.kind === 'bloodMoon' ? WEATHER.bloodMoon.speedMultiplier : 1;
   const zone = state.story && terrain(state.story);
   const before = zone && state.enemies.map(({x,y}) => ({x,y}));
   for (const e of state.enemies) {
@@ -31,7 +32,7 @@ export function updateEnemies(state: GameState, dt: number, events: GameEvent[])
     const contact = step === p ? d : Math.hypot(p.x - e.x, p.y - e.y);
     const directionX = dx / d;
     const directionY = dy / d;
-    const moveDt = frostMovementDt(e, dt) * stunMovementShare(e, dt);
+    const moveDt = frostMovementDt(e, dt) * stunMovementShare(e, dt) * (e.kind === 'boss' ? 1 : bloodMoonSpeed);
     if (e.swarm) {
       // Мышь роя летит по прямой и не преследует героя.
       e.x += e.swarm.vx * moveDt;

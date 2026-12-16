@@ -38,6 +38,11 @@ function steer(state: GameState): Input {
     for (const shot of state.bossProjectiles) {
       score -= Math.max(0, 60 - Math.hypot(x - shot.x - shot.vx * 0.4, y - shot.y - shot.vy * 0.4));
     }
+    // Телеграфы метеоритов — та же опасность, что и снаряды босса: маг обходит и их.
+    for (const meteor of state.weather?.meteors ?? []) {
+      const gap = Math.max(0, Math.hypot(x - meteor.x, y - meteor.y) - meteor.radius);
+      score -= 200 / (1 + (gap / 40) ** 3);
+    }
     if (score > bestScore) {
       bestScore = score;
       input = { moveX, moveY };

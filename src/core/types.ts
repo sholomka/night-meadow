@@ -14,6 +14,35 @@ export type EnemyKind =
   // Враги своих локаций: см. CHAPTER_ENEMIES в config.ts.
   | 'rotcap' | 'lurker' | 'gargoyle' | 'wraith' | 'iceGolem';
 
+/** Вид погодного события ночи: туман, кровавая луна, метеоритный дождь. См. systems/weather.ts. */
+export type WeatherEventKind = 'fog' | 'bloodMoon' | 'meteorShower';
+
+/** Зона предстоящего удара метеора. */
+export interface WeatherMeteor extends Vec {
+  radius: number;
+  /** Время удара, секунды от старта забега. */
+  landsAt: number;
+}
+
+export interface ScheduledWeather {
+  kind: WeatherEventKind;
+  startsAt: number;
+  endsAt: number;
+}
+
+/** Состояние погодных событий забега; заведено только в несюжетных режимах. */
+export interface WeatherState {
+  /** Оставшиеся события в порядке начала. */
+  upcoming: ScheduledWeather[];
+  /** Текущее событие; null — ночь ясна. */
+  active: ScheduledWeather | null;
+  /** Время следующего предупреждения во время дождя. */
+  nextWarningAt: number;
+  chestPending: boolean;
+  /** Активные телеграфируемые зоны метеоритов. */
+  meteors: WeatherMeteor[];
+}
+
 export interface Player extends Vec {
   hp: number;
   maxHp: number;
@@ -168,6 +197,8 @@ export interface GameState {
   recording?: import('./systems/replay').ReplayLog;
   /** Призрак лучшего забега дня; есть только в Daily. */
   ghost?: import('./systems/replay').ReplayGhost;
+  /** Погодные события ночи в несюжетных забегах. */
+  weather?: WeatherState;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */
@@ -191,6 +222,14 @@ export type GameEvent =
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; radius?: number; phase?: number }
   | { type: 'playerHit'; amount: number }
   | { type: 'levelUp' }
+  /** Погодное событие началось: рендер рисует оверлей, UI показывает баннер. */
+  | { type: 'weatherStart'; kind: WeatherEventKind; endsAt: number }
+  /** Погодное событие закончилось: ночь возвращается к обычной. */
+  | { type: 'weatherEnd'; kind: WeatherEventKind }
+  /** Метеорит телеграфируется: круг на земле, удар в landsAt. */
+  | { type: 'meteorWarning'; x: number; y: number; radius: number; landsAt: number }
+  /** Метеорит ударился: урон герою внутри круга. */
+  | { type: 'meteorImpact'; x: number; y: number; radius: number }
   | { type: 'gameOver' }
   /** Цепочка разряда: от героя до последней цели. */
   | { type: 'lightning'; points: { x: number; y: number }[]; /** id задетых врагов по порядку. */ targets?: number[] }

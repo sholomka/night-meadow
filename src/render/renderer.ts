@@ -29,6 +29,7 @@ import { BIOMES, chapterLook } from './biomes';
 import { BOSS_LOOKS, bossPose, type BossLook } from './bosses';
 import { drawHamlet } from './hamlet';
 import { drawWeather, Weather } from './weather';
+import { drawWeatherEvents, fogLightScale } from './weather-events';
 import { HERO_LIGHT, drawHero, heroLightAt, heroLook, type HeroLight } from './hero';
 import type { HeroId } from '../core/campaign';
 import { getLevel } from '../core/levels';
@@ -222,7 +223,8 @@ export class Renderer {
     const oy = H / 2 - this.camY + sy;
     const hx = p.x + ox, hy = p.y + oy;
     const dawn = dawnProgress(t);
-    const lightRadius = this.lightRadius();
+    // Туман сжимает круг света героя: видимость падает.
+    const lightRadius = this.lightRadius() * fogLightScale(state);
     // Глава может смениться между забегами: земля другой главы запекается заново.
     const biome = BIOMES[chapterLook(state.chapterId)];
     if (this.meadow.biome !== biome) this.meadow = new Meadow(this.dpr, this.glow, biome);
@@ -306,6 +308,7 @@ export class Renderer {
     this.drawDangerFrame(danger, t);
     this.drawBloodMoon(dawn);
     this.drawDawn(dawn);
+    drawWeatherEvents(g, state, W, H, v => v.x + ox, v => v.y + oy, 1, 1, this.reducedMotion);
     this.drawBossProjectiles(state.bossProjectiles, ox, oy, bossLook);
     if (state.story) {
       drawHamlet(g,state,v=>v.x+ox,v=>v.y+oy,1,1);

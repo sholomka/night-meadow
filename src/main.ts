@@ -47,6 +47,7 @@ import { area } from './core/areas';
 import { route } from './core/adventure';
 import { sentinel } from './core/systems/encounters';
 import { showBanner, hideBanner } from './ui/banner';
+import { announceWeather } from './ui/weather-banner';
 import { iconSvg } from './ui/icons';
 import { hasSolarEvolution, solarEvolutionHint } from './core/systems/fire-ring';
 import { SYNERGIES, synergyHint } from './core/systems/synergy';
@@ -541,6 +542,7 @@ const SWARM_SIDE: Record<string, string> = { left: 'from the left', right: 'from
 /** Баннеры для событий поляны. Появление Стража объявляет сам рендерер. */
 function announce(events: GameEvent[]): void {
   for (const e of events) {
+    if (e.type === 'weatherStart') announceWeather(e);
     if (e.type === 'bossPhase') showBanner('Phase ' + (e.phase === 2 ? 'II' : 'III') + ' · Dodge the red circles!');
     if (e.type === 'swarmWarning') showBanner(`A bat swarm is breaking in ${SWARM_SIDE[e.side] ?? ''}!`.replace(' !', '!'));
     else if (e.type === 'eliteSpawn') showBanner('Something stepped out of the dark — it guards a chest');

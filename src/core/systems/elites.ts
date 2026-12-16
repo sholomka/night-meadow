@@ -1,7 +1,7 @@
 import { difficultyTime } from '../levels';
 import { ELITE, ENEMIES, SWARM, eliteChance } from '../config';
 import { rollUpgradeChoices } from '../upgrades';
-import type { Enemy, GameEvent, GameState } from '../types';
+import type { Enemy, GameEvent, GameState, Vec } from '../types';
 
 /** Радиус врага с учётом элитности. */
 export function enemyRadius(e: Enemy): number {
@@ -32,10 +32,10 @@ export function rollElite(state: GameState, e: Enemy): void {
   makeElite(e);
 }
 
-/** Элитный враг роняет сундук на месте смерти. */
-export function dropChest(state: GameState, e: Enemy, events: GameEvent[]): void {
-  state.chests.push({ x: e.x, y: e.y, collected: false });
-  events.push({ type: 'chestDropped', x: e.x, y: e.y });
+/** Оставляет сундук в заданной точке мира. */
+export function dropChest(state: GameState, { x, y }: Vec, events: GameEvent[]): void {
+  state.chests.push({ x, y, collected: false });
+  events.push({ type: 'chestDropped', x, y });
 }
 
 /**
