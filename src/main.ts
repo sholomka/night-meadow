@@ -72,6 +72,7 @@ import { recordDailyBest } from './ui/daily-best';
 import { dailyGhostLog, mountGhostToggle } from './ui/daily-ghost';
 import { finishEndlessUi, prepareEndlessUi } from './ui/endless';
 import { beginAchievements, trackAchievements } from './ui/achievements';
+import { mountTalents } from './ui/talents';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -472,6 +473,7 @@ function awardHero(events: GameEvent[]): void {
 
 function dispatch(events: GameEvent[]): void {
   trackAchievements(state, events);
+  if (events.some((e) => e.type === 'revived')) showBanner('Second Wind! You rise again');
   for (const e of events) if (e.type === 'synergyUnlocked') {
     const synergy = SYNERGIES.find(({ id }) => id === e.id)!;
     rewardToast(`${synergy.name}: ${synergy.description}`);
@@ -679,6 +681,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
 }
 renderCampaign(takeJourney());
 updateShop();
+mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
