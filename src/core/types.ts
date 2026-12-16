@@ -123,6 +123,8 @@ export interface Objective {
 }
 
 export interface GameState {
+  dawnRun?: true;
+  endless?: EndlessRun;
   ownedGear?: readonly string[];
   magic?: { mana:number; maxMana:number; cooldowns:number[]; power?:number[]; efficiency?:number[] };
   story?: import('./story').Story;
@@ -168,6 +170,13 @@ export interface GameState {
   recording?: import('./systems/replay').ReplayLog;
   /** Призрак лучшего забега дня; есть только в Daily. */
   ghost?: import('./systems/replay').ReplayGhost;
+}
+
+export interface EndlessRun {
+  startedAt: number;
+  spawnTimer: number;
+  nextWaveAt: number;
+  nextBossAt: number;
 }
 
 /** Направление движения от -1 до 1 по каждой оси. */

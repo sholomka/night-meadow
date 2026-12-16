@@ -15,6 +15,7 @@ import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
 import { updateSpawning } from './systems/spawning';
+import { updateEndless } from './systems/endless';
 import { initMagic, updateMagic } from './systems/magic';
 import { updateWeapons } from './systems/weapons';
 import { updateLightning } from './systems/lightning';
@@ -139,6 +140,7 @@ export function step(state: GameState, input: Input, dt: number): GameEvent[] {
     if (state.phase !== 'playing') return events;
   } else {
     updatePlayer(state, input, d);
+    updateEndless(state, d, events);
     updateSpawning(state, d, events);
     updateBossSpawning(state, events);
     updateChapterEncounters(state, previousTime, events);
