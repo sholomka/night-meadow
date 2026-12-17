@@ -1,3 +1,4 @@
+﻿import { sculptHead } from './sovereign-head';
 import type { Skin } from './skeleton';
 import { skinMesh, type Paint, type Point } from './skin-mesh';
 
@@ -5,10 +6,11 @@ const { sin, cos, PI } = Math;
 const tau=2*PI;
 const velvet:Paint=[0,0x101944], blue:Paint=[0,0x23408b], gold:Paint=[1,0xffc15c,.18];
 const light:Paint=[7,0xffda73,.75], cyan:Paint=[7,0x99ffff,1], azure:Paint=[7,0x209aff,.8];
-const skin:Paint=[2,0xecaa81], hair:Paint=[3,0x50291d], ink:Paint=[4,0x090e1b], white:Paint=[1,0xeaf7ff];
+const skin:Paint=[2,0xecaa81], ink:Paint=[4,0x090e1b], white:Paint=[1,0xeaf7ff];
 
 export function sovereign(tier:number):Skin {
-  const { data, indices, bones, bone, loft, shape, oval, leaf, band }=skinMesh();
+  const mesh=skinMesh();
+  const { data, indices, bones, bone, loft, shape, oval, leaf, band }=mesh;
   const root=bone(-1,0,25,0), chest=bone(root,0,28,0), head=bone(chest,0,47,1);
   const cape=bone(chest,0,39,-4), hem=bone(cape,0,22,-9);
   const halo=bone(head,0,48,-2);
@@ -47,26 +49,7 @@ export function sovereign(tier:number):Skin {
   leaf(chest,gold,[0,31,5.7],[0,40,5.7],2.3,.8);
   leaf(chest,cyan,[0,33,6.4],[0,38,6.4],1.2,.56);
 
-  // Скулы, выступающий подбородок и приподнятые уголки улыбки.
-  shape(head,skin,[0,0,2],[[42,1.9,3.7],[43,3.4,4.2],[45.8,4.8,4.7],
-    [47.4,4.65,4.35],[48.3,4.8,4.7],[50.6,4.5,4.3],[52,3,3]],16);
-  shape(head,skin,[0,45.3,6.4],[[0,.54,.55],[.55,.89,1.14],[2.8,.34,.23]],8);
-  oval(head,hair,[0,48.5,-.7],5.2,5.6,4.9,12);
-  for(const s of sides) {
-    oval(head,skin,[s*4.68,46,1.7],.78,1.29,.8,6);
-    oval(head,[2,0xfff6e8],[s*1.95,47,6],1.07,.59,.46);
-    oval(head,[7,0x228aff,.35],[s*1.88,47,6.4],.53,.55,.23,6);
-    oval(head,ink,[s*1.88,47,6.59],.24,.32,.12,5);
-    leaf(head,hair,[s*.72,48.85,6.55],[s*3.49,48.32,5.34],.32,.39);
-    leaf(head,[2,0x883b32],[0,43.76,6.46],[s*1.96,44.76,6.15],.31,.24);
-    leaf(head,hair,[s*4.6,46.6,2.9],[s*4,52.7,2],1.25,2.35);
-  }
-  leaf(head,[2,0xfff0de],[-1.28,44.2,6.48],[1.28,44.2,6.48],.17,.23);
-  for(let i=-2;i<=2;i++) {
-    const y=50-.3*Math.abs(i);
-    shape(head,i%2?hair:[3,0x80442a],[i*1.6,y,4.6],
-      [[0,1.1,1.4],[2,1.55,2],[3.6,1.36,1.8],[5.8-Math.abs(i)*.78,.38]],7,[.42,1,-.84]);
-  }
+  const smile=sculptHead(mesh,head);
 
   ring(halo,gold,[0,48,-2],10,.43,PI/2);
   ring(halo,light,[0,48,-2],9,.15,PI/2);
@@ -129,6 +112,7 @@ export function sovereign(tier:number):Skin {
     turn(root,.025*cos(2*walk)*run,.09*stride,.04*sway);
     turn(chest,.11*run+.03*breath,-.18*stride+.21*action,-.06*sway);
     turn(head,-.54-.09*run-.03*breath,.13*stride-.17*action+.05*sin(time*1.3));
+    turn(smile,-.11*(.5+.5*sin(time*1.6)),0);
     turn(cape,.1+.45*run+.06*breath,.12*sway,.07*stride);
     turn(hem,.12*sin(3*time-1)+.14*run,.17*stride,.12*sway);
     turn(halo,0,0,time*.44+action*.32);

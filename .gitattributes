@@ -1,2 +1,3 @@
 * text=auto eol=lf
 .bb-env-setup.sh text eol=lf
+src/render/three/sovereign.bin binary

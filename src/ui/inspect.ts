@@ -8,6 +8,11 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
   box.setAttribute('aria-label',name+' equipment');
   box.innerHTML=`<header><strong></strong><button type="button" class="snd">Done</button></header>
     <canvas width="576" height="576"></canvas>
+    ${s.heroId==='sovereign' ? `
+    <section class="inspect-view" role="radiogroup" aria-label="Portrait view">
+      <label><input type="radio" name="inspect-view" value="body" checked><span>Full body</span></label>
+      <label><input type="radio" name="inspect-view" value="face"><span>Face</span></label>
+    </section>` : ''}
     <div><button type="button" class="snd" aria-label="Rotate left">↶</button>
     <label>Zoom <input type="range" min="1" max="2.6" step=".05" value="1"></label>
     <button type="button" class="snd" aria-label="Rotate right">↷</button></div>
@@ -16,7 +21,8 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
   document.body.append(box);
   const canvas=box.querySelector('canvas')!;
   const g=canvas.getContext('2d')!;
-  const zoom=box.querySelector('input')!;
+  const zoom=box.querySelector<HTMLInputElement>('input[type="range"]')!;
+  const face=box.querySelector<HTMLInputElement>('.inspect-view input[value="face"]');
   const [close,left,right]=box.querySelectorAll('button');
   let angle=.21, pan=0, frame=0, last=-100;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,10 +35,10 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
       last=now;
       const scale=zoom.valueAsNumber, limit=288*(scale-1);
       pan=Math.max(-limit,Math.min(limit,pan));
-      portrait.show(s,tier,angle,reduced ? 1.15 : now/1000);
+      portrait.show(s,tier,angle,reduced ? 1.15 : now/1000,face?.checked ?? false);
       g.drawImage(portrait.canvas,-limit,pan-limit,576*scale,576*scale);
     }
-    if (!reduced && rotate) frame=requestAnimationFrame(paint);
+    if (!reduced && (rotate || face)) frame=requestAnimationFrame(paint);
   }
   function refresh() {
     last=-100;
@@ -43,6 +49,11 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
   left!.onclick=()=>{ angle-=Math.PI/6; refresh(); };
   right!.onclick=()=>{ angle+=Math.PI/6; refresh(); };
   zoom.oninput=refresh;
+  box.querySelector('.inspect-view')?.addEventListener('change',()=>{
+    zoom.value='1';
+    pan=0;
+    refresh();
+  });
   let drag:{id:number;x:number;y:number}|undefined;
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);

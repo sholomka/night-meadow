@@ -19,24 +19,34 @@ type Brush = CanvasRenderingContext2D;
 // Сохраняем преобразования костей и украшений из игры, меняем только проекцию.
 const portraitVertex = vertex.replace('void main()', 'void placeModel()') + `
 uniform float span;
+uniform float framing;
 void main() {
   placeModel();
   vec3 p = localPos;
   p.yz = rot(.24) * p.yz;
-  gl_Position = vec4(p.x * 2. / span, p.y * 2. / span - .76, -p.z / 120., 1.);
+  gl_Position = vec4(p.x * 2. / span, p.y * 2. / span - framing, -p.z / 120., 1.);
 }`;
 
 const fragment = `#version 300 es
 precision highp float;
 uniform highp sampler2DArray fabrics;
 uniform bool skinned;
+uniform float blink;
 in vec3 texCoord;
 in vec3 localPos;
 in vec3 worldNormal;
 in vec4 material;
 out vec4 pixel;
 void main() {
-  vec4 weave = texture(fabrics, texCoord);
+  vec3 uv=texCoord;
+  bool face=skinned && uv.z>7.5;
+  float lid=0.;
+  if(face && blink>0.) {
+    vec2 d=vec2(abs(uv.x-.5)-.204,uv.y-.5433);
+    lid=blink*(1.-smoothstep(.72,1.,length(d*vec2(8.7,22.))));
+    uv.y=mix(uv.y,.584+.21*d.y,lid);
+  }
+  vec4 weave = texture(fabrics, uv);
   vec3 base = material.rgb * (skinned ? weave.rgb * 1.16 : vec3(1.));
   float gloss = skinned ? 1. - weave.a : .72;
   vec3 n = normalize(worldNormal);
@@ -52,6 +62,10 @@ void main() {
   light += (vec3(1.,.56,.19) * amber + vec3(.18,.79,.84) * teal) * (.18 + 1.25 * edge);
   light *= .65 + .35 * smoothstep(0., 26., localPos.y);
   light += material.a * (base * .76 + vec3(.13));
+  if(face) {
+    light=mix(weave.rgb,light*.87,.43);
+    light*=1.-.45*lid*(1.-smoothstep(.001,.005,abs(texCoord.y-.549+1.1*pow(abs(abs(texCoord.x-.5)-.204),2.))));
+  }
   pixel = vec4(light, 1.);
 }`;
 
@@ -105,7 +119,7 @@ class Studio {
     return part;
   }
 
-  paint(g: Brush, state: GameState, tier: number, turn:number, clock:number) {
+  paint(g: Brush, state: GameState, tier: number, turn:number, clock:number, closeUp:boolean) {
     const { gl, skins, loc } = this;
     const { heroId, equipment } = state;
     const mage = heroId === 'mage';
@@ -120,7 +134,11 @@ class Studio {
     pose[6] = pose[6]! + (mage ? .43 : .29);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const relic = equipment.some(item => item.slot === 'relic');
-    gl.uniform1f(loc('span'), mage || heroId === 'sovereign' ? 84 : relic ? 81 : 74);
+    const span=closeUp ? 18.5 : mage || heroId === 'sovereign' ? 84 : relic ? 81 : 74;
+    gl.uniform1f(loc('span'),span);
+    gl.uniform1f(loc('framing'),closeUp ? 2*46.6/span : .76);
+    const phase=(clock+1.5)%4.7;
+    gl.uniform1f(loc('blink'),phase<.22 ? Math.sin(Math.PI*phase/.22)**2 : 0);
     skins.begin();
     const row = skins.add(model, pose, 0, 0, 1, turn, 1, 0);
     skins.prepare();
@@ -209,8 +227,9 @@ export class HeroPortrait {
 
   get canRotate() { return !!this.studio; }
 
-  show(state: GameState, tier: number, turn=.21, clock=time): void {
-    const key = state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock;
+  show(state: GameState, tier: number, turn=.21, clock=time, closeUp=false): void {
+    closeUp=closeUp && state.heroId==='sovereign';
+    const key = state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock + ':' + closeUp;
     if (key === this.last) return;
     const g = this.canvas.getContext('2d');
     if (!g) return;
@@ -223,16 +242,18 @@ export class HeroPortrait {
         const gl = layer.getContext('webgl2', { alpha: true, antialias: true });
         this.studio = gl ? new Studio(gl) : null;
       }
-      this.studio?.paint(g, state, tier, turn, clock);
+      this.studio?.paint(g, state, tier, turn, clock, closeUp);
     } catch {
       this.studio = null;
     }
     if (!this.studio) {
       g.save();
-      g.translate(96, 117);
-      g.scale(3.55, 3.55);
-      drawHero(g, 0, 0, { time, facing: 1, walk: 0, run: 0 }, state.heroId, { ...BASE_GEAR, tier });
-      drawAdornments(g, state.equipment, state.heroId, time, 1);
+      g.translate(96, closeUp ? 96 : 117);
+      const scale=closeUp ? 9.6 : 3.55;
+      g.scale(scale,scale);
+      if(closeUp) g.translate(-.25,16.3);
+      drawHero(g, 0, 0, { time:clock, facing: 1, walk: 0, run: 0 }, state.heroId, { ...BASE_GEAR, tier });
+      drawAdornments(g, state.equipment, state.heroId, clock, 1);
       g.restore();
     }
     this.last = key;

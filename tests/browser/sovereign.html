@@ -20,7 +20,7 @@ footer{padding:18px}a{color:#ffe1a0}
 <small>Night Meadow</small><h1>AI Sovereign</h1>
 <section>
 <figure><img src="/src/sovereign.webp" alt="AI Sovereign with his two guards"><figcaption>Film portrait</figcaption></figure>
-<figure id="model"><figcaption>3D · Character</figcaption></figure>
+<figure id="model"><figcaption>3D · Face</figcaption></figure>
 <figure><canvas id="sprite" width="576" height="576"></canvas><figcaption>2D · Canvas</figcaption></figure>
 </section>
 <article><canvas id="world"></canvas><canvas id="hud"></canvas></article>
@@ -55,13 +55,13 @@ function draw(now) {
   if(now-last<33) return;
   last=now;
   const t=now/1000;
-  portrait.show(state,0,Math.sin(t)*.43,t);
+  portrait.show(state,0,Math.sin(t)*.49,t,true);
   g.setTransform(1,0,0,1,0,0);
   const bg=g.createRadialGradient(288,240,20,288,240,342);
   bg.addColorStop(0,'#1d3c54');bg.addColorStop(1,'#080f1c');
   g.fillStyle=bg;g.fillRect(0,0,576,576);
-  g.setTransform(11,0,0,11,288,340);
-  drawHero(g,0,0,{time:t,walk:t*7,run:.45,facing:1},'sovereign');
+  g.setTransform(27,0,0,27,281,728);
+  drawHero(g,0,0,{time:t,walk:0,run:0,facing:1},'sovereign');
   if(!scene) return;
   if(state.time>5 || state.phase!=='playing') {
     state=createGame({heroId:'sovereign',seed:42,view:state.view});

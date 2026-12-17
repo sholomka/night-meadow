@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import faceData from './sovereign.bin?url&inline';
 import { materialLayers } from './materials';
 import type { Motion } from './combat-motion';
 import { skinMatrices, type Skin } from './skeleton';
@@ -41,7 +43,18 @@ export class SkinBuffer {
     const size=128;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());
-    gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,size,size,8,0,gl.RGBA,gl.UNSIGNED_BYTE,materialLayers(size));
+    const fabrics=materialLayers(size);
+    const pixels=new Uint8Array(9*size*size*4);
+    pixels.set(fabrics);
+    // Девятый слой — RGB-развёртка головы, 128 × 128, без исходной фотографии.
+    const face=atob(faceData.slice(faceData.indexOf(',')+1));
+    for(let i=0,p=fabrics.length;i<face.length;i+=3,p+=4) {
+      pixels[p]=face.charCodeAt(i);
+      pixels[p+1]=face.charCodeAt(i+1);
+      pixels[p+2]=face.charCodeAt(i+2);
+      pixels[p+3]=240;
+    }
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,size,size,9,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     this.palette=gl.createTexture()!;

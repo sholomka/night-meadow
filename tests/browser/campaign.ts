@@ -59,6 +59,19 @@ try {
     check(!button(selector).disabled, 'Повелитель доступен с начала игры');
     button(selector).click();
     check(button(selector).getAttribute('aria-checked') === 'true', 'Повелитель выбран');
+    button('#characterB').click();
+    button('.inspect-hero').click();
+    const inspect = $<HTMLDialogElement>('.inspect-dialog');
+    const view = $<HTMLCanvasElement>('.inspect-dialog canvas');
+    const fingerprint = () => view.toDataURL();
+    await frame();
+    const fullBody = fingerprint();
+    $('input[value="face"]').click();
+    await frame();
+    check(inspect.open && $('input[value="face"]').matches(':checked') && fingerprint() !== fullBody,
+      'Переключение на крупный план героя');
+    inspect.close();
+    $<HTMLDialogElement>('#camp').close();
     button('#startB').click();
     await play('meadow-1', true);
     check(game.heroId === 'sovereign' && $('#introO .intro-hero-name').textContent === 'AI Sovereign',
