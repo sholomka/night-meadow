@@ -4,7 +4,7 @@ import { HERO_LIGHT, heroLightAt, heroLook } from '../src/render/hero';
 import { GROUND, luma, seenLuma } from '../src/render/horror';
 import { bakeStageTerrain } from '../src/render/stage-terrain';
 import { levelsOf, type Stage } from '../src/core/levels';
-import type { ChapterId } from '../src/core/campaign';
+import { HEROES, type ChapterId } from '../src/core/campaign';
 
 // Записываем геометрию в мировых координатах без браузера и растеризации.
 function terrainCommands(chapter: ChapterId, stage: Stage, left: number) {
@@ -62,11 +62,11 @@ describe('облик глав и героев', () => {
   });
 
   it('огонёк каждого героя своего цвета и рядом с фигурой', () => {
-    expect(new Set(Object.values(HERO_LIGHT)).size).toBe(4);
-    for (const look of ['mage', 'warden', 'seer', 'knight'] as const) {
+    expect(new Set(Object.values(HERO_LIGHT)).size).toBe(HEROES.length);
+    for (const { id: look } of HEROES) {
       for (const facing of [1, -1] as const) {
         const p = heroLightAt(look, 100, 100, facing);
-        expect(Math.sign(p.x - 100)).toBe(facing);
+        expect(Math.sign(p.x - 100)).toBe(look === 'sovereign' ? -1 : facing);
         expect(Math.hypot(p.x - 100, p.y - 100)).toBeLessThan(30);
       }
     }

@@ -143,7 +143,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
       struck.add(best);
       const point = { x:best.x, y:best.y };
       points.push(point);
-      if (s.heroId === 'mage' || (s.heroId === 'seer' && points.length === 1)) from = point;
+      if (s.heroId === 'mage' || s.heroId === 'sovereign' || (s.heroId === 'seer' && points.length === 1)) from = point;
       hit(best,power,'BOLT');
     }
     if (!points.length) return;

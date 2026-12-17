@@ -74,6 +74,7 @@
 #spellbar button:last-child { --glow: #ffd273; }
 #spellbar button[data-hero="seer"] { --glow: #eb9dff; }
 #spellbar button[data-hero="knight"] { --glow: #b7caff; }
+#spellbar button[data-hero="sovereign"] { --glow: #62eaff; }
 #spellbar button:last-child:enabled {
   border-color: #fff3ad;
   box-shadow: inset 0 0 10px #df9523aa, 0 0 7px #f1b645aa;

@@ -1,5 +1,6 @@
 import type { HeroId } from '../core/campaign';
 import { drawKnight, knightLightAt } from './knight';
+import { drawSovereign, sovereignLightAt, SOVEREIGN_AURA, SOVEREIGN_LIGHT } from './sovereign';
 import { BASE_GEAR, drawAuraBehind, drawAuraFront, drawCrown, drawRunes, type HeroGear } from './hero-tiers';
 
 /**
@@ -34,6 +35,7 @@ export const HERO_LIGHT: Record<HeroId, string> = {
   warden: '#ffd98a',
   seer: '#9fe8dc',
   knight: '#68f4ff',
+  sovereign: SOVEREIGN_LIGHT,
 };
 
 /** Цвет ауры и искр каждого героя (r, g, b). */
@@ -42,16 +44,18 @@ export const HERO_AURA: Record<HeroId, string> = {
   warden: '150, 205, 255',
   seer: '150, 240, 220',
   knight: '104, 244, 255',
+  sovereign: SOVEREIGN_AURA,
 };
 
 /** Приводит произвольное значение heroId к известному облику; по умолчанию — маг. */
 export function heroLook(id: unknown): HeroId {
-  return id === 'warden' || id === 'seer' || id === 'knight' ? id : 'mage';
+  return id === 'warden' || id === 'seer' || id === 'knight' || id === 'sovereign' ? id : 'mage';
 }
 
 /** Где светится огонёк героя без отрисовки (кадры мигания после удара). */
 export function heroLightAt(look: HeroId, x: number, y: number, facing: 1 | -1, tier = 0): HeroLight {
   if (look === 'knight') return knightLightAt(x, y, facing, tier);
+  if (look === 'sovereign') return sovereignLightAt(x, y);
   const color = HERO_LIGHT[look];
   // С адепта у Стражницы лунный клинок, у Провидицы сфера над ладонью: огонёк смещается.
   if (look === 'warden') return tier ? { x: x + facing * 14, y: y + 1 - (22 + tier * 2.5) + 2, color } : { x: x + facing * 13, y: y - 24, color };
@@ -68,6 +72,7 @@ export function drawHero(
   if (look === 'warden') return drawWarden(g, x, y, pose, safe);
   if (look === 'seer') return drawSeer(g, x, y, pose, safe);
   if (look === 'knight') return drawKnight(g, x, y, pose, safe);
+  if (look === 'sovereign') return drawSovereign(g, x, y, pose, safe);
   return { ...drawMage(g, x, y, pose, safe), color: HERO_LIGHT.mage };
 }
 

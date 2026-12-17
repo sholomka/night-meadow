@@ -38,7 +38,7 @@ export function characterStats(state: GameState, preview: GameState = state): St
   const heroes = [state.heroId, preview.heroId];
   if (heroes.includes('mage')) lines.push(line('pierce', 'Spark pierce', s => s.stats.pierce));
   if (heroes.includes('warden')) lines.push(line('orbitBlades', 'Lunar blades', s => s.stats.orbitBlades));
-  if (heroes.includes('seer')) lines.push(line('lightningLevel', 'Lightning level', s => s.stats.lightningLevel));
+  if (heroes.includes('seer') || heroes.includes('sovereign')) lines.push(line('lightningLevel', 'Lightning level', s => s.stats.lightningLevel));
   if (heroes.includes('knight')) lines.push(line('frostDuration', 'Frost duration', s => s.stats.frostDuration, 's'));
   return lines;
 }

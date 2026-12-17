@@ -255,6 +255,10 @@ export function applyHeroProgress(state: GameState, progress: HeroProgress): voi
       stats.lightningLevel += t.signature + (t.mastery ? mastery.seer.lightning : 0);
       if (t.mastery) stats.magnet += mastery.seer.magnet;
       break;
+    case 'sovereign':
+      stats.lightningLevel += t.signature + (t.mastery ? mastery.sovereign.lightning : 0);
+      if (t.mastery) stats.critChance = Math.min(1, stats.critChance + mastery.sovereign.crit);
+      break;
     case 'knight':
       stats.frostDuration += t.signature * FROST_PULSE.extraSeconds + (t.mastery ? mastery.knight.duration : 0);
       if (t.mastery) stats.regen += mastery.knight.regen;

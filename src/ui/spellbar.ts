@@ -38,6 +38,8 @@ const spells = [
 ];
 
 const ultimates = new Map([
+  ['sovereign', sigil('M24 7A17 17 0 1 0 24 41A17 17 0 1 0 24 7 M24 13A11 11 0 1 1 24 35A11 11 0 1 1 24 13 M24 17L29 24L24 31L19 24Z',
+    'M8 22C-18 46 66 20 40 14 M24 2V9M24 39V46')],
   ['mage', sigil('M28 3A21 21 0 1 0 45 29A17 17 0 0 1 28 3 M32 6L35 15L44 18L35 21L32 30L29 21L20 18L29 15Z',
     'M18 9A17 17 0 0 0 35 38M32 13V23M27 18H37M14 25V31M11 28H17')],
   ['warden', sigil('M24 2L43 10Q42 35 24 46Q6 35 5 10Z M24 7L10 13Q12 32 24 40Q36 32 38 13Z M24 9L34 28L24 24L14 28Z',
@@ -49,6 +51,7 @@ const ultimates = new Map([
 ]);
 
 const kits:Record<string,string[]> = {
+  sovereign:['Pierce enemies with plasma','Slow nearby foes and guard','Chain lightning between foes','Heal and guard'],
   warden:['Cleave foes ahead','Freeze nearby foes and guard','Strike a ring of foes','Block incoming damage'],
   seer:['Fire three piercing rays','Freeze a distant area','Burst around the first target','Heal and guard'],
   knight:['Strike the first foe','Freeze a cone ahead','Call lightning on one foe','Guard and chill nearby foes'],

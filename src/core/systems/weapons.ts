@@ -1,7 +1,7 @@
 import { terrain } from '../areas';
 import { clearPath } from '../navigation';
-import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION } from '../config';
-import type { Enemy, GameEvent, GameState, Input } from '../types';
+import { BALANCE, ELITE, ENEMIES, LUNAR_EVOLUTION, SOVEREIGN } from '../config';
+import type { Enemy, GameEvent, GameState, Input, RobotIndex, Vec } from '../types';
 import { damageEnemy } from './combat';
 import { hasLunarEvolution } from './evolution';
 import { enemyRadius } from './elites';
@@ -18,9 +18,8 @@ export function isOnScreen(state: GameState, e: Enemy): boolean {
     && Math.abs(e.y - state.player.y) <= state.view.h / 2 + r;
 }
 
-/** Ближайший к магу враг среди тех, что уже видны на экране: за кадр маг не стреляет. */
-export function nearestEnemy(state: GameState): Enemy | undefined {
-  const p = state.player;
+/** Ближайший к стрелку враг среди видимых на экране. */
+export function nearestEnemy(state: GameState, p: Vec = state.player): Enemy | undefined {
   let best: Enemy | undefined;
   let bestD = Infinity;
   for (const e of state.enemies) {
@@ -32,6 +31,39 @@ export function nearestEnemy(state: GameState): Enemy | undefined {
     }
   }
   return best;
+}
+
+export function robotPosition(state: GameState, index: RobotIndex): Vec {
+  const side = index === 0 ? -1 : 1;
+  return {
+    x: state.player.x + side * SOVEREIGN.robotOffset,
+    y: state.player.y - SOVEREIGN.hoverHeight + side * SOVEREIGN.bob * Math.sin(state.time * SOVEREIGN.frequency),
+  };
+}
+
+function shoot(state: GameState, origin: Vec, angle: number, robot?: RobotIndex): void {
+  state.projectiles.push({
+    x: origin.x, y: origin.y, robot,
+    vx: Math.cos(angle) * BALANCE.projectileSpeed,
+    vy: Math.sin(angle) * BALANCE.projectileSpeed,
+    life: BALANCE.projectileLife,
+    pierce: state.stats.pierce,
+    hit: new Set(),
+  });
+}
+
+function updateRobots(state: GameState, dt: number): void {
+  const timers = state.robotTimers;
+  if (!timers) return;
+  for (const index of [0, 1] as const) {
+    timers[index] = Math.max(0, timers[index] - dt);
+    if (timers[index] > 0) continue;
+    const origin = robotPosition(state, index);
+    const target = nearestEnemy(state, origin);
+    if (!target) continue;
+    shoot(state, origin, Math.atan2(target.y - origin.y, target.x - origin.x), index);
+    timers[index] = SOVEREIGN.cooldown;
+  }
 }
 
 export function orbitBladePosition(state: GameState, index: number): { x: number; y: number; angle: number } {
@@ -63,17 +95,11 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[],
     const base = Math.atan2(aim.y, aim.x);
     for (let i = 0; i < st.projectiles; i++) {
       const a = base + (i - (st.projectiles - 1) / 2) * BALANCE.projectileSpread;
-      state.projectiles.push({
-        x: p.x,
-        y: p.y,
-        vx: Math.cos(a) * BALANCE.projectileSpeed,
-        vy: Math.sin(a) * BALANCE.projectileSpeed,
-        life: BALANCE.projectileLife,
-        pierce: st.pierce,
-        hit: new Set(),
-      });
+      shoot(state, p, a);
     }
   }
+
+  updateRobots(state, dt);
 
   // При небольшой толпе дешевле пройти по всему списку.
   const grid = state.enemies.length >= GRID_MIN_ENEMIES
@@ -95,7 +121,7 @@ export function updateWeapons(state: GameState, dt: number, events: GameEvent[],
       const r = enemyRadius(e) + BALANCE.projectileRadius;
       if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 >= r * r) continue;
       b.hit.add(e.id);
-      damageEnemy(state, e, st.damage, events);
+      damageEnemy(state, e, b.robot === undefined ? st.damage : st.damage * SOVEREIGN.damageMultiplier, events);
       if (b.pierce <= 0) {
         b.life = 0;
         break;

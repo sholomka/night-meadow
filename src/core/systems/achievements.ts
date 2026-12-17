@@ -62,7 +62,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   ...heroes.flatMap(hero => tiers('Ultimates', `ultimate.${hero}`, [targets.ultimate],
     () => ULTIMATES[hero].name, () => `Cast ${ULTIMATES[hero].name}.`)),
   ...tiers('Ultimates', 'ultimateKinds', [targets.ultimateKinds],
-    () => 'Master of Ultimates', n => `Use all ${n} heroes’ ultimates across your runs.`),
+    () => 'Master of Ultimates', n => `Use ${n} different heroes’ ultimates across your runs.`),
   ...tiers('Victories & Treasure', 'wins', targets.wins,
     n => `Victories · ${n}`, n => `Win ${n} ${n === 1 ? 'run' : 'runs'}.`),
   ...tiers('Victories & Treasure', 'dailyWins', targets.dailyWins,

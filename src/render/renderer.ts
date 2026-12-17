@@ -798,10 +798,10 @@ export class Renderer {
       const dx = -b.vx / v, dy = -b.vy / v;
       for (let k = 3; k >= 1; k--) {
         g.globalAlpha = 0.5 - k * 0.12;
-        this.glow.draw(g, '#ff9a3c', x + dx * k * 6, y + dy * k * 6, 10 - k * 1.5);
+        this.glow.draw(g, b.robot === undefined ? '#ff9a3c' : '#328aff', x + dx * k * 6, y + dy * k * 6, 10 - k * 1.5);
       }
       g.globalAlpha = 0.85;
-      this.glow.draw(g, '#ffb547', x, y, 16);
+      this.glow.draw(g, b.robot === undefined ? '#ffb547' : '#62eaff', x, y, 16);
       g.globalAlpha = 1;
       this.glow.draw(g, '#fff4d6', x, y, 6);
     }

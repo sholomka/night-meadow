@@ -7,6 +7,7 @@ export const ULTIMATES = {
   mage: { name: 'Arcane Nova', ...ULTIMATE_POWER.mage },
   warden: { name: 'Lunar Surge', ...ULTIMATE_POWER.warden },
   seer: { name: 'Storm Bloom', ...ULTIMATE_POWER.seer },
+  sovereign: { name: 'Singularity', ...ULTIMATE_POWER.sovereign },
   knight: { name: 'Deep Frost', ...ULTIMATE_POWER.knight },
 } satisfies Record<HeroId, { name: string; radius: number; damage: number }>;
 
@@ -39,6 +40,14 @@ export function updateUltimate(
         vx: (distance ? dx / distance : player.facing) * speed,
         vy: (distance ? dy / distance : 0) * speed,
       };
+    }
+    if (hero === 'sovereign') {
+      const { pull, innerRadius } = ULTIMATES.sovereign;
+      const travel = Math.min(pull, distance - innerRadius);
+      if (travel > 0) {
+        const speed = travel * KNOCKBACK.decayRate + KNOCKBACK.stopSpeed;
+        enemy.knockback = { vx: -dx / distance * speed, vy: -dy / distance * speed };
+      } else enemy.knockback = undefined;
     }
     if (hero === 'knight') {
       enemy.frostTime = Math.max(enemy.frostTime ?? 0, ULTIMATES.knight.frostDuration);

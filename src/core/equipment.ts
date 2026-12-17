@@ -58,7 +58,7 @@ export function gearSets(items: readonly Item[]) {
 const byId = new Map(ITEMS.map(item => [item.id, item]));
 
 export function parseInventory(raw: string | null): Inventory {
-  const inv: Inventory = { owned: [], equipped: { mage: {}, warden: {}, seer: {}, knight: {} } };
+  const inv: Inventory = { owned: [], equipped: { mage: {}, warden: {}, seer: {}, knight: {}, sovereign: {} } };
   if (!raw) return inv;
   let saved: Partial<Inventory> | null;
   try {

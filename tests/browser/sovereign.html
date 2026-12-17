@@ -1,0 +1,79 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Sovereign · Night Meadow</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#070e18;color:#ffe1a0;font:16px Georgia,serif}
+main{width:min(1152px,96%);margin:3vh auto;text-align:center}
+h1{font-size:clamp(28px,5vw,54px);font-weight:400;margin:8px 0 20px}
+a,small,figcaption{font:600 12px system-ui;letter-spacing:.18em;text-transform:uppercase;color:#b1d6e5}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+figure{margin:0;min-width:0}figure>*:first-child,article{display:block;width:100%;aspect-ratio:1;border:1px solid #87683e;border-radius:12px;object-fit:cover;object-position:center top}
+figcaption{margin:12px auto 18px}
+article{aspect-ratio:auto;position:relative;overflow:hidden;height:clamp(320px,40vh,470px)}
+article canvas{position:absolute;inset:0;width:100%;height:100%}
+footer{padding:18px}a{color:#ffe1a0}
+@media(max-width:620px){section{grid-template-columns:1fr 1fr}figure:first-child{grid-column:span 2}figcaption{font-size:10px}}
+</style>
+<main>
+<small>Night Meadow</small><h1>AI Sovereign</h1>
+<section>
+<figure><img src="/src/sovereign.webp" alt="AI Sovereign with his two guards"><figcaption>Film portrait</figcaption></figure>
+<figure id="model"><figcaption>3D · Character</figcaption></figure>
+<figure><canvas id="sprite" width="576" height="576"></canvas><figcaption>2D · Canvas</figcaption></figure>
+</section>
+<article><canvas id="world"></canvas><canvas id="hud"></canvas></article>
+<footer><a href="/">Open Night Meadow</a></footer>
+</main>
+<script type="module">
+import { HeroPortrait } from '/src/render/portrait.ts';
+import { drawHero } from '/src/render/hero.ts';
+import { Scene } from '/src/render/three/scene.ts';
+import { createGame, step } from '/src/core/game.ts';
+import { spawnEnemy } from '/src/core/systems/spawning.ts';
+const portrait = new HeroPortrait();
+document.querySelector('#model').prepend(portrait.canvas);
+const g=document.querySelector('#sprite').getContext('2d');
+const panel=document.querySelector('article');
+let state=createGame({heroId:'sovereign',seed:42});
+let scene;
+try {
+  scene=new Scene(document.querySelector('#world'), document.querySelector('#hud'));
+  state.view=scene.resize(panel.clientWidth,panel.clientHeight);
+  new ResizeObserver(()=>{state.view=scene.resize(panel.clientWidth,panel.clientHeight)}).observe(panel);
+  scene.reset(state);
+} catch {
+  panel.hidden=true;
+  panel.style.display='none';
+  document.querySelector('#model figcaption').textContent='Character · Canvas';
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=-100;
+function draw(now) {
+  if(!still) requestAnimationFrame(draw);
+  if(now-last<33) return;
+  last=now;
+  const t=now/1000;
+  portrait.show(state,0,Math.sin(t)*.43,t);
+  g.setTransform(1,0,0,1,0,0);
+  const bg=g.createRadialGradient(288,240,20,288,240,342);
+  bg.addColorStop(0,'#1d3c54');bg.addColorStop(1,'#080f1c');
+  g.fillStyle=bg;g.fillRect(0,0,576,576);
+  g.setTransform(11,0,0,11,288,340);
+  drawHero(g,0,0,{time:t,walk:t*7,run:.45,facing:1},'sovereign');
+  if(!scene) return;
+  if(state.time>5 || state.phase!=='playing') {
+    state=createGame({heroId:'sovereign',seed:42,view:state.view});
+    scene.reset(state);
+  }
+  if(!state.time) {
+    for(let i=0;i<8;i++) spawnEnemy(state,i%2?'slime':'golem',{x:(i%2?1:-1)*(110+20*i),y:90*Math.sin(i*2)});
+  }
+  const events=step(state,{moveX:Math.sin(state.time*1.25),moveY:0},1/30);
+  scene.handleEvents(events);
+  scene.updateEffects(1/30);
+  scene.draw(state,null,50);
+}
+requestAnimationFrame(draw);
+</script></html>

@@ -143,7 +143,10 @@ export interface BossProjectile extends Vec {
   blow?: Blow;
 }
 
+export type RobotIndex = 0 | 1;
+
 export interface Projectile extends Vec {
+  robot?: RobotIndex;
   vx: number;
   vy: number;
   life: number;
@@ -197,6 +200,7 @@ export interface GameState {
   fireTimer: number;
   /** Сколько секунд до следующего удара цепной молнии. */
   lightningTimer: number;
+  robotTimers?: [number, number];
   frostTimer: number;
   nextId: number;
   rng: Rng;

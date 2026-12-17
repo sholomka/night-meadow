@@ -60,6 +60,8 @@ function showHero(panel: HTMLElement, hero: IntroView['hero']): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   g.clearRect(0, 0, canvas.width, canvas.height);
+  // Портрет из ролика задаётся фоном, когда выбран Повелитель.
+  if (hero.id === 'sovereign') return;
   g.save();
   const tier = heroTier(hero.rank).index;
   // Короткий шлем рыцаря оставляет больше места над головой, чем шляпа мага.

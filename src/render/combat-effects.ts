@@ -3,7 +3,7 @@ import { SynergyEffects } from './synergy-effects';
 import type { GameEvent, GameState, Vec } from '../core/types';
 
 type Burst = Extract<GameEvent, {type:'ultimate'|'bossImpact'|'meteorImpact'}>;
-const colors = { mage:'#70edff', knight:'#b0cfff', warden:'#ffd472', seer:'#ed96ff' };
+const colors = { mage:'#70edff', knight:'#b0cfff', warden:'#ffd472', seer:'#ed96ff', sovereign:'#64eaff' };
 const tau = Math.PI * 2;
 
 /** Одинаковые границы попадания в обеих проекциях. Время берём из симуляции, чтобы пауза замораживала прицел. */
@@ -31,8 +31,8 @@ export class CombatEffects {
       gpu.spell(e.x,e.y,light,(1-age)*(hero ? .66 : .88),lights);
       const pieces = hero ? 18 : 6;
       for (let j=0;j<pieces;j++) {
-        const a=tau*j/pieces+(hero==='warden'?age*2:0);
-        const r=e.radius*(1-(1-age)**4)*(.56+.1*(j%4));
+        const a=tau*j/pieces+(hero==='sovereign'?age*5:hero==='warden'?age*2:0);
+        const r=e.radius*(hero==='sovereign'?1-age:1-(1-age)**4)*(.56+.1*(j%4));
         const lift=Math.sin(age*Math.PI)*(hero?32:16);
         const h=(hero==='knight'?22:7)*(1-age);
         gpu.emit('gem',hue,e.x+r*Math.cos(a),lift+h,e.y+r*Math.sin(a),3,h,3,-a,0,hero==='knight' ? .32 : age*6,.96);
@@ -61,7 +61,7 @@ export class CombatEffects {
       if(t>=1) { this.bursts.splice(i,1); continue; }
       const color=e.type==='meteorImpact'?'#ffac55':hero?colors[hero]:'#ff613f';
       const r=e.radius*scale;
-      const wave=reduced?r:r*(1-(1-t)**4);
+      const wave=reduced?r:r*(hero==='sovereign'?1-t:1-(1-t)**4);
       g.save();
       g.translate(x(e),y(e));
       g.strokeStyle=color;
@@ -102,7 +102,10 @@ export class CombatEffects {
           const lift=Math.sin(t*Math.PI)*(hero?42:25)*scale;
           g.beginPath();
           g.moveTo(px,py);
-          if(hero==='warden') {
+          if(hero==='sovereign') {
+            g.strokeStyle=j%3 ? color : '#ffd790';
+            g.quadraticCurveTo(px*.65-py*.5/tilt,py*.65+px*.5*tilt,px*.18-py*.52/tilt,py*.18+px*.52*tilt);
+          } else if(hero==='warden') {
             g.quadraticCurveTo(px-py*.65,py+px*.45,px*.62-py,py*.62+px*tilt);
           } else if(hero==='knight' || !hero) {
             g.lineTo(px+4,py-lift*.54);

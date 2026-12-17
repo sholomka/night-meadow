@@ -1,4 +1,4 @@
-import { LIGHTNING } from '../config';
+import { LIGHTNING, SOVEREIGN } from '../config';
 import type { Enemy, GameEvent, GameState, Vec } from '../types';
 import { damageEnemy } from './combat';
 
@@ -48,7 +48,7 @@ export function updateLightning(state: GameState, dt: number, events: GameEvent[
     hit.add(target.id);
     points.push({ x: target.x, y: target.y });
     damageEnemy(state, target, damage, events);
-    damage *= LIGHTNING.damageFalloff;
+    damage *= state.heroId === 'sovereign' ? SOVEREIGN.lightningFalloff : LIGHTNING.damageFalloff;
     target = nearestWithin(state, target, LIGHTNING.jumpRadius, hit);
   }
   events.push({ type: 'lightning', points, targets: [...hit] });

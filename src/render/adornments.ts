@@ -17,6 +17,7 @@ const { sin, cos, PI } = Math;
 
 // Длинные перья мага, широкие пластины Стражницы, ленты Провидицы и ледяные пики рыцаря.
 const styles = {
+  sovereign: { metal: '#ffdc91', brow: 17, width: 5, shoulder: 8, rise: 1, tilt: .54, breath: .7, rate: 2 },
   mage:   { metal: '#edb76e', brow: 16, width: 6, shoulder: 7, rise: 2, tilt: .71, breath: .7, rate: 2.2 },
   warden: { metal: '#ffda91', brow: 18, width: 5, shoulder: 9, rise: 4, tilt: .54, breath: .5, rate: 2 },
   seer:   { metal: '#c4f6ed', brow: 18, width: 4.5, shoulder: 6, rise: -3, tilt: .54, breath: 1.2, rate: 2.4 },

@@ -16,7 +16,7 @@ describe('Кампания', () => {
     expect(CHAPTERS.map(c => nextChapter(c.id))).toEqual(['marsh', 'ruins', 'peaks', null]);
     for (const [index, chapter] of CHAPTERS.entries()) {
       expect(CHAPTERS.filter(c => isChapterUnlocked(progress, c.id))).toEqual(CHAPTERS.slice(0, index + 1));
-      expect(HEROES.filter(h => isHeroUnlocked(progress, h.id))).toEqual(HEROES.slice(0, index + 1));
+      expect(HEROES.filter(h => isHeroUnlocked(progress, h.id))).toEqual([...HEROES.slice(0, index + 1), HEROES[4]]);
       const before = progress;
       progress = completeChapter(progress, chapter.id);
       expect(before.completed).toHaveLength(index);

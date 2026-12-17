@@ -26,6 +26,7 @@ import { glbHero } from './glb';
 import { illuminateStory } from './radiance';
 import { archmage } from './archmage';
 import { champion } from './champions';
+import { sovereign } from './sovereign';
 import { creature } from './bestiary';
 import { overlord } from './overlords';
 import { drawSpells } from './spells';
@@ -262,7 +263,8 @@ export class Scene {
     const key=s.heroId+gear.tier;
     let hero=glbHero(s.heroId,gear.tier) ?? this.heroes.get(key);
     if(!hero) {
-      hero=s.heroId==='mage' ? archmage(gear.tier) : champion(s.heroId,gear.tier);
+      hero=s.heroId==='sovereign' ? sovereign(gear.tier)
+        : s.heroId==='mage' ? archmage(gear.tier) : champion(s.heroId,gear.tier);
       this.heroes.set(key,hero);
     }
     const elapsed=s.stats.cooldown-s.fireTimer;
@@ -273,7 +275,9 @@ export class Scene {
     const aim=s.story?.aim;
     const yaw=aim ? Math.atan2(aim.x,aim.y) : p.facing*.21;
     const reaction=this.heroMotion.apply(pose,p.facing);
-    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,p.facing,flash,reaction);
+    // Сфера остаётся в правой руке при смене направления.
+    const mirror=s.heroId==='sovereign' ? 1 : p.facing;
+    const row=gpu.skins.add(hero,pose,0,0,scale3d,yaw,mirror,flash,reaction);
     if (!reaction && s.equipment.length) emitAdornments(emit,s.equipment,s,scale3d,row.subarray(12),yaw);
     const count=runOrbs(p.level);
     for (let i=0;i<count;i++) {
@@ -300,8 +304,8 @@ export class Scene {
       gpu.spell(q.x,q.y,'danger',.85,lights);
     }
     for(const q of s.projectiles) if(visible(q)) {
-      emit('orb',0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
-      gpu.spell(q.x,q.y,'fire',.8,lights);
+      emit('orb',q.robot === undefined ? 0xffb64c : 0x62eaff,q.x,18,q.y,4,4,4,0,0,0,1);
+      gpu.spell(q.x,q.y,q.robot === undefined ? 'fire' : 'arc',.8,lights);
     }
     gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);

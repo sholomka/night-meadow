@@ -99,7 +99,7 @@ describe('equipment', () => {
       equipped: { mage: { crown: 'briar', mantle: 'briar', relic: 'bell' }, ghost: { crown: 'briar' } },
     }));
     expect(inv.owned).toEqual(['briar']);
-    expect(inv.equipped).toEqual({ mage: { crown: 'briar' }, seer: {}, warden: {}, knight: {} });
+    expect(inv.equipped).toEqual({ mage: { crown: 'briar' }, seer: {}, warden: {}, knight: {}, sovereign: {} });
   });
 
   it('replaces and toggles per hero without mutating earlier inventories', () => {

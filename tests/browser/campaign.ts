@@ -54,7 +54,17 @@ const litStars = () => document.querySelectorAll('#wonStars .lit').length;
 const saved = () => JSON.parse(localStorage.getItem(LEVEL_PROGRESS_KEY) ?? '{}').stars ?? {};
 
 try {
-  if (location.search.includes('endless')) {
+  if (location.search.includes('sovereign')) {
+    const selector = '#heroes [data-id="sovereign"]';
+    check(!button(selector).disabled, 'Повелитель доступен с начала игры');
+    button(selector).click();
+    check(button(selector).getAttribute('aria-checked') === 'true', 'Повелитель выбран');
+    button('#startB').click();
+    await play('meadow-1', true);
+    check(game.heroId === 'sovereign' && $('#introO .intro-hero-name').textContent === 'AI Sovereign',
+      'Заставка и игра используют выбранного героя');
+    await reportBrowserResult();
+  } else if (location.search.includes('endless')) {
     const mode = $('#playMode') as HTMLSelectElement;
     mode.value = 'classic';
     mode.dispatchEvent(new Event('change'));

@@ -4,6 +4,7 @@ import { drawHero } from './hero';
 import { BASE_GEAR } from './hero-tiers';
 import { glbHero } from './three/glb';
 import { archmage } from './three/archmage';
+import { sovereign } from './three/sovereign';
 import { champion } from './three/champions';
 import { mesh, type Shape } from './three/geometry';
 import { vertex } from './three/shaders';
@@ -111,7 +112,7 @@ class Studio {
     const key = heroId + tier;
     let model = glbHero(heroId,tier) ?? this.models.get(key);
     if (!model) {
-      model = mage ? archmage(tier) : champion(heroId, tier);
+      model = heroId === 'sovereign' ? sovereign(tier) : mage ? archmage(tier) : champion(heroId, tier);
       this.models.set(key, model);
     }
     const pose = model.pose(clock, 0, 0, 0).slice();
@@ -119,7 +120,7 @@ class Studio {
     pose[6] = pose[6]! + (mage ? .43 : .29);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const relic = equipment.some(item => item.slot === 'relic');
-    gl.uniform1f(loc('span'), mage ? 84 : relic ? 81 : 74);
+    gl.uniform1f(loc('span'), mage || heroId === 'sovereign' ? 84 : relic ? 81 : 74);
     skins.begin();
     const row = skins.add(model, pose, 0, 0, 1, turn, 1, 0);
     skins.prepare();

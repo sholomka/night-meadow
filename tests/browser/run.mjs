@@ -60,6 +60,7 @@ const scenarios = [
   { path: '/?loot-test', name: 'Сундук, поражение, экипировка и новый забег', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/crowd.html', name: 'WebGL 2: 600 врагов и три режима детализации', flags: ['--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/scene.html', name: 'WebGL 2: четыре локации и герои', flags: ['--enable-unsafe-swiftshader'] },
+  { path: '/?campaign-test=sovereign', name: 'AI Sovereign на первой карте', flags: ['--window-size=390,790'] },
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
   { path: '/?camp-test', name: 'Лагерь: трата очка таланта сохраняется после перезагрузки', flags: [] },
   { path: '/tests/browser/hero-contrast.html', name: 'Hero contrast on level up', flags: [] },

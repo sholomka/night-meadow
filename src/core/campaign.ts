@@ -12,6 +12,7 @@ export const HEROES = [
   { id: 'warden', name: 'Warden', description: 'Besides sparks, wields a lunar blade for close combat.' },
   { id: 'seer', name: 'Seer', description: 'Backs up her sparks with chain lightning that strikes groups of enemies.' },
   { id: 'knight', name: 'Frost Knight', description: 'Fires sparks and periodically slows nearby enemies with a pulse of frost.' },
+  { id: 'sovereign', name: 'AI Sovereign', description: 'Two robots fire at nearby foes. Chain lightning keeps its full power.' },
 ] as const;
 
 export type ChapterId = typeof CHAPTERS[number]['id'];
@@ -30,6 +31,7 @@ export function isChapterUnlocked(progress: CampaignProgress, id: ChapterId): bo
 }
 
 export function isHeroUnlocked(progress: CampaignProgress, id: HeroId): boolean {
+  if (id === 'sovereign') return true;
   const index = HEROES.findIndex(hero => hero.id === id);
   return isChapterUnlocked(progress, CHAPTERS[index]!.id);
 }

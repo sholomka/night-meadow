@@ -167,6 +167,7 @@ export class HeroCamp {
     const effect={
       mage:'Arcane blast',warden:'Repels enemies',seer:'Restores up to '+ULTIMATES.seer.heal+' HP',
       knight:'Slows enemies for '+ULTIMATES.knight.frostDuration+'s',
+      sovereign:'Pulls enemies toward the center',
     }[heroId];
     info.append(level,look,bar,xpText,pointsText,h('small','signature',power.name+' · '+power.damage+' damage'),h('small','',effect));
     const head = h('div', 'camp-head');

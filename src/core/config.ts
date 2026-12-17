@@ -7,10 +7,17 @@ import type { EnemyKind, Stats } from './types';
 
 export const ULTIMATE_CHARGE = { initial: 0.4, seconds: 25, perKill: 0.005 } as const;
 
+export const SOVEREIGN = {
+  robotOffset: 21, hoverHeight: 13, bob: 2, frequency: 3,
+  cooldown: 1.4, stagger: 0.7, damageMultiplier: 0.6,
+  lightningFalloff: 1,
+} as const;
+
 export const ULTIMATE_POWER = {
   mage: { radius: 280, damage: 36 },
   warden: { radius: 220, damage: 16, repel: 120 },
   seer: { radius: 240, damage: 12, heal: 25 },
+  sovereign: { radius: 290, damage: 24, pull: 145, innerRadius: 60 },
   knight: { radius: 260, damage: 18, frostDuration: 4 },
 } as const;
 
@@ -374,7 +381,7 @@ export const META_TALENTS = {
     reviveHpShare: 0.4,
     reviveInvuln: 2.5,
     synergyDiscount: 1,
-    startingWeapon: { mage: 'pierce', warden: 'orbit', seer: 'lightning', knight: 'damage' },
+    startingWeapon: { mage: 'pierce', warden: 'orbit', seer: 'lightning', knight: 'damage', sovereign: 'lightning' },
   },
 } as const;
 
@@ -619,6 +626,7 @@ export const HERO_PROGRESS = {
     mage: { name: 'Star Lance', description: 'Sparks pierce 1 more enemy. +4% critical chance', pierce: 1, crit: 0.04 },
     warden: { name: 'Moon Dance', description: '+1 lunar blade and +3% speed', blades: 1, speed: 0.03 },
     seer: { name: 'Storm Call', description: '+1 chain lightning level and +30 crystal pull radius', lightning: 1, magnet: 30 },
+    sovereign: { name: 'Overclock', description: '+1 chain lightning level and +5% critical chance', lightning: 1, crit: 0.05 },
     knight: { name: 'Permafrost', description: 'Frost slows for 0.5s longer. +0.2 health per second', duration: 0.5, regen: 0.2 },
   },
   /** Усиление фирменного оружия героя: талант `signature`. */
@@ -626,6 +634,7 @@ export const HERO_PROGRESS = {
     mage: { name: 'Piercing Sparks', description: 'Sparks pierce +1 enemy per level' },
     warden: { name: 'Lunar Blades', description: '+1 lunar blade per level' },
     seer: { name: 'Storm Conduit', description: '+1 chain lightning level per level' },
+    sovereign: { name: 'High Voltage', description: '+1 chain lightning level per level' },
     knight: { name: 'Deep Chill', description: `Frost slows enemies for ${FROST_PULSE.extraSeconds}s longer per level` },
   },
 } as const;
@@ -810,6 +819,12 @@ export const CLASS_MAGIC = {
       { name:'Winter Star', cost:22, cooldown:5, radius:105, slow:3, power:1.8, range:300 },
       { name:'Sky Burst', cost:34, cooldown:6, radius:340, targets:7, jump:120, power:3.2 },
       { name:'Foresight', cost:35, cooldown:14, radius:55, heal:.14, guard:1.6 },
+    ],
+    sovereign: [
+      { name:'Plasma Lance', cost:16, cooldown:2, radius:14, range:400, power:3 },
+      { name:'Cryo Lock', cost:24, cooldown:6, radius:140, slow:3, power:1.6, guard:0.6 },
+      { name:'Arc Relay', cost:30, cooldown:5, radius:300, targets:6, jump:170, power:2.8 },
+      { name:'System Restore', cost:34, cooldown:13, radius:70, heal:.2, guard:1 },
     ],
     knight: [
       { name:'Forge Strike', cost:15, cooldown:2, radius:30, range:175, power:5, single:true },

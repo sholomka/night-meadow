@@ -2,7 +2,7 @@
  * Точка входа игровой логики. Никакого DOM и canvas: только состояние и правила.
  * Отрисовка, ввод и интерфейс живут в src/render, src/input и src/main.ts.
  */
-import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, FROST_PULSE, SWARM, PLAYER_START, STATS_START, ULTIMATE_CHARGE } from './config';
+import { BALANCE, CAMPAIGN_HP_PER_CHAPTER, FROST_PULSE, SOVEREIGN, SWARM, PLAYER_START, STATS_START, ULTIMATE_CHARGE } from './config';
 import { CHAPTERS, type CampaignProgress, type ChapterId, type HeroId } from './campaign';
 import { UPGRADES } from './upgrades';
 import { getLevel, LEVELS, type LevelId } from './levels';
@@ -39,7 +39,7 @@ import { updateAchievements } from './systems/achievements';
 export { chooseUpgrade } from './systems/progression';
 export { timeToDawn } from './systems/dawn';
 
-const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight: null } as const;
+const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight: null, sovereign: 'lightning' } as const;
 
 export interface CreateGameOptions {
   adventure?: boolean;
@@ -107,6 +107,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     fireRingTimer: 0,
     view: options.view ?? { w: 800, h: 500 },
   };
+  if (state.heroId === 'sovereign') state.robotTimers = [0, SOVEREIGN.stagger];
   const weapon = STARTING_WEAPON[state.heroId];
   if (state.heroId === 'knight') state.stats.frostDuration = FROST_PULSE.duration;
   if (weapon) {

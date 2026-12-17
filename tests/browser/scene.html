@@ -6,6 +6,7 @@
 import { Scene, camera } from '/src/render/three/scene.ts';
 import { WorldGPU } from '/src/render/three/gpu.ts';
 import { archmage } from '/src/render/three/archmage.ts';
+import { sovereign } from '/src/render/three/sovereign.ts';
 import { guardian } from '/src/render/three/guardian.ts';
 import { createGame } from '/src/core/game.ts';
 import { spawnEnemy } from '/src/core/systems/spawning.ts';
@@ -128,7 +129,7 @@ try {
     }
     const empty=renderPose(null);
     const changed=(a,b)=>a.reduce((n,v,i)=>n+(Math.abs(v-b[i])>12?1:0),0);
-    for(const [model,scale] of [[archmage(0),1],[guardian(),2.4]]) {
+    for(const [model,scale] of [[sovereign(0),1],[archmage(0),1],[guardian(),2.4]]) {
       const idle=renderPose(model,scale,1,0);
       const mirrored=renderPose(model,scale,-1,0);
       const strike=renderPose(model,scale,1,1);

@@ -102,7 +102,7 @@ describe('Achievements', () => {
 
   it('counts unique hero ultimates across runs', () => {
     let progress = run().achievements.progress;
-    for (const heroId of ['mage', 'mage', 'warden', 'seer', 'knight'] as const) {
+    for (const heroId of ['mage', 'mage', 'warden', 'seer', 'knight', 'sovereign'] as const) {
       const state = run({ heroId });
       state.achievements.progress = progress;
       state.charge = 1;
@@ -110,7 +110,7 @@ describe('Achievements', () => {
       expect(unlocks(events).includes('ultimateKinds-1')).toBe(heroId === 'knight');
       progress = state.achievements.progress;
     }
-    expect(progress.counts.ultimateKinds).toBe(4);
+    expect(progress.counts.ultimateKinds).toBe(5);
   });
 
   it('credits Daily victories only in Daily Challenge runs', () => {
@@ -132,6 +132,6 @@ describe('Achievements', () => {
       counts: { kills: 5, 'kills.bat': -1, chests: '3', wins: 1.5, level: 1e30 },
       unlocked: ['kills-1', 'unknown', 3, 'kills-1'],
     }))).toEqual({ counts: { kills: 5 }, unlocked: ['kills-1'] });
-    expect(new Set(ACHIEVEMENTS.map(({ id }) => id)).size).toBe(49);
+    expect(new Set(ACHIEVEMENTS.map(({ id }) => id)).size).toBe(50);
   });
 });
