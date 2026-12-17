@@ -1,0 +1,92 @@
+﻿.cinema-links { grid-column: 1 / -1; }
+.snd.film-link {
+  color: #ffda92;
+  border-color: #825c39;
+  background: linear-gradient(160deg, #342520, #15141c);
+}
+.film-link::before, .film-grid span::before {
+  content: "";
+  display: inline-block;
+  margin-right: .55em;
+  border: .4em solid transparent;
+  border-left: .65em solid var(--flame);
+  border-right: 0;
+}
+.cinema {
+  width: min(94vw, 780px);
+  max-width: 100%;
+  max-height: 94dvh;
+  padding: 0 clamp(12px, 3vw, 24px) 20px;
+  color: var(--ink);
+  background: radial-gradient(ellipse at top, #1d2737, var(--panel) 75%);
+  border: 1px solid #856845;
+  border-radius: 14px;
+  box-shadow: 0 16px 70px #000b;
+  overscroll-behavior: contain;
+}
+.cinema::backdrop { background: #020409e8; }
+.cinema header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e0a35a44;
+  position: sticky;
+  top: 0;
+  background: #111621;
+  z-index: 1;
+}
+.cinema h2 { margin: 0; font: 700 clamp(20px, 5vw, 30px) Philosopher, serif; }
+.cinema h3 {
+  color: var(--moon);
+  margin: 18px 0 9px;
+  font: 700 12px Inter, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+.cinema .snd { min-height: 44px; padding-inline: 16px; }
+.film-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(44%, 160px), 1fr));
+  gap: 10px;
+}
+.film-grid button {
+  position: relative;
+  display: grid;
+  align-items: end;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  min-height: 78px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #475569;
+  border-radius: 9px;
+  cursor: pointer;
+  background: radial-gradient(circle at 70% 20%, #475974, #171c28 70%);
+}
+.film-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film-grid span {
+  position: relative;
+  text-align: left;
+  padding: 26px 8px 10px;
+  background: linear-gradient(transparent, #04060bfa 65%);
+  color: #fff1d2;
+  font: 600 14px Inter, sans-serif;
+}
+.film-grid button:hover { border-color: var(--flame); }
+.cinema button:focus-visible, .cinema-links button:focus-visible, #heroFilm:focus-visible {
+  outline: 2px solid #ffda92;
+  outline-offset: 2px;
+}
+#screening { width: min(96vw, 1100px); background: var(--panel); padding: 0; }
+#screening header { padding-inline: 14px; }
+#screening video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(94dvh - 70px);
+  background: black;
+  object-fit: contain;
+}
+#screening p { text-align: center; padding: 0 12px; }

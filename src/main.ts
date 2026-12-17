@@ -25,6 +25,7 @@ import {
   serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
 } from './core/hero-progress';
 import { HeroCamp } from './ui/hero-camp';
+import { setupCinema } from './ui/cinema';
 import { parseSoundPref, parseSoundVolume, serializeSoundPref } from './audio/limiter';
 import { SoundPlayer } from './audio/sound';
 import { nearbyDanger } from './audio/tension';
@@ -414,6 +415,7 @@ settings.querySelector('h2')?.insertAdjacentHTML('afterend',
   '<small>Gamepad supported · Left stick / D-pad to move · A / Cross to confirm · B / Circle to pause</small>');
 const volumeLevel = parseSoundVolume(volumePref);
 const sound = new SoundPlayer(parseSoundPref(soundPref), volumeLevel);
+const cinema = setupCinema(sound);
 volume.value = String(volumeLevel);
 volumeValue.textContent = volume.value + '%';
 volume.addEventListener('input', () => {
@@ -593,6 +595,7 @@ function renderChoices<T extends string>(
   isUnlocked: (id: T) => boolean, onPick: (id: T) => void,
 ): void {
   const box = $(boxId);
+  const restoreFocus = box.contains(document.activeElement);
   box.replaceChildren();
   for (const [index, c] of choiceViews(items, selected, isUnlocked).entries()) {
     const btn = document.createElement('button');
@@ -609,6 +612,7 @@ function renderChoices<T extends string>(
     btn.append(name, desc);
     btn.addEventListener('click', () => onPick(c.id));
     box.appendChild(btn);
+    if (restoreFocus && c.selected) btn.focus({ preventScroll: true });
   }
 }
 
@@ -680,6 +684,7 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
   const total = starTotal(levels);
   $('starTotal').textContent = `\u2605 ${total.stars} / ${total.max}`;
   renderChoices('heroes', HEROES, heroId, (id) => isHeroUnlocked(campaign, id), chooseHero);
+  cinema.selectHero(heroId);
   const boosts = [
     campaign.completed.length ? `Chapter reward: +${campaign.completed.length * CAMPAIGN_HP_PER_CHAPTER} health` : '',
     meta.levels.heart ? `Heart ${meta.levels.heart}` : '',
@@ -1187,7 +1192,7 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (settings.open || camp.open) return;
+  if (settings.open || camp.open || cinema.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (intro.active) {
     // Любая клавиша пропускает заставку.

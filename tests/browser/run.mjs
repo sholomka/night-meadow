@@ -45,6 +45,7 @@ const server = await createServer({
       });
     },
     transformIndexHtml(_html, { path, originalUrl }) {
+      if (originalUrl?.includes('cinema-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/cinema.ts'},injectTo:'body'}];
       if (path === '/tests/browser/scene.html' || path === '/tests/browser/crowd.html') return;
       if (path === '/tests/browser/hero-contrast.html' || path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
       if (originalUrl?.includes('story-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/story.ts'},injectTo:'body'}];
@@ -55,6 +56,7 @@ const server = await createServer({
 });
 
 const scenarios = [
+  { path: '/?cinema-test', name: 'Cinematics', flags: ['--window-size=390,790'] },
   // В CI SwiftShader дважды загружает 3D-сцену при восстановлении из контрольной точки.
   { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', timeout: 90_000, flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/?loot-test', name: 'Сундук, поражение, экипировка и новый забег', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },

@@ -79,6 +79,10 @@
             <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
             <button type="button" class="snd" id="characterB">Character</button>
           </div>
+          <div class="menu-actions cinema-links">
+            <button type="button" class="snd film-link" id="watchTrailer" aria-haspopup="dialog">Watch Trailer</button>
+            <button type="button" class="snd" id="cinematics" aria-haspopup="dialog">Cinematics</button>
+          </div>
           <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
           <button type="button" class="snd" id="continueStory" hidden>
             <strong>Continue Story</strong> <span id="continueSummary"></span>
@@ -97,6 +101,7 @@
             <div class="pick" id="campaignPick">
               <div class="sec" id="heroLbl">Hero</div>
               <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
+              <button type="button" class="snd film-link" id="heroFilm" aria-haspopup="dialog"></button>
               <p class="boosts" id="boosts"></p>
             </div>
           </div>
@@ -199,6 +204,24 @@
   </dialog>
   <dialog id="camp" class="settings camp" aria-labelledby="campTitle">
     <form method="dialog" id="campBody"></form>
+  </dialog>
+  <dialog class="cinema" id="gallery" aria-labelledby="galleryTitle">
+    <header>
+      <h2 id="galleryTitle">Cinematics</h2>
+      <button class="snd" type="button" autofocus>Close</button>
+    </header>
+    <h3>Trailers · Subtitles available</h3>
+    <div class="film-grid" id="trailers"></div>
+    <h3>Hero films</h3>
+    <div class="film-grid" id="films"></div>
+  </dialog>
+  <dialog class="cinema" id="screening" aria-labelledby="filmTitle">
+    <header>
+      <h2 id="filmTitle"></h2>
+      <button class="snd" type="button" autofocus>Skip</button>
+    </header>
+    <div id="projector"></div>
+    <p role="status" hidden></p>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
