@@ -1,40 +1,36 @@
-# Страница игры на itch.io
+# Night Meadow on itch.io
 
-Сборку выкладывает задача `Publish to itch.io` в `.github/workflows/ci.yml` после каждого слияния в `main`.
-Она пропускается, пока не заданы секрет `ITCH_API_KEY` и переменная репозитория `ITCH_TARGET`
-(формат `пользователь/игра`). Канал на itch.io называется `html5`.
+## Short description
 
-## Настройки проекта (один раз)
+Weave through swarms, collect crystals, and turn a single spark into a storm of lightning in this browser survival roguelite.
 
-- **Kind of project:** HTML.
-- **Uploads:** у файла из канала `html5` отметить «This file will be played in the browser».
-- **Embed options:** 960 × 600, включить «Mobile friendly» и «Fullscreen button».
-- **Genre:** Action. **Tags:** survivor, roguelite, bullet-heaven, magic, singleplayer.
+## Page description
 
-## Короткое описание (Short description)
+The bats are closing in. One more crystal will level you up, but it’s on the wrong side of the swarm. Do you circle back or make a run for it?
 
-Маг-одиночка до рассвета отбивается от ночных монстров на лесной поляне.
+In **Night Meadow**, every monster you drop can give you a reason to double back. Scoop up experience crystals and pick one of three upgrades when you level up. Take **Lunar Blades** to cut through enemies at close range, or grab **Magnet** to pull crystals in from a safer distance.
 
-## Описание страницы
+- **Master five heroes.** Slow the swarm with the Frost Knight’s icy pulse or let the Seer’s lightning jump from foe to foe.
+- **Fight across 12 campaign stages.** Survive bat raids in the Meadow, slip past ghosts in the Marsh, and face the Stone King in the Ruins on your way to the Frost Peaks.
+- **Choose how to fight.** In Classic and Adventure, your hero attacks automatically. In Story, aim your shots, dash through gaps, or switch on auto fire.
+- **Grow stronger between runs.** Earn hero XP and spend talent points at camp. Your progress stays in your browser.
 
-Ночь опускается на лесную поляну, и из темноты выходят монстры. Ваш маг стреляет сам —
-вам остаётся бегать, уворачиваться от толпы и собирать кристаллы опыта.
+[Play Night Meadow in your browser](https://sholomka.github.io/night-meadow-play/)
 
-С каждым уровнем выбирайте одно из трёх улучшений: больше снарядов, лунные клинки, цепная молния,
-магнит для кристаллов. На 3-й, 6-й и 9-й минуте на поляну выходит Страж. Продержитесь 10 минут — и
-наступит рассвет.
+### Controls
 
-**Управление**
+- **Move** with WASD or the arrow keys. On touchscreens, drag the joystick.
+- **Choose an upgrade** with 1–3 at level-up, or click or tap a card.
+- **In Story**, hold the left mouse button to aim and fire, hold F to target the nearest enemy, or press R to toggle auto fire. On touchscreens, drag Attack to aim or tap Auto.
+- **Story actions** — Space to dash, E to interact, 1–4 to cast spells, and Q for your ultimate.
+- **Pause** with P or Esc. Press M to toggle sound.
 
-- WASD или стрелки — бег; на телефоне ведите пальцем по полю.
-- 1–3 — выбор улучшения.
-- P или Esc — пауза, M — звук.
+---
 
-Золото за забег тратится на постоянные улучшения между попытками. Рекорд и прогресс хранятся в браузере.
+## Publisher notes · keep off the storefront
 
-## Трейлеры и материалы
-
-- [Страница с двумя трейлерами и пятью героями](https://sholomka.github.io/night-meadow-play/watch/).
-- Кнопки Watch Trailer и Cinematics внутри HTML5-сборки открывают локальные MP4. Основная игра запрашивает видео после выбора, отдельная промостраница использует беззвучный фон.
-- Публикация сборки через Butler не меняет обложку, описание и отдельное поле трейлера на странице itch.io. Используйте английскую версию для поля Gameplay video or trailer после загрузки на видеохостинг.
-- Видеосцены боёв поставлены на движке игры. В промороликах AI Sovereign обозначен сферой, игровая модель осталась прежней.
+- **Animated cover** — Use the knight GIF. Start on a frame where the Frost Knight stands out against the swarm. Keep the hero and frost pulse in the crop, then preview the first frame at thumbnail size.
+- **Gameplay gallery** — Lead with the seer GIF showing lightning jumping between enemies. Follow with the uncropped knight GIF so players can see the space the frost pulse opens up. Keep the HUD visible and use gameplay footage only.
+- **Project settings** — Choose HTML and Action. Mark the `html5` upload as playable in the browser. Set the embed to 960 × 600 and enable Mobile friendly and Fullscreen button.
+- **Tags** — survivor, roguelite, bullet-heaven, magic, singleplayer.
+- **Publishing** — The `Publish to itch.io` job in `.github/workflows/ci.yml` uploads the build after merges to `main` when `ITCH_API_KEY` and `ITCH_TARGET` (`user/game`) are configured. Update the copy, cover, gallery, and trailer separately in the itch.io editor. [Preview the trailers](https://sholomka.github.io/night-meadow-play/watch/).
