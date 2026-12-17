@@ -1,0 +1,31 @@
+﻿:root { color-scheme: dark; font: 16px/1.5 system-ui,sans-serif; background:#080c15; color:#d9d3c3 }
+body, h1, h2, p { margin:0 }
+main { text-align:center }
+.night { min-height:clamp(460px,66svh,790px); display:grid; position:relative; isolation:isolate; place-items:center }
+.night::after, #forest { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-1; content:"" }
+.night::after { background:linear-gradient(#05060a22,#05060a44 56%,#080c15) }
+.intro { padding:68px 12px 36px; text-shadow:0 2px 9px #000 }
+.kicker { text-transform:uppercase; font-size:11px; font-weight:700; letter-spacing:.28em; color:#ffd79b }
+h1,h2 { font:italic bold clamp(44px,9vw,116px)/1.13 Georgia,serif; color:#fff1cf; text-shadow:0 3px 16px #08080b }
+h1 { margin:15px 0 }
+h2 { font-size:clamp(26px,4vw,36px) }
+.controls { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:26px 0 4px }
+button,a { cursor:pointer; font:600 15px/1.3 system-ui,sans-serif; text-decoration:none; color:#ffdfaa; background:#0b0d14e8; border:1px solid #977244; border-radius:9px; padding:13px 22px }
+a { background:linear-gradient(#962330,#5a1015); color:#fff2d6 }
+button:hover,a:hover { border-color:#ffda92; color:white; filter:brightness(1.2) }
+:focus-visible { outline:3px solid #ffd88c; outline-offset:4px }
+.ru,#motion { background:transparent; color:#d3ddeb; font-size:13px; border:0 }
+.ru { text-decoration:underline; text-underline-offset:4px }
+#motion { position:absolute; top:6px; right:6px; text-shadow:0 2px 4px black }
+.cast { max-width:1260px; margin:auto; padding:8px 4vw 48px }
+.cast p { color:#abbcce; margin:6px 0 24px }
+.reels { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,42%),1fr)); gap:14px }
+.reels button { padding:0 0 12px; overflow:hidden; background:#101522; border-color:#495164 }
+.reels img { width:100%; display:block; aspect-ratio:16/9; object-fit:cover; margin-bottom:12px }
+dialog { background:#0b0d14; color:#ddd6c9; border:1px solid #977244; border-radius:12px; padding:12px; width:min(92vw,1100px); box-sizing:border-box }
+dialog::backdrop { background:#020308ef }
+header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px }
+header h2 { font-size:22px }
+header button { padding:9px; white-space:nowrap }
+#stage video { display:block; width:100%; max-height:72dvh }
+@media(max-width:440px){ .controls { gap:8px } .controls>* { padding:12px } }

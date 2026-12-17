@@ -1,0 +1,42 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080c15">
+  <meta name="description" content="Watch Night Meadow, meet five heroes and play the fantasy survival game in your browser.">
+  <meta property="og:image" content="https://sholomka.github.io/night-meadow-play/cinema/trailer-en.jpg">
+  <title>Night Meadow · Films</title>
+  <link rel="icon" href="../icon-512.png">
+  <link rel="stylesheet" href="watch.css">
+</head>
+<body>
+  <main>
+    <section class="night">
+      <video id="forest" muted loop playsinline preload="none" poster="../cinema/forest.jpg" aria-hidden="true"></video>
+      <button id="motion" hidden>Pause scenery</button>
+      <div class="intro">
+        <p class="kicker">A fantasy survival game</p>
+        <h1>Night Meadow</h1>
+        <p>Five heroes. Four hunting grounds.<br>Can you hold out until dawn?</p>
+        <div class="controls">
+          <a href="../">Play now</a>
+          <button data-film="trailer-en">▶ Watch trailer</button>
+        </div>
+        <button class="ru" lang="ru" data-film="trailer-ru">Смотреть на русском</button>
+      </div>
+    </section>
+    <section class="cast">
+      <h2>Choose your hero</h2>
+      <p>Watch each hero in battle · 15 seconds</p>
+      <div class="reels"></div>
+    </section>
+  </main>
+  <dialog aria-labelledby="name">
+    <header><h2 id="name"></h2><button id="close">Close ×</button></header>
+    <div id="stage"></div>
+    <p id="error" hidden>Video unavailable. Please try again later.</p>
+  </dialog>
+  <script src="watch.js"></script>
+</body>
+</html>
