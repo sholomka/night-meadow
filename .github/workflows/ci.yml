@@ -21,7 +21,7 @@ jobs:
         env:
           BROWSER_BIN: /usr/bin/google-chrome
         run: npm run test:browser
-      - run: npm run build
+      - run: npm run build:pages
 
   deploy:
     name: Publish playable build
@@ -39,7 +39,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm run build:pages
       - name: Push dist to the public Pages repository
         env:
           PAGES_DEPLOY_KEY: ${{ secrets.NIGHT_MEADOW_PAGES_DEPLOY_KEY }}

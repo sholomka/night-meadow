@@ -2,7 +2,7 @@
 
 ## Short description
 
-Weave through swarms, collect crystals, and turn a single spark into a storm of lightning in this browser survival roguelite.
+Five heroes. Four hunting grounds. Can you survive the swarm until dawn?
 
 ## Page description
 
@@ -15,7 +15,7 @@ In **Night Meadow**, every monster you drop can give you a reason to double back
 - **Choose how to fight.** In Classic and Adventure, your hero attacks automatically. In Story, aim your shots, dash through gaps, or switch on auto fire.
 - **Grow stronger between runs.** Earn hero XP and spend talent points at camp. Your progress stays in your browser.
 
-[Play Night Meadow in your browser](https://sholomka.github.io/night-meadow-play/)
+[Watch the trailer in English or Russian and meet all five heroes](https://sholomka.github.io/night-meadow-play/)
 
 ### Controls
 
@@ -29,7 +29,7 @@ In **Night Meadow**, every monster you drop can give you a reason to double back
 
 ## Publisher notes · keep off the storefront
 
-- **Animated cover** — Use the knight GIF. Start on a frame where the Frost Knight stands out against the swarm. Keep the hero and frost pulse in the crop, then preview the first frame at thumbnail size.
+- **Animated cover** — Use `night-meadow-itch-cover.gif` (630 × 500).
 - **Gameplay gallery** — Lead with the seer GIF showing lightning jumping between enemies. Follow with the uncropped knight GIF so players can see the space the frost pulse opens up. Keep the HUD visible and use gameplay footage only.
 - **Project settings** — Choose HTML and Action. Mark the `html5` upload as playable in the browser. Set the embed to 960 × 600 and enable Mobile friendly and Fullscreen button.
 - **Tags** — survivor, roguelite, bullet-heaven, magic, singleplayer.
