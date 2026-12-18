@@ -29,13 +29,16 @@
   .inspect-view input:checked + span { box-shadow:none; text-decoration:underline }
 }
 @media (min-height:431px) {
-  .inspect-dialog:has(.inspect-view) canvas { width:min(86vw,60dvh,calc(96dvh - 244px),576px) }
+  .inspect-dialog:has(.inspect-view) canvas { width:min(86vw,60dvh,calc(96dvh - 299px),576px) }
 }
 @media (max-height:430px) and (orientation:landscape) {
   .inspect-dialog {display:none}
   .inspect-dialog[open] {display:grid; grid-template-columns:auto auto; gap:8px; align-items:center}
   .inspect-dialog canvas {grid-row:1/4; width: min(45vw,80dvh)}
-  .inspect-dialog:has(.inspect-view) canvas { grid-row:1/5; width:min(42vw,80dvh) }
+  .inspect-dialog:has(.inspect-view) canvas { grid-row:1/6; width:min(42vw,80dvh) }
   .inspect-view { margin:0 auto }
   .inspect-dialog input[type="range"] { width:13vw }
 }
+
+.inspect-motion {width:min(100%,350px)}
+.inspect-motion[hidden] {display:none}

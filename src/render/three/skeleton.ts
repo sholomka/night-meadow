@@ -6,12 +6,12 @@ export interface Bone {
 }
 
 export interface Skin {
-  avatar?:{ texture:HTMLImageElement; offsets:Float32Array; expression:number };
+  avatar?:{ texture:HTMLImageElement; offsets:Float32Array; expression:number; globe:number; center:readonly number[] };
   // Положение, нормаль, UV, слой, цвет, свечение, две кости и вес второй.
   vertices: Float32Array;
   indices: Uint16Array;
   bones: readonly Bone[];
-  pose(time:number, walk:number, run:number, action:number): Float32Array;
+  pose(time:number, walk:number, run:number, action:number, guard?:number): Float32Array;
 }
 
 // Матрицы в порядке столбцов WebGL. Поворот каждой кости происходит вокруг

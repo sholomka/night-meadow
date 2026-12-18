@@ -54,6 +54,7 @@ void main() {
     vec2 expression=entry(1).zw;
     vec3 point=position;
     if(uvLayer.z>8.5) point+=smileOffset*expression.x*(1.-expression.y)+focusOffset*expression.y;
+    if(uvLayer.z==7.) point+=focusOffset*smoothstep(.48,1.,expression.y);
     p=(skin*vec4(point,1.)).xyz;
     vec3 n=mat3(skin)*normal;
     p.x*=facing.x;

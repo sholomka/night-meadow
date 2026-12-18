@@ -13,7 +13,7 @@ export function sovereign(tier:number,avatar?:Avatar):Skin {
   const mesh=skinMesh();
   const { data, indices, bones, bone, loft, shape, oval, leaf, band }=mesh;
   const root=bone(-1,0,25,0), chest=bone(root,0,28,0), head=bone(chest,0,47,1);
-  const cape=bone(chest,0,39,-4), hem=bone(cape,0,22,-9);
+  const cape=bone(avatar?root:chest,0,avatar?25:39,-4), hem=bone(cape,0,22,-9);
   const halo=bone(head,0,48,-2);
   const sides=[-1,1];
 
@@ -63,7 +63,8 @@ export function sovereign(tier:number,avatar?:Avatar):Skin {
 
   const limbs=sides.map(s=>{
     const thigh=bone(root,s*3.5,25,0), knee=bone(thigh,s*4,14,0);
-    const arm=bone(chest,s*8,38,0), elbow=bone(arm,s*12,29,1);
+    const arm=bone(chest,s*7,39,0), elbow=bone(arm,s*(avatar?8.6:12),avatar?32:29,1);
+    const wrist=bone(elbow,s*8.6,27,2), ankle=bone(knee,s*4,4,0);
     if(!avatar) {
       shape([root,thigh,.8],velvet,[s*4,0,0],[[12,2.4],[24,3.2]]);
       shape(knee,j=>j===1?gold:ink,[s*4,0,0],[[2,2],[10,2.6],[11,2.6],[15,2.4]]);
@@ -95,53 +96,68 @@ export function sovereign(tier:number,avatar?:Avatar):Skin {
         [[0,1.25],[3,1.1],[4,.96],[7,.87]],6,[d*.1,-1,-.28]);
       leaf(guard,cyan,[x+d*2,24.5,-8],[x+d*2,21,-9],.69,.55,4);
     }
-    return {s,thigh,knee,arm,elbow,hover,guard,visor};
+    return {s,thigh,knee,ankle,arm,elbow,wrist,hover,guard,visor};
   });
 
-  const center:Point=[-16,40,12], globe=bone(limbs[0]!.elbow,...center);
-  const orbit=bone(globe,...center);
-  oval(globe,azure,center,5,5,5,16);
+  // Подвес сферы качается независимо от руки, не смещая кисть.
+  const center:Point=avatar?[-11,25,10]:[-16,40,12];
+  const [gx,gy,gz]=center;
+  const liftOrb=bone(limbs[0]!.elbow,gx+10,gy,gz);
+  const globe=bone(liftOrb,...center), orbit=bone(globe,...center);
+  oval(globe,azure,center,4.35,4.35,4.35,16);
   for(const s of sides) {
-    ring(globe,cyan,[-16,40+s*2,12],4.65,.24,0);
-    ring(orbit,cyan,center,7+s*.6,.24,s*.47);
-    oval(orbit,cyan,[-16+s*(7+s*.6),40,12],.65,.65,.65,6);
+    ring(globe,cyan,[gx,gy+s*2,gz],3.98,.19,0);
+    ring(orbit,cyan,center,6.2+s*.6,.22,s*.58);
+    oval(orbit,light,[gx+s*(6.2+s*.6),gy,gz],.75,.75,.75,6);
   }
-  ring(globe,cyan,center,5.1,.23,PI/2);
+  ring(globe,cyan,center,4.55,.18,PI/2);
+  const satellites=data.length/14;
+  for(let i=0;i<8;i++) {
+    const a=tau*i/8;
+    oval(orbit,i%2?light:cyan,[gx+7*cos(a),gy+1.6*sin(a*2),gz+7*sin(a)],.36,.42,.36,4);
+  }
 
-  function pose(time:number,walk:number,run:number,action:number) {
+  function pose(time:number,walk:number,run:number,action:number,guard=0) {
     const angles=new Float32Array(3*bones.length);
     function turn(b:number,x:number,y=0,z=0) {
       angles[3*b]=x; angles[3*b+1]=y; angles[3*b+2]=z;
     }
-    const breath=sin(time*2.5), stride=sin(walk)*run, sway=cos(walk)*run;
-    turn(root,.025*cos(2*walk)*run,.09*stride,.04*sway);
-    turn(chest,.11*run+.03*breath,-.18*stride+.21*action,-.06*sway);
-    turn(head,-.54-.09*run-.03*breath,.13*stride-.17*action+.05*sin(time*1.3));
-    turn(smile,-.11*(.5+.5*sin(time*1.6)),action);
-    if(avatar) {
-      turn(head,-.39-.03*breath,.09*stride-.11*action+.05*sin(time*1.3));
-      for(const {s,arm,elbow,thigh,knee} of limbs) {
-        turn(arm,s<0?-.2-.28*action:.21*stride,0,s*.035);
-        turn(elbow,s<0?-.53-.22*action:-.09,0);
-        turn(thigh,-s*.3*stride);
-        turn(knee,.42*Math.max(0,s*sway));
-      }
-    }
-    turn(cape,.1+.45*run+.06*breath,.12*sway,.07*stride);
-    turn(hem,.12*sin(3*time-1)+.14*run,.17*stride,.12*sway);
-    turn(halo,0,0,time*.44+action*.32);
-    turn(globe,.14*breath,time*.81);
-    turn(orbit,0,time*1.4+action*PI,.21*breath);
-    for(const {s,thigh,knee,arm,elbow,hover,guard,visor} of limbs) {
+    const breath=sin(time*2.35), stride=sin(walk)*run, sway=cos(walk)*run;
+    const cast=action*action*(3-2*action);
+    const ready=Math.max(guard,cast);
+    const recoil=4*cast*(1-cast);
+    turn(root,.021*cos(2*walk)*run-.052*cast,.065*stride,.025*sway);
+    turn(chest,.07*run+.034*breath+.055*ready-.08*cast,
+      -.13*stride-.08*ready-.14*cast,-.046*sway+.04*recoil);
+    turn(head,(avatar?-.36:-.54)-.065*run-.03*breath+.05*ready,
+      .1*stride+.065*ready+.13*cast+.042*sin(time*1.3));
+    turn(smile,-.11*(.5+.5*sin(time*1.6)),.48*ready+.52*cast);
+    turn(cape,.07*run+.016*breath,.065*sway,.028*stride);
+    turn(hem,.043*sin(3*time-1)+.09*run+.07*cast,.08*stride,.025*sway);
+    turn(halo,0,0,time*.44+cast*.42);
+    const bob=.14*sin(time*2.9)+.11*cast;
+    turn(liftOrb,0,0,bob);
+    turn(globe,.14*breath,time*.81,-bob);
+    turn(orbit,cast*.84,time*1.4+cast*PI,.31*breath);
+    for(const {s,thigh,knee,ankle,arm,elbow,wrist,hover,guard:robot,visor} of limbs) {
       const lift=Math.max(0,s*sway);
-      turn(thigh,-s*.54*stride-.37*lift-.055,0,s*.035);
-      turn(knee,.81*lift+.085);
-      turn(arm,s<0?-.11*stride-.42*action:.43*stride-.3*action,0,s*.1*action);
-      turn(elbow,s<0?.08*stride-.07*breath+.28*action:-.16*lift-.15*action);
-      const bob=.084*sin(time*2+s)+s*.09*action;
-      turn(hover,0,0,bob);
-      turn(guard,.15*run-.14*action,0,-bob);
-      turn(visor,-.46,-s*(.22+.1*sin(time*1.4)));
+      const bend=.09+.16*ready;
+      turn(thigh,-s*.38*stride-.32*lift-bend/2+s*.086*ready,0,s*.044*ready);
+      turn(knee,.61*lift+bend);
+      turn(ankle,s*.21*stride-.18*lift-bend/2);
+      if(avatar && s<0) {
+        turn(arm,-.29-.07*stride-.22*ready-.62*cast,-.07,-.15-.04*breath-.12*cast);
+        turn(elbow,-1.03+.04*breath+.08*stride+.59*cast);
+        turn(wrist,-.16-.24*cast,0,-.11);
+      } else {
+        turn(arm,s<0?-.11*stride-.42*cast:.32*stride-.22*ready+.18*cast,0,s*(.055+.16*ready));
+        turn(elbow,s<0?.08*stride-.07*breath+.28*cast:-.12-.14*lift-.44*ready);
+        turn(wrist,-.1*ready);
+      }
+      const hoverAngle=.09*sin(time*2+s)+s*(.045*ready+.09*cast);
+      turn(hover,0,0,hoverAngle);
+      turn(robot,.14*run-.21*cast,-s*.15*ready,-hoverAngle+.038*sin(time*3+s));
+      turn(visor,-.42+.13*cast,-s*(.22+.12*sin(time*1.4)));
     }
     return angles;
   }
@@ -153,6 +169,10 @@ export function sovereign(tier:number,avatar?:Avatar):Skin {
   const vertices=new Float32Array(count*14), offsets=new Float32Array(count*6);
   const triangles=new Uint16Array(indices.length+avatar.faces.length);
   vertices.set(data); triangles.set(indices);
+  // При выбросе магии искры разлетаются от центра по своим орбитам.
+  for(let v=satellites;v<start;v++) {
+    for(let d=0;d<3;d++) offsets[v*6+3+d]=1.05*(data[v*14+d]!-center[d]!);
+  }
   avatar.faces.forEach((value,i)=>triangles[indices.length+i]=start+value);
   const blend=(v:number)=>Math.min(1,Math.max(0,v));
   const src=avatar.data;
@@ -161,18 +181,29 @@ export function sovereign(tier:number,avatar?:Avatar):Skin {
     const x=src[i]!*55/60000, y=src[i+1]!*55/60000+27.5, z=src[i+2]!*55/60000;
     let a=root,b=chest,w=blend((y-24)/7);
     const side=limbs[x<0?0:1]!;
+    const region=avatar.regions[i/14];
     if(y>44) {
       a=chest; b=head; w=blend((y-44)/3);
-    } else if(y>22 && Math.abs(x)>6.1 && y<44) {
-      a=chest; b=side.arm; w=blend((Math.abs(x)-6.1)/1.9)*blend((44-y)/4);
-      if(y<34 && Math.abs(x)>7.1) { a=side.arm; b=side.elbow; w=blend((34-y)/5); }
-    } else if(y<24 && Math.abs(x)<6.2) {
-      a=root; b=side.thigh; w=blend((24-y)/12)*blend((z+4)/3);
-      if(y<12) { a=side.thigh; b=side.knee; w=blend((12-y)/5); }
+    } else if(region===1) {
+      a=side.arm; b=side.elbow; w=blend((34-y)/4);
+      if(y<29) { a=side.elbow; b=side.wrist; w=blend((29-y)/3); }
+    } else if(y>=36 && y<44) {
+      a=chest; b=side.arm; w=blend((Math.abs(x)-5.2)/1.8)*blend((44-y)/5);
+    } else if(region===2) {
+      a=side.thigh; b=side.knee; w=blend((16-y)/5);
+      if(y>16) { a=root; b=side.thigh; w=blend((20-y)/4); }
+      if(y<6) { a=side.knee; b=side.ankle; w=blend((6-y)/3); }
+    } else if(y<25 && z>0 && Math.abs(x)<7.4) {
+      // Передние полы идут вместе с коленями, задние свободно колышутся.
+      a=root; b=side.thigh;
+      w=blend((25-y)/7)*blend(z/2)*blend((7.4-Math.abs(x))/1.4);
+    } else if(y<25) {
+      a=root; b=cape; w=blend((25-y)/9);
+      if(y<16) { a=cape; b=hem; w=blend((16-y)/10); }
     }
     vertices.set([x,y,z,src[i+3]!/32767,src[i+4]!/32767,src[i+5]!/32767,
       src[i+6]!/32767,src[i+7]!/32767,9,0xffffff,0,a,b,w],j);
     for(let d=0;d<6;d++) offsets[j/14*6+d]=src[i+8+d]!*55/1e6;
   }
-  return {vertices,indices:triangles,bones,pose,avatar:{texture:avatar.texture,offsets,expression:smile}};
+  return {vertices,indices:triangles,bones,pose,avatar:{texture:avatar.texture,offsets,expression:smile,globe,center}};
 }

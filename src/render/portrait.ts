@@ -4,6 +4,7 @@ import { drawHero } from './hero';
 import { BASE_GEAR } from './hero-tiers';
 import { glbHero } from './three/glb';
 import { archmage } from './three/archmage';
+import { previewPose, type PreviewMotion } from './three/sovereign-rig';
 import { sovereign } from './three/sovereign';
 import { champion } from './three/champions';
 import { mesh, type Shape } from './three/geometry';
@@ -121,7 +122,7 @@ class Studio {
     return part;
   }
 
-  paint(g: Brush, state: GameState, tier: number, turn:number, clock:number, closeUp:boolean) {
+  paint(g: Brush, state: GameState, tier: number, turn:number, clock:number, closeUp:boolean, motion:PreviewMotion, elapsed:number) {
     const { gl, skins, loc } = this;
     const { heroId, equipment } = state;
     const mage = heroId === 'mage';
@@ -131,7 +132,8 @@ class Studio {
       model = heroId === 'sovereign' ? sovereign(tier) : mage ? archmage(tier) : champion(heroId, tier);
       this.models.set(key, model);
     }
-    const pose = model.pose(clock, 0, 0, 0).slice();
+    const {walk,run,cast,guard}=previewPose(motion,clock,elapsed);
+    const pose = model.pose(clock,walk,run,cast,guard).slice();
     // В бою голова запрокинута к верхней камере. Здесь взгляд направлен к зрителю.
     pose[6] = pose[6]! + (mage ? .43 : .29);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -229,9 +231,9 @@ export class HeroPortrait {
 
   get canRotate() { return !!this.studio; }
 
-  show(state: GameState, tier: number, turn=.21, clock=time, closeUp=false): void {
+  show(state: GameState, tier: number, turn=.21, clock=time, closeUp=false, motion:PreviewMotion='idle', elapsed=0): void {
     closeUp=closeUp && state.heroId==='sovereign';
-    const key = (state.heroId==='sovereign' && glbHero(state.heroId,tier) ? 'v6' : '') + state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock + ':' + closeUp;
+    const key = (state.heroId==='sovereign' && glbHero(state.heroId,tier) ? 'v6' : '') + state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock + ':' + closeUp + ':' + motion + ':' + elapsed;
     if (key === this.last) return;
     const g = this.canvas.getContext('2d');
     if (!g) return;
@@ -244,7 +246,7 @@ export class HeroPortrait {
         const gl = layer.getContext('webgl2', { alpha: true, antialias: true });
         this.studio = gl ? new Studio(gl) : null;
       }
-      this.studio?.paint(g, state, tier, turn, clock, closeUp);
+      this.studio?.paint(g, state, tier, turn, clock, closeUp, motion, elapsed);
     } catch {
       this.studio = null;
     }

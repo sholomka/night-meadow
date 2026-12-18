@@ -17,10 +17,10 @@ function disk(g: Brush, radius: number, color: string) {
   g.fill();
 }
 
-function fireball(g: Brush, wave: number, short: boolean) {
+function fireball(g: Brush, wave: number, short: boolean, arc=false) {
   const length = short ? 13 : 34 + wave * 4;
-  disk(g, 11, '#ff762326');
-  disk(g, 8, '#ff871c54');
+  disk(g, 11, arc ? '#3782ff26' : '#ff762326');
+  disk(g, 8, arc ? '#208dff54' : '#ff871c54');
   g.beginPath();
   g.moveTo(4, 0);
   g.quadraticCurveTo(1, -8, -length * .7, -5 - wave);
@@ -29,18 +29,18 @@ function fireball(g: Brush, wave: number, short: boolean) {
   g.lineTo(-length * .36, 2);
   g.lineTo(-length * .8, 6);
   g.quadraticCurveTo(1, 5, 4, 0);
-  g.fillStyle = '#ff641acf';
+  g.fillStyle = arc ? '#228bffcf' : '#ff641acf';
   g.fill();
   g.beginPath();
   g.moveTo(-length * .7, wave);
   g.lineTo(0, -4);
   g.lineTo(4, 0);
   g.lineTo(0, 4);
-  g.fillStyle = '#ffca45';
+  g.fillStyle = arc ? '#83faff' : '#ffca45';
   g.fill();
-  disk(g, 3.2, '#fffde0');
+  disk(g, 3.2, arc ? '#e2ffff' : '#fffde0');
   if (!short) {
-    g.fillStyle = '#ffbe50';
+    g.fillStyle = arc ? '#65eaff' : '#ffbe50';
     g.fillRect(-length - 4, 4 + wave, 4, 1.4);
     g.fillRect(-length * .8, -7 + wave, 2, 1.5);
   }
@@ -165,19 +165,20 @@ export function drawSpells(
   let tails = 32;
   for (const list of [s.projectiles, s.bossProjectiles]) {
     const danger = list === s.bossProjectiles;
+    const arc = !danger && s.heroId === 'sovereign';
     for (const q of list) {
       if (Math.abs(q.x - p.x) > s.view.w / 2 + 64 || Math.abs(q.y - p.y) > s.view.h / 2 + 96) continue;
       g.save();
       g.translate(x(q), y(q, danger ? 13 : 18));
       g.scale(k, k);
       if (!danger && tails-- <= 0) {
-        disk(g, 4, '#ffd664');
+        disk(g, 4, arc ? '#83faff' : '#ffd664');
       } else {
         g.rotate(Math.atan2(q.vy * tilt, q.vx));
         if (danger) hostile(g);
         else {
           const near = (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 48 ** 2;
-          fireball(g, reduced ? 0 : Math.sin(s.time * 19 + q.vx), reduced || near);
+          fireball(g, reduced ? 0 : Math.sin(s.time * 19 + q.vx), reduced || near, arc);
         }
       }
       g.restore();

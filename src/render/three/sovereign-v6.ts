@@ -1,8 +1,10 @@
-﻿import type { Skin } from './skeleton';
+﻿import { rigRegions } from './sovereign-rig';
+import type { Skin } from './skeleton';
 import { sovereign } from './sovereign';
 
 export interface Avatar {
   data:Int16Array;
+  regions:Uint8Array;
   faces:Uint16Array;
   texture:HTMLImageElement;
 }
@@ -25,7 +27,8 @@ export function loadAvatar() {
       throw Error('Invalid avatar');
     const faces=new Uint16Array(buffer,8+count*28);
     if(faces.some(i=>i>=count)) throw Error('Invalid avatar index');
-    avatar={data:new Int16Array(buffer,8,count*14),faces,texture};
+    const data=new Int16Array(buffer,8,count*14);
+    avatar={data,regions:rigRegions(data,faces),faces,texture};
   })().catch(()=>{ /* При сбое сети оставляем встроенную модель. */ });
 }
 

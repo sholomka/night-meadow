@@ -93,6 +93,7 @@ export class Scene {
   private motion=new CombatMotion();
   private slam=0;
   private gesture=0;
+  private guard=0;
   constructor(private canvas:HTMLCanvasElement, overlay:HTMLCanvasElement) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
     if (!gl) throw Error('WebGL 2 unavailable');
@@ -132,7 +133,7 @@ export class Scene {
     this.heroMotion.clear();
     this.previous={x:s.player.x,y:s.player.y,time:s.time};
     this.walk=this.run=0;
-    this.slam=this.gesture=0;
+    this.slam=this.gesture=this.guard=0;
     this.tier=heroGear(s).tier;
     this.level=s.player.level;
     this.pulse=this.look=-10;
@@ -269,7 +270,12 @@ export class Scene {
     }
     const elapsed=s.stats.cooldown-s.fireTimer;
     const cast=s.fireTimer>0 ? Math.max(0,1-Math.max(0,elapsed)/.32) : 0;
-    const pose=hero.pose(t,this.walk,this.run,Math.max(cast,this.gesture));
+    const attack=Math.min(1,Math.max(cast,this.gesture));
+    if(hero.avatar && dt>0) {
+      const alert=attack>0 || s.enemies.some(visible);
+      this.guard+=((alert?1:0)-this.guard)*Math.min(1,dt*(alert?8:3));
+    }
+    const pose=hero.pose(t,this.walk,this.run,attack,this.guard);
     const flash=p.invuln>0 && Math.cos(t*32)>0 ? .42 : 0;
     const scale3d=heroScale(gear.tier,p.level);
     const aim=s.story?.aim;
@@ -289,6 +295,22 @@ export class Scene {
       emit('gem',gear.lunar?0xffdc66:0xb6efff,b.x,17,b.y,6,3,14,-b.angle,0,0,.86);
     }
     const lights=this.reduced.matches ? 0 : profile.lights;
+    if(hero.avatar && attack>0 && !this.reduced.matches && !reaction) {
+      // Вспышка привязана к центру сферы после всех поворотов руки.
+      const {globe,center}=hero.avatar;
+      const base=12+16*globe;
+      const axis=(i:number)=>scale3d*(row[base+i]! * center[0]! + row[base+i+4]! * center[1]!
+        + row[base+i+8]! * center[2]! + row[base+i+12]!);
+      const dx=axis(0), dz=axis(2);
+      const ox=p.x+dx*Math.cos(yaw)+dz*Math.sin(yaw), oy=axis(1);
+      const oz=p.y+dz*Math.cos(yaw)-dx*Math.sin(yaw);
+      gpu.spell(ox,oz,'arc',attack,lights);
+      for(let i=0;i<8;i++) {
+        const a=i*tau/8+attack, radius=(6+13*(1-attack))*scale3d;
+        emit('gem',i%2?0xa9ffff:0xffdf8d,ox+radius*Math.cos(a),oy+radius*Math.sin(a),oz,
+          .73*attack,4*attack,.73*attack,0,0,a-1.57,1);
+      }
+    }
     illuminateStory(gpu,s,lights);
     if(lights) this.combat.illuminate(gpu,t,lights);
     for(const f of this.effects) {
@@ -304,8 +326,9 @@ export class Scene {
       gpu.spell(q.x,q.y,'danger',.85,lights);
     }
     for(const q of s.projectiles) if(visible(q)) {
-      emit('orb',q.robot === undefined ? 0xffb64c : 0x62eaff,q.x,18,q.y,4,4,4,0,0,0,1);
-      gpu.spell(q.x,q.y,q.robot === undefined ? 'fire' : 'arc',.8,lights);
+      const magic=q.robot!==undefined || s.heroId==='sovereign';
+      emit('orb',magic ? 0x62eaff : 0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
+      gpu.spell(q.x,q.y,magic ? 'arc' : 'fire',.8,lights);
     }
     gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);

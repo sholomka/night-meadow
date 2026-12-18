@@ -135,6 +135,23 @@ try {
       const skin=avatarSkin(tier);
       if(!skin?.avatar || skin.indices.some(i=>i>=skin.vertices.length/14) ||
          skin.avatar.offsets.length!==skin.vertices.length/14*6) throw Error('Invalid Sovereign tier '+tier);
+      if(skin.bones.length>30 || skin.bones.some((b,i)=>b.parent>=i))
+        throw Error('Invalid Sovereign hierarchy');
+      const weighted=new Set();
+      for(let j=0;j<skin.vertices.length;j+=14) {
+        const [a,b,w]=skin.vertices.subarray(j+11,j+14);
+        if(!skin.bones[a] || !skin.bones[b] || !(w>=0 && w<=1)) throw Error('Invalid Sovereign weights');
+        if(w<1) weighted.add(a);
+        if(w>0) weighted.add(b);
+      }
+      // Кости подвесов двигают дочерние узлы без прямой привязки вершин.
+      for(const index of weighted) if(skin.bones[index].parent>=0) weighted.add(skin.bones[index].parent);
+      weighted.add(skin.avatar.expression);
+      if(weighted.size!==skin.bones.length) throw Error('Missing Sovereign joints: '+weighted.size);
+      const poses=[[0,0,0,0,0],[1,0,0,0,0],[0,1.5,1,0,0],[0,0,0,0,1],[0,0,0,1,1]]
+        .map(args=>skin.pose(...args));
+      if(poses.some((p,i)=>!p.every(Number.isFinite) || (i && !p.some((v,j)=>v!==poses[i-1][j]))))
+        throw Error('Missing Sovereign motion');
     }
     for(const [model,scale] of [[avatarSkin(0),1],[sovereign(0),1],[archmage(0),1],[guardian(),2.4]]) {
       const idle=renderPose(model,scale,1,0);

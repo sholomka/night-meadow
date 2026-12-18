@@ -1,3 +1,4 @@
+import type { PreviewMotion } from '../render/three/sovereign-rig';
 import { loadAvatar } from '../render/three/sovereign-v6';
 import type { GameState } from '../core/types';
 import type { HeroPortrait } from '../render/portrait';
@@ -13,6 +14,12 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
     <section class="inspect-view" role="radiogroup" aria-label="Portrait view">
       <label><input type="radio" name="inspect-view" value="body" checked><span>Full body</span></label>
       <label><input type="radio" name="inspect-view" value="face"><span>Face</span></label>
+    </section>
+    <section class="inspect-view inspect-motion" role="radiogroup" aria-label="Animation">
+      <label><input type="radio" name="motion" value="idle" checked><span>Idle</span></label>
+      <label><input type="radio" name="motion" value="walk"><span>Walk</span></label>
+      <label><input type="radio" name="motion" value="guard"><span>Guard</span></label>
+      <label><input type="radio" name="motion" value="cast"><span>Cast</span></label>
     </section>` : ''}
     <div><button type="button" class="snd" aria-label="Rotate left">↶</button>
     <label>Zoom <input type="range" min="1" max="2.6" step=".05" value="1"></label>
@@ -28,6 +35,16 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
   let angle=.21, pan=0, frame=0, last=-100;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rotate=portrait.canRotate;
+  let motion:PreviewMotion='idle', started=0;
+  const modes=box.querySelector<HTMLElement>('.inspect-motion');
+  if(modes) {
+    modes.hidden=!rotate;
+    modes.onchange=event=>{
+      motion=(event.target as HTMLInputElement).value as PreviewMotion;
+      started=performance.now();
+      refresh();
+    };
+  }
   box.querySelector('small')!.textContent=rotate?'Drag to turn · Drag up or down when zoomed':'Drag up or down when zoomed';
   left!.hidden=right!.hidden=!rotate;
   function paint(now:number) {
@@ -36,7 +53,8 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
       last=now;
       const scale=zoom.valueAsNumber, limit=288*(scale-1);
       pan=Math.max(-limit,Math.min(limit,pan));
-      portrait.show(s,tier,angle,reduced ? 1.15 : now/1000,face?.checked ?? false);
+      portrait.show(s,tier,angle,reduced ? 1.15 : now/1000,face?.checked ?? false,motion,
+        motion==='cast' ? reduced ? .53 : Math.max(0,now-started)/1000 : 0);
       g.drawImage(portrait.canvas,-limit,pan-limit,576*scale,576*scale);
     }
     if (!reduced && (rotate || face)) frame=requestAnimationFrame(paint);
