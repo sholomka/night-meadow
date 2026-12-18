@@ -6,6 +6,7 @@
 import { Scene, camera } from '/src/render/three/scene.ts';
 import { WorldGPU } from '/src/render/three/gpu.ts';
 import { archmage } from '/src/render/three/archmage.ts';
+import { loadAvatar, avatarSkin } from '/src/render/three/sovereign-v6.ts';
 import { sovereign } from '/src/render/three/sovereign.ts';
 import { guardian } from '/src/render/three/guardian.ts';
 import { createGame } from '/src/core/game.ts';
@@ -129,7 +130,13 @@ try {
     }
     const empty=renderPose(null);
     const changed=(a,b)=>a.reduce((n,v,i)=>n+(Math.abs(v-b[i])>12?1:0),0);
-    for(const [model,scale] of [[sovereign(0),1],[archmage(0),1],[guardian(),2.4]]) {
+    await loadAvatar();
+    for(let tier=0;tier<5;tier++) {
+      const skin=avatarSkin(tier);
+      if(!skin?.avatar || skin.indices.some(i=>i>=skin.vertices.length/14) ||
+         skin.avatar.offsets.length!==skin.vertices.length/14*6) throw Error('Invalid Sovereign tier '+tier);
+    }
+    for(const [model,scale] of [[avatarSkin(0),1],[sovereign(0),1],[archmage(0),1],[guardian(),2.4]]) {
       const idle=renderPose(model,scale,1,0);
       const mirrored=renderPose(model,scale,-1,0);
       const strike=renderPose(model,scale,1,1);

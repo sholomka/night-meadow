@@ -112,7 +112,7 @@ export class WorldGPU {
     gl.activeTexture(gl.TEXTURE0);
     for (const program of [this.color, this.shadow,this.mirror]) {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
-      names.push('skinned','firstRow','poses','fabrics');
+      names.push('skinned','firstRow','poses','fabrics','avatarMap');
       names.push('spells[0]','spellCount','flameTint');
       names.push('trail','terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
@@ -238,6 +238,7 @@ export class WorldGPU {
         gl.uniform1i(loc('detailed'),quality==='3d-lite'?0:1);
         gl.uniform1f(loc('flood'),zone ? (['crypt','temple','lair'].includes(zone)?-2:-1) : flood[chapter]);
         gl.uniform1i(loc('fabrics'),1);
+        gl.uniform1i(loc('avatarMap'),5);
         gl.uniform2f(loc('origin'),this.x,this.z);
         gl.uniform1i(loc('meadow'),!zone && chapter==='meadow'?1:0);
         gl.uniform4fv(loc('lamps[0]'),this.lamps);

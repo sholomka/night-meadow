@@ -30,6 +30,7 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 uniform highp sampler2DArray fabrics;
+uniform highp sampler2D avatarMap;
 uniform bool skinned;
 uniform float blink;
 in vec3 texCoord;
@@ -41,12 +42,12 @@ void main() {
   vec3 uv=texCoord;
   bool face=skinned && uv.z>7.5;
   float lid=0.;
-  if(face && blink>0.) {
+  if(face && uv.z<8.5 && blink>0.) {
     vec2 d=vec2(abs(uv.x-.5)-.204,uv.y-.5433);
     lid=blink*(1.-smoothstep(.72,1.,length(d*vec2(8.7,22.))));
     uv.y=mix(uv.y,.584+.21*d.y,lid);
   }
-  vec4 weave = texture(fabrics, uv);
+  vec4 weave = uv.z>8.5 ? texture(avatarMap,uv.xy) : texture(fabrics, uv);
   vec3 base = material.rgb * (skinned ? weave.rgb * 1.16 : vec3(1.));
   float gloss = skinned ? 1. - weave.a : .72;
   vec3 n = normalize(worldNormal);
@@ -97,6 +98,7 @@ class Studio {
     this.skins = new SkinBuffer(gl);
     gl.uniform1i(this.loc('poses'), 2);
     gl.uniform1i(this.loc('fabrics'), 1);
+    gl.uniform1i(this.loc('avatarMap'), 5);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
   }
@@ -134,9 +136,9 @@ class Studio {
     pose[6] = pose[6]! + (mage ? .43 : .29);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const relic = equipment.some(item => item.slot === 'relic');
-    const span=closeUp ? 18.5 : mage || heroId === 'sovereign' ? 84 : relic ? 81 : 74;
+    const span=closeUp ? (model.avatar ? 12 : 18.5) : mage || heroId === 'sovereign' ? 84 : relic ? 81 : 74;
     gl.uniform1f(loc('span'),span);
-    gl.uniform1f(loc('framing'),closeUp ? 2*46.6/span : .76);
+    gl.uniform1f(loc('framing'),closeUp ? 2*(model.avatar ? 48.8 : 46.6)/span : .76);
     const phase=(clock+1.5)%4.7;
     gl.uniform1f(loc('blink'),phase<.22 ? Math.sin(Math.PI*phase/.22)**2 : 0);
     skins.begin();
@@ -229,7 +231,7 @@ export class HeroPortrait {
 
   show(state: GameState, tier: number, turn=.21, clock=time, closeUp=false): void {
     closeUp=closeUp && state.heroId==='sovereign';
-    const key = state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock + ':' + closeUp;
+    const key = (state.heroId==='sovereign' && glbHero(state.heroId,tier) ? 'v6' : '') + state.heroId + tier + JSON.stringify(state.equipment) + ':' + turn + ':' + clock + ':' + closeUp;
     if (key === this.last) return;
     const g = this.canvas.getContext('2d');
     if (!g) return;

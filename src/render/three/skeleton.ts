@@ -6,6 +6,7 @@ export interface Bone {
 }
 
 export interface Skin {
+  avatar?:{ texture:HTMLImageElement; offsets:Float32Array; expression:number };
   // Положение, нормаль, UV, слой, цвет, свечение, две кости и вес второй.
   vertices: Float32Array;
   indices: Uint16Array;

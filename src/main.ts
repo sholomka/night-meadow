@@ -1,3 +1,5 @@
+import { HeroPortrait } from './render/portrait';
+import { inspectHero } from './ui/inspect';
 import { preloadHeroes } from './render/three/glb';
 /**
  * Склейка: игровой цикл, интерфейс (HUD и оверлеи) и сохранение рекорда.
@@ -1274,5 +1276,12 @@ for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(
 $('pauseB').addEventListener('click', () => { if (state) togglePause(state); });
 $('bt').textContent = fmt(best);
 updateSoundButton();
+
+if (new URLSearchParams(location.search).get('hero') === 'sovereign') {
+  const preview = createGame({ heroId:'sovereign', seed:1 });
+  const portrait = new HeroPortrait();
+  portrait.show(preview,0);
+  inspectHero(portrait,preview,0,'AI Sovereign');
+}
 
 requestAnimationFrame(frame);

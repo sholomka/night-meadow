@@ -1,10 +1,12 @@
-﻿import type { HeroId } from '../../core/campaign';
+﻿import { avatarSkin } from './sovereign-v6';
+import type { HeroId } from '../../core/campaign';
 import type { Bone, Skin } from './skeleton';
 
 const heroes = new Map<HeroId,Skin>();
 let loading:Promise<void>|undefined;
 
 export function glbHero(id:HeroId,tier:number):Skin|undefined {
+  if(id==='sovereign') return avatarSkin(tier);
   return tier===0 ? heroes.get(id) : undefined;
 }
 

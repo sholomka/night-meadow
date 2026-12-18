@@ -9,7 +9,7 @@ const base = '<base href="./watch/">'
 const promo = readFileSync(watch, 'utf8').replace(
   '<a href="../">Play now</a>',
   '<a href="../play.html">Play now</a>',
-)
+).replace('<div class="controls">', '<div class="controls"><a href="../play.html?hero=sovereign">AI Sovereign · 3D</a>')
 if (!promo.includes('<head>') || !promo.includes('<a href="../play.html">Play now</a>')) {
   throw new Error('Unexpected promo markup in ' + watch)
 }

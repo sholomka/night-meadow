@@ -1,3 +1,4 @@
+import { loadAvatar } from '../render/three/sovereign-v6';
 import type { GameState } from '../core/types';
 import type { HeroPortrait } from '../render/portrait';
 import './inspect.css';
@@ -72,6 +73,7 @@ export function inspectHero(portrait:HeroPortrait, s:GameState, tier:number, nam
     portrait.show(s,tier);
     box.remove();
   };
+  if(face) void loadAvatar().then(()=>{ if(box.open) refresh(); });
   box.showModal();
   refresh();
 }

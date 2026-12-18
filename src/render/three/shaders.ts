@@ -8,6 +8,8 @@ layout(location=5) in vec4 tint;
 layout(location=6) in vec3 uvLayer;
 layout(location=7) in vec2 pigment;
 layout(location=8) in vec3 joints;
+layout(location=9) in vec3 smileOffset;
+layout(location=10) in vec3 focusOffset;
 uniform bool skinned;
 uniform highp sampler2D poses;
 uniform int firstRow;
@@ -49,7 +51,10 @@ void main() {
     vec2 facing=entry(1).xy;
     mat4 skin=bone(joints.x);
     if(joints.z>0.) skin=skin*(1.-joints.z)+bone(joints.y)*joints.z;
-    p=(skin*vec4(position,1.)).xyz;
+    vec2 expression=entry(1).zw;
+    vec3 point=position;
+    if(uvLayer.z>8.5) point+=smileOffset*expression.x*(1.-expression.y)+focusOffset*expression.y;
+    p=(skin*vec4(point,1.)).xyz;
     vec3 n=mat3(skin)*normal;
     p.x*=facing.x;
     n.x*=facing.x;
@@ -132,6 +137,7 @@ in vec4 material;
 in vec3 shadowCoord;
 uniform sampler2DShadow sunMap;
 uniform highp sampler2DArray fabrics;
+uniform highp sampler2D avatarMap;
 uniform highp sampler2DArray terrain;
 uniform sampler2D reflection;
 uniform bool detailed;
@@ -270,7 +276,7 @@ void main() {
   float gloss=0.;
   float cloud=noise(uv*.008+time*vec2(.013,.006));
   if(skinned) {
-    vec4 sampleValue=texture(fabrics,texCoord);
+    vec4 sampleValue=texCoord.z>8.5 ? texture(avatarMap,texCoord.xy) : texture(fabrics,texCoord);
     albedo*=sampleValue.rgb*1.16;
     gloss=1.-sampleValue.a;
   } else if(land && meadow) {

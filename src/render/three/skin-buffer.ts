@@ -16,6 +16,14 @@ function upload(gl:GL, model:Skin) {
     gl.enableVertexAttribArray(slot);
     gl.vertexAttribPointer(slot,count,gl.FLOAT,false,14*4,offset*4);
   }
+  if(model.avatar) {
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,model.avatar.offsets,gl.STATIC_DRAW);
+    for(const slot of [9,10]) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot,3,gl.FLOAT,false,24,(slot-9)*12);
+    }
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.STATIC_DRAW);
   gl.bindVertexArray(null);
@@ -38,6 +46,7 @@ export class SkinBuffer {
   private palette:WebGLTexture;
   private pixels=new Float32Array(stride*32);
   private used=0;
+  private avatarReady=false;
 
   constructor(private gl:GL) {
     const size=128;
@@ -77,6 +86,15 @@ export class SkinBuffer {
   }
 
   add(model:Skin, angles:Float32Array, x:number,z:number,scale:number,yaw:number,mirror:number,flash:number,motion?:Motion) {
+    if(model.avatar && !this.avatarReady) {
+      const gl=this.gl;
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,model.avatar.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.activeTexture(gl.TEXTURE0);
+      this.avatarReady=true;
+    }
     let b=this.meshes.get(model);
     if(!b) {
       b={vao:upload(this.gl,model),count:model.indices.length,instances:0,first:0,mirror,rows:[]};
@@ -87,6 +105,9 @@ export class SkinBuffer {
     const row=b.rows[b.instances++]??=new Float32Array(stride);
     row[0]=x; row[1]=z; row[2]=scale; row[3]=flash;
     row[4]=mirror; row[5]=yaw;
+    const channel=(model.avatar?.expression??0)*3;
+    row[6]=model.avatar ? -angles[channel]!/.11 : 0;
+    row[7]=model.avatar ? angles[channel+1]! : 0;
     row[8]=motion?.pitch??0; row[9]=motion?.roll??0;
     row[10]=motion?.lift??0; row[11]=motion?.dissolve??0;
     skinMatrices(model.bones,angles,row,12);
