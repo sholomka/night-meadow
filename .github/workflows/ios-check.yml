@@ -1,0 +1,45 @@
+name: iOS release check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ios-testflight]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build -- --mode mobile
+      - run: npx --no-install cap sync ios
+      - name: Compile unsigned release for iPhone and iPad
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 26
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Verify native identity and offline game
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/App.app"
+          id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          echo "Built $id"
+          test "$id" = com.sholomka.nightmeadow
+          test -s "$app/App"
+          test -s "$app/public/index.html"
+          test -s "$app/capacitor.config.json"
+          test -s "$app/Assets.car"
+          grep -q 'assets/index-' "$app/public/index.html"
