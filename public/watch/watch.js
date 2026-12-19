@@ -36,7 +36,10 @@ for (const button of document.querySelectorAll('[data-film]')) {
     const base = '../cinema/' + id
     const video = document.createElement('video')
     video.controls = video.playsInline = true
-    video.poster = base + '.jpg'
+    if (id === 'sovereign-v9') {
+      video.muted = true
+      video.loop = true
+    } else video.poster = base + '.jpg'
     if (id.startsWith('trailer-')) {
       const track = document.createElement('track')
       track.kind = 'subtitles'
@@ -49,7 +52,7 @@ for (const button of document.querySelectorAll('[data-film]')) {
     error.hidden = true
     video.onerror = () => { if (video.isConnected) error.hidden = false }
     video.onended = () => dialog.close()
-    document.querySelector('#name').textContent = films[id] || 'Night Meadow'
+    document.querySelector('#name').textContent = button.id === 'sovereign-v9' ? 'AI Sovereign · V9' : films[id] || 'Night Meadow'
     stage.replaceChildren(video)
     dialog.showModal()
     updateMotion()
@@ -58,6 +61,7 @@ for (const button of document.querySelectorAll('[data-film]')) {
   }
 }
 document.querySelector('#close').onclick = () => dialog.close()
+if (location.hash === '#sovereign-v9') document.getElementById('sovereign-v9')?.click()
 dialog.onclose = () => {
   stage.querySelector('video')?.pause()
   stage.replaceChildren()
