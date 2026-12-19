@@ -2,8 +2,17 @@ name: iOS release check
 
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to TestFlight after manual approval
+        type: boolean
+        default: false
   push:
     branches: [feat/ios-testflight]
+    paths:
+      - .github/workflows/ios-check.yml
+      - ios/**
+      - src/**
 
 permissions:
   contents: read
@@ -43,3 +52,102 @@ jobs:
           test -s "$app/capacitor.config.json"
           test -s "$app/Assets.car"
           grep -q 'assets/index-' "$app/public/index.html"
+
+  testflight:
+    needs: build
+    if: github.ref == 'refs/heads/feat/ios-testflight' && (inputs.upload || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]')))
+    runs-on: macos-26
+    timeout-minutes: 30
+    environment: testflight
+    concurrency: night-meadow-testflight
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build -- --mode mobile
+      - run: npx --no-install cap sync ios
+      - name: Resolve dependencies before signing
+        run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+      - name: Install distribution identity on the temporary runner
+        env:
+          P12: ${{ secrets.IOS_P12_BASE64 }}
+          PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          printf %s "$P12" | base64 -D > identity.p12
+          printf %s "$PROFILE" | base64 -D > profile.mobileprovision
+          security cms -D -i profile.mobileprovision > profile.plist
+          uuid=$(plutil -extract UUID raw profile.plist)
+          team=$(plutil -extract TeamIdentifier.0 raw profile.plist)
+          name=$(plutil -extract Name raw profile.plist)
+          test "$(plutil -extract Entitlements.application-identifier raw profile.plist)" = "$team.com.sholomka.nightmeadow"
+          test "$name" = "Night Meadow App Store"
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          cp profile.mobileprovision "$profiles/$uuid.mobileprovision"
+          keychain="$RUNNER_TEMP/sign.keychain-db"
+          pass=$(openssl rand -hex 32)
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 1800 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import identity.p12 -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+          security find-identity -v -p codesigning "$keychain" | grep -q 'Apple Distribution'
+          echo "TEAM_ID=$team" >> "$GITHUB_ENV"
+      - name: Archive and export Night Meadow
+        run: |
+          set -euo pipefail
+          export BUILD_NUMBER="$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))"
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          project = pathlib.Path('ios/App/App.xcodeproj/project.pbxproj')
+          data = project.read_text()
+          assert data.count('CODE_SIGN_STYLE = Automatic;') == 2
+          data = data.replace('CODE_SIGN_STYLE = Automatic;', '''
+            CODE_SIGN_STYLE = Manual;
+            DEVELOPMENT_TEAM = %s;
+            PROVISIONING_PROFILE_SPECIFIER = "Night Meadow App Store";
+          ''' % os.environ['TEAM_ID'])
+          data = data.replace('"iPhone Developer"', '"Apple Distribution"')
+          project.write_text(data.replace('ProvisioningStyle = Automatic;', 'ProvisioningStyle = Manual;'))
+          options = dict(method='app-store-connect', signingStyle='manual',
+                         signingCertificate='Apple Distribution', teamID=os.environ['TEAM_ID'],
+                         provisioningProfiles={'com.sholomka.nightmeadow':'Night Meadow App Store'},
+                         manageAppVersionAndBuildNumber=False, uploadSymbols=False)
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'export.plist').write_bytes(plistlib.dumps(options))
+          PY
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Game.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -quiet archive
+          app="$RUNNER_TEMP/Game.xcarchive/Products/Applications/App.app"
+          codesign --verify --deep --strict "$app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.sholomka.nightmeadow
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.0
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Game.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect for TestFlight
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf %s "$KEY" | base64 -D > "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8"
+          unset KEY
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/export/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+      - name: Clear temporary signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/sign.keychain-db" || true
+          rm -f "$RUNNER_TEMP/identity.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
+          rm -f "$HOME/.appstoreconnect/private_keys"/AuthKey_*.p8
