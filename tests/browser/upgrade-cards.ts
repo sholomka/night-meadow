@@ -3,6 +3,7 @@ import { reportBrowserResult } from './report-result';
 import '../../src/main';
 import { UPGRADES, type UpgradeId } from '../../src/core/upgrades';
 import { game } from './upgrade-cards-fixture';
+import { addPrivacyLink } from '../../src/ui/privacy';
 
 const cards = () => [...document.querySelectorAll<HTMLButtonElement>('#cards > button')];
 const overlay = document.querySelector<HTMLElement>('#lvlO')!;
@@ -26,7 +27,7 @@ function skipIntro(): void {
   intro.dispatchEvent(new PointerEvent('pointerdown'));
 }
 
-function checkSettings(): void {
+async function checkSettings(): Promise<void> {
   const settings = document.querySelector<HTMLDialogElement>('#settings')!;
   const volume = document.querySelector<HTMLInputElement>('#volume')!;
   document.querySelector<HTMLButtonElement>('#settingsB')!.click();
@@ -35,11 +36,23 @@ function checkSettings(): void {
   volume.dispatchEvent(new Event('input'));
   expect(document.querySelector('#volumeValue')?.textContent === '35%', 'Громкость должна обновляться.');
   expect(localStorage.getItem('night-meadow-volume') === '35', 'Громкость должна сохраняться.');
+  addPrivacyLink(settings);
+  const policy = settings.querySelector<HTMLAnchorElement>('.privacy-link')!;
+  policy.click();
+  const reader = document.querySelector<HTMLDialogElement>('.privacy-reader')!;
+  expect(reader.open && settings.open, 'Политика должна открываться поверх настроек.');
+  const page = reader.querySelector('iframe')!;
+  await new Promise(resolve => page.addEventListener('load', resolve, { once: true }));
+  expect(page.contentDocument?.querySelector('h1')?.textContent === 'Privacy policy', 'Нет локального текста политики.');
+  const closed = new Promise(resolve => reader.addEventListener('close', resolve, { once: true }));
+  reader.querySelector('button')!.click();
+  await closed;
+  expect(!reader.isConnected && document.activeElement === policy, 'Не удалось вернуться в настройки.');
   settings.close();
 }
 
 async function checkUpgradeCards(): Promise<void> {
-  checkSettings();
+  await checkSettings();
   document.querySelector<HTMLButtonElement>('#startB')!.click();
   skipIntro();
   await new Promise<number>(requestAnimationFrame);

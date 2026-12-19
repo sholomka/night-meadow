@@ -1,3 +1,4 @@
+import { addPrivacyLink } from './ui/privacy';
 import { HeroPortrait } from './render/portrait';
 import { inspectHero } from './ui/inspect';
 import { preloadHeroes } from './render/three/glb';
@@ -437,6 +438,9 @@ stickSelect.addEventListener('change', () => {
   try { localStorage.setItem(STICK_KEY, input.mode); } catch { /* хранилище недоступно */ }
 });
 $('settingsB').addEventListener('click', () => settings.showModal());
+// В iOS текст политики доступен из комплекта игры даже без сети.
+const nativeIOS = location.protocol === 'capacitor:';
+if (nativeIOS) addPrivacyLink(settings);
 const soundBtn = $<HTMLButtonElement>('sndB');
 
 const soundTouch = $<HTMLButtonElement>('sndT');
@@ -1267,7 +1271,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
   || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
-$('iosHint').hidden = !(isCoarse && /iPhone|iPad|iPod/.test(navigator.userAgent) && !canFullscreen && !standalone);
+$('iosHint').hidden = nativeIOS || !(isCoarse && /iPhone|iPad|iPod/.test(navigator.userAgent) && !canFullscreen && !standalone);
 // Браузер не должен дёргаться: блокируем прокрутку и щипок пальцами над полем.
 document.addEventListener('touchmove', (e) => {
   if ((e.target as Element | null)?.closest?.('.view, .touchbar')) e.preventDefault();
