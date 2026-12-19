@@ -1,0 +1,77 @@
+name: iOS store captures
+on:
+  push:
+    branches: [feat/ios-preview-store-301]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build -- --mode mobile
+      - run: npx --no-install cap sync ios
+      - name: Capture the landscape game on Simulator
+        env:
+          KIND: ${{ matrix.device }}
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | node -e '
+            const list=Object.entries(JSON.parse(require("fs").readFileSync(0)).devices)
+              .filter(([s])=>s.includes(".iOS-")).reverse().flatMap(([,a])=>a)
+            const patterns=process.env.KIND==="iPhone" ? [/^iPhone 17 Pro$/, /^iPhone 17$/, /^iPhone 16 Pro$/, /^iPhone 16$/, /^iPhone 1\d$/] : [/iPad Pro 13/, /iPad Air 13/, /iPad Pro.*12\.9/]
+            const device=patterns.map(p=>list.find(d=>p.test(d.name))).find(Boolean)
+            if(!device)throw Error(list.map(d=>d.name).join(", "))
+            console.error(device.name)
+            console.log(device.udid)')
+          xcrun simctl bootstatus "$device" -b &
+          python3 - <<'PY'
+          import plistlib
+          p='ios/App/App/Info.plist'
+          with open(p,'rb') as f: info=plistlib.load(f)
+          for suffix in ('','~ipad'):
+              info['UISupportedInterfaceOrientations'+suffix]=['UIInterfaceOrientationLandscapeRight']
+          info['UIRequiresFullScreen']=True
+          with open(p,'wb') as f: plistlib.dump(info,f)
+          PY
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/build" -quiet build
+          app="$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/App.app"
+          cp "$app/public/index.html" "$RUNNER_TEMP/original.html"
+          mkdir shots
+          for level in 11 8 5; do
+            export level
+            node --input-type=commonjs - "$RUNNER_TEMP/original.html" "$app/public/index.html" <<'JS'
+          const fs=require('fs'),idx=Number(process.env.level)
+          const chapters=['meadow','marsh','ruins','peaks'],chapter=chapters[Math.floor(idx/3)]
+          const stars=Object.fromEntries(Array.from({length:idx},(_,i)=>[chapters[Math.floor(i/3)]+'-'+(i%3+1),3]))
+          const prefs={'night-meadow-levels':JSON.stringify({stars}),'nightMeadow.mode':'classic','night-meadow-graphics':'3d-high',['night-meadow-choice-'+chapter]:['mage','warden','seer','knight'][Math.floor(idx/3)]}
+          const script='<script>Object.assign(localStorage,'+JSON.stringify(prefs)+');window.addEventListener("load",()=>{setTimeout(()=>document.querySelector("#startB").click(),1200);setInterval(()=>{document.querySelector("#introO.on")?.dispatchEvent(new PointerEvent("pointerdown"));document.querySelector("#lvlO.on .card")?.click()},250)})</script>'
+          fs.writeFileSync(process.argv[3],fs.readFileSync(process.argv[2],"utf8").replace("</head>",script+"</head>"))
+          JS
+            codesign --force --sign - "$app"
+            xcrun simctl install "$device" "$app"
+            xcrun simctl launch "$device" com.sholomka.nightmeadow
+            sleep 10
+            for n in 1 2 3; do
+              xcrun simctl io "$device" screenshot --type=jpeg "shots/$KIND-$level-$n.jpg"
+              sleep 3
+            done
+            xcrun simctl uninstall "$device" com.sholomka.nightmeadow
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-${{ matrix.device }}
+          path: shots/*.jpg
+          retention-days: 1
