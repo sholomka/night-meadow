@@ -20,6 +20,7 @@ import { expedition } from './expedition';
 import { BOSS_NAMES, ENEMIES } from '../../core/config';
 import { orbitBladePosition } from '../../core/systems/weapons';
 import type { Joystick } from '../../input/input';
+import { drawMovement } from '../movement';
 import { HERO_TIERS, heroGear, heroScale, runOrbs } from '../hero-tiers';
 import { enemyRadius } from '../../core/systems/elites';
 import { glbHero } from './glb';
@@ -160,6 +161,11 @@ export class Scene {
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
+  }
+
+  // Для движения важна точка касания без доводки прицела к ближайшему врагу.
+  movementDirection(x: number, y: number) {
+    return { x: x - this.width / 2, y: (y - this.height / 2) / sin };
   }
 
   aim(s:GameState,x:number,y:number,drag:boolean) {
@@ -426,10 +432,6 @@ export class Scene {
       ring(p,30+(t-this.pulse)*94,'#ffd680',3);g.globalAlpha=1;
     }
     if (t-this.look<1.8) label('NEW LOOK · '+HERO_TIERS[this.tier]!.name,w/2,h/2-72*k,'#ffe6a5',17);
-    if (stick) {
-      const r=Math.min(1,radius/(Math.hypot(stick.dx,stick.dy)||1));
-      g.strokeStyle='#fff8';g.lineWidth=2;g.beginPath();g.arc(stick.x0,stick.y0,radius,0,tau);g.stroke();
-      g.fillStyle='#fff9';g.beginPath();g.arc(stick.x0+stick.dx*r,stick.y0+stick.dy*r,15,0,tau);g.fill();
-    }
+    if (stick) drawMovement(g, stick, radius);
   }
 }

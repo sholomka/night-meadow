@@ -1,6 +1,7 @@
 import type { Input } from '../core/types';
 import { GamepadInput } from './gamepad';
 import { activateOnTouch } from './touch';
+import { adaptiveRadius, readAdaptive, updateAdaptive } from './adaptive';
 
 const MOVE_KEYS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
   ArrowUp: 'up', KeyW: 'up',
@@ -15,6 +16,7 @@ export interface Joystick {
   dx: number;
   dy: number;
   pointerId: number;
+  mode?: JoystickMode;
 }
 
 /** Фиксированный джойстик: ручка не уходит дальше радиуса, основание стоит на месте. */
@@ -39,7 +41,17 @@ export function followJoystick(j: Joystick, radius: number): void {
   j.dy -= j.dy * over;
 }
 
-export type JoystickMode = 'floating' | 'fixed';
+export type JoystickMode = 'floating' | 'fixed' | 'adaptive' | 'follow';
+
+type Project = (x: number, y: number) => { x: number; y: number };
+
+// Цель пересчитывается каждый кадр, даже если палец неподвижен, а камера следует за героем.
+export function followMovement({ x, y }: ReturnType<Project>): Input {
+  const distance = Math.hypot(x, y);
+  if (distance <= 12) return { moveX: 0, moveY: 0 };
+  const k = Math.min(1, (distance - 12) / 32) / distance;
+  return { moveX: x * k, moveY: y * k };
+}
 
 /** Центр фиксированного джойстика: левый нижний угол поля с отступом. */
 export function fixedJoystickBase(width: number, height: number, radius: number): { x: number; y: number } {
@@ -62,6 +74,10 @@ export class InputController {
   /** Радиус джойстика в CSS-пикселях. */
   get joyRadius(): number {
     return this.coarse ? (this.compact.matches ? 44 : 56) : 40;
+  }
+
+  get displayRadius(): number {
+    return this.active?.mode === 'adaptive' ? adaptiveRadius(this.joyRadius) : this.joyRadius;
   }
 
   /** Активный джойстик; в фиксированном режиме на сенсорном экране — ещё и неактивный, чтобы его было видно. */
@@ -123,13 +139,14 @@ export class InputController {
       const r = surface.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
-      if (this.mode === 'fixed' && this.coarse) {
+      const mode = e.pointerType === 'touch' ? this.mode : 'floating';
+      if (mode === 'fixed' && this.coarse) {
         const base = this.fixedBase();
         if (!inFixedZone(base, x, y, this.joyRadius)) return;
-        this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId };
+        this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId, mode };
         clampJoystick(this.active, this.joyRadius);
       } else {
-        this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId };
+        this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId, mode };
       }
       try {
         surface.setPointerCapture(e.pointerId);
@@ -143,9 +160,15 @@ export class InputController {
       const j = this.active;
       if (!j || e.pointerId !== j.pointerId) return;
       const r = surface.getBoundingClientRect();
+      if (j.mode === 'follow') {
+        j.x0 = e.clientX - r.left;
+        j.y0 = e.clientY - r.top;
+        return;
+      }
       j.dx = e.clientX - r.left - j.x0;
       j.dy = e.clientY - r.top - j.y0;
-      if (this.mode === 'fixed' && this.coarse) clampJoystick(j, this.joyRadius);
+      if (j.mode === 'adaptive') updateAdaptive(j, this.joyRadius);
+      else if (j.mode === 'fixed' && this.coarse) clampJoystick(j, this.joyRadius);
       else followJoystick(j, this.joyRadius);
     });
     const end = (e: PointerEvent) => {
@@ -160,9 +183,11 @@ export class InputController {
     this.gamepadMovement = this.gamepad.poll();
   }
 
-  read(): Input {
+  read(project?: Project): Input {
     const j = this.active;
     if (j) {
+      if (j.mode === 'follow' && project) return followMovement(project(j.x0, j.y0));
+      if (j.mode === 'adaptive') return readAdaptive(j, this.joyRadius);
       const len = Math.hypot(j.dx, j.dy);
       if (len > 8) {
         const k = Math.min(1, len / this.joyRadius) / len;

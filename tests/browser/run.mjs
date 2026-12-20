@@ -45,6 +45,15 @@ const server = await createServer({
       });
     },
     transformIndexHtml(_html, { path, originalUrl }) {
+      if (originalUrl?.includes('movement-test')) return [
+        { tag: 'script', injectTo: 'head-prepend', children: `
+          const query = window.matchMedia.bind(window);
+          window.matchMedia = q => query(q === '(pointer: coarse)' ? 'all' : q);
+          localStorage.setItem('nightMeadow.mode', 'classic');
+          localStorage.setItem('night-meadow-graphics', location.search.endsWith('2d') ? '2d' : '3d-lite');
+        ` },
+        { tag: 'script', attrs: { type: 'module', src: '/tests/browser/movement.ts' }, injectTo: 'body' },
+      ];
       if (originalUrl?.includes('cinema-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/cinema.ts'},injectTo:'body'}];
       if (path === '/tests/browser/scene.html' || path === '/tests/browser/crowd.html') return;
       if (path === '/tests/browser/hero-contrast.html' || path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
@@ -56,6 +65,8 @@ const server = await createServer({
 });
 
 const scenarios = [
+  ...['2d', '3d'].map(mode => ({ path: '/?movement-test=' + mode, name: 'Touch movement ' + mode,
+    flags: ['--window-size=390,790', '--enable-unsafe-swiftshader'], timeout: 60000 })),
   { path: '/?cinema-test', name: 'Cinematics', flags: ['--window-size=390,790'] },
   // В CI SwiftShader дважды загружает 3D-сцену при восстановлении из контрольной точки.
   { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', timeout: 90_000, flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },

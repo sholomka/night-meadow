@@ -59,7 +59,7 @@ describe('фиксированный джойстик', () => {
 describe('InputController', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  function setup() {
+  function setup(mode: InputController['mode'] = 'floating') {
     const page = Object.assign(new EventTarget(), { hidden: false });
     const orientation = new EventTarget();
     vi.stubGlobal('document', page);
@@ -75,12 +75,44 @@ describe('InputController', () => {
       releasePointerCapture: (id: number) => captured.delete(id),
     });
     const input = new InputController(surface as unknown as HTMLElement);
+    input.mode = mode;
     const pointer = (type: string, pointerId: number, clientX: number) =>
-      surface.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY: 100, button: 0 }));
+      surface.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch', pointerId, clientX, clientY: 100, button: 0 }));
     pointer('pointerdown', 1, 100);
     pointer('pointermove', 1, 160);
     return { input, pointer, page, captured, orientation };
   }
+
+  it('follow mode projects a held finger each frame, slows near the hero and stops on release', () => {
+    const { input, pointer } = setup('follow');
+    let heroX = 100;
+    const read = () => input.read((x, y) => ({ x: x - heroX, y: y - 100 }));
+    expect(read().moveX).toBe(1);
+    heroX = 132;
+    expect(read().moveX).toBeCloseTo(0.5);
+    heroX = 155;
+    expect(read().moveX).toBe(0);
+    pointer('pointermove', 1, 50);
+    pointer('pointerdown', 2, 300);
+    expect(read().moveX).toBe(-1);
+    pointer('pointerup', 1, 50);
+    expect(read().moveX).toBe(0);
+    pointer('pointerdown', 3, 300);
+    expect(read().moveX).toBe(1);
+    pointer('pointercancel', 3, 300);
+    expect(input.joystick).toBeNull();
+  });
+
+  it('adaptive mode reverses on a short drag and clears capture when switching', () => {
+    const { input, pointer, captured } = setup('adaptive');
+    expect(input.read().moveX).toBe(1);
+    pointer('pointermove', 1, 128);
+    expect(input.read().moveX).toBe(-1);
+    input.clear();
+    input.mode = 'follow';
+    expect(captured.size).toBe(0);
+    expect(input.read()).toEqual({ moveX: 0, moveY: 0 });
+  });
 
   it('второй палец не перехватывает движение', () => {
     const { input, pointer } = setup();

@@ -1,4 +1,5 @@
 import { addPrivacyLink } from './ui/privacy';
+import { setupMovementMode } from './ui/movement-mode';
 import { HeroPortrait } from './render/portrait';
 import { inspectHero } from './ui/inspect';
 import { preloadHeroes } from './render/three/glb';
@@ -426,17 +427,7 @@ volume.addEventListener('input', () => {
   volumeValue.textContent = volume.value + '%';
   try { localStorage.setItem(VOLUME_KEY, volume.value); } catch { /* хранилище недоступно */ }
 });
-const STICK_KEY = 'night-meadow-joystick';
-const stickSelect = $<HTMLSelectElement>('stick');
-let stickPref: string | null = null;
-try { stickPref = localStorage.getItem(STICK_KEY); } catch { /* хранилище недоступно */ }
-input.mode = stickPref === 'floating' ? 'floating' : 'fixed';
-stickSelect.value = input.mode;
-stickSelect.addEventListener('change', () => {
-  input.mode = stickSelect.value === 'fixed' ? 'fixed' : 'floating';
-  input.clear();
-  try { localStorage.setItem(STICK_KEY, input.mode); } catch { /* хранилище недоступно */ }
-});
+setupMovementMode(input);
 $('settingsB').addEventListener('click', () => settings.showModal());
 // В iOS текст политики доступен из комплекта игры даже без сети.
 const nativeIOS = location.protocol === 'capacitor:';
@@ -704,6 +695,7 @@ mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
+    if (which === 'pause') input.clear();
     ultimate.hide();
     arrival.clear();
     spellbar.hide();
@@ -1103,7 +1095,8 @@ function advanceRun(current: GameState, dt: number): void {
   const slot = requested;
   const advancing = current.phase === 'playing';
   const events = step(current, {
-    ...input.read(), attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+    ...input.read((x, y) => renderer === scene ? scene.movementDirection(x, y) : renderer.aim(current, x, y, false)),
+    attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
   }, dt);
   const resources = !daily && advancing && events.length ? gather(current,events) : undefined;
   const progress = !daily && advancing ? trackLegacy(current,events,dt) : undefined;
@@ -1142,7 +1135,7 @@ function frame(now: number): void {
       syncOverlay(state);
     }
     if (!conversation.open) renderer.updateEffects(dt);
-    renderer.draw(state, input.joystick, input.joyRadius);
+    renderer.draw(state, input.joystick, input.displayRadius);
     updateHud(state);
     const playing = state.phase === 'playing' && !intro.active && !conversation.open;
     autoButton.hidden = !state.story || !playing;

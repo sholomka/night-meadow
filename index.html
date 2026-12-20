@@ -83,7 +83,7 @@
             <button type="button" class="snd film-link" id="watchTrailer" aria-haspopup="dialog">Watch Trailer</button>
             <button type="button" class="snd" id="cinematics" aria-haspopup="dialog">Cinematics</button>
           </div>
-          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
+          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc" id="steerHint">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
           <button type="button" class="snd" id="continueStory" hidden>
             <strong>Continue Story</strong> <span id="continueSummary"></span>
           </button>
@@ -123,6 +123,11 @@
           <div id="pauseStory" hidden>
             <p id="pauseEvent"></p>
             <strong id="pauseGoal"></strong>
+          </div>
+          <div class="movement-mode" id="pauseMovement">
+            <label for="pauseStick">Movement</label>
+            <select id="pauseStick" aria-describedby="pauseStickHint"></select>
+            <small id="pauseStickHint" aria-live="polite"></small>
           </div>
           <p class="keys kb">P / Esc — pause · M — sound<br><span id="combatKeys"></span></p>
           <p><span class="kb">P or click the field — return to the dark</span><span class="tc">Tap the field and the dark moves on</span></p>
@@ -194,11 +199,11 @@
       </select>
       <label for="volume">Volume <output id="volumeValue" for="volume"></output></label>
       <input id="volume" type="range" min="0" max="100">
-      <label class="tcrow" for="stick">Joystick</label>
-      <select id="stick" class="tcrow">
-        <option value="fixed">Fixed in the corner</option>
-        <option value="floating">Under your finger (floating)</option>
-      </select>
+      <div class="movement-mode">
+        <label for="stick">Movement</label>
+        <select id="stick" aria-describedby="stickHint"></select>
+        <small id="stickHint" aria-live="polite"></small>
+      </div>
       <button class="go">Done</button>
     </form>
   </dialog>

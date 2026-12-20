@@ -23,6 +23,7 @@ import { drawAdornments } from './adornments';
 import { CombatEffects } from './combat-effects';
 import { drawEliteEffects } from './elites';
 import type { Joystick } from '../input/input';
+import { drawMovement } from './movement';
 import { CreatureSprites } from './creatures';
 import { Effects } from './effects';
 import { BIOMES, chapterLook } from './biomes';
@@ -320,14 +321,7 @@ export class Renderer {
 
     this.combat.draw(g,state,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
     this.spells.draw(g,v=>v.x+ox,v=>v.y+oy,1,1,this.reducedMotion);
-    if (joystick) {
-      const len = Math.hypot(joystick.dx, joystick.dy) || 1;
-      const k = Math.min(joyRadius, len) / len;
-      g.strokeStyle = 'rgba(217, 211, 195, 0.35)'; g.lineWidth = 2;
-      g.beginPath(); g.arc(joystick.x0, joystick.y0, joyRadius, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = 'rgba(217, 211, 195, 0.28)';
-      g.beginPath(); g.arc(joystick.x0 + joystick.dx * k, joystick.y0 + joystick.dy * k, 16, 0, Math.PI * 2); g.fill();
-    }
+    if (joystick) drawMovement(g, joystick, joyRadius);
   }
 
   /**

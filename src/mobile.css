@@ -1,4 +1,4 @@
-﻿/* Отступы выреза и системной полосы уже входят в padding body.
+/* Отступы выреза и системной полосы уже входят в padding body.
    Контейнер field измеряет доступное место после них и HUD. */
 @media (pointer: coarse) {
   .view :is(#attack, #dodge, #storyAction, #spellbar, .tbtn) {
@@ -77,5 +77,41 @@
       right: 144px;
       max-width: calc(100% - 260px);
     }
+  }
+}
+.movement-mode { display: none; }
+
+@media (pointer: coarse) {
+  .movement-mode {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 12px;
+    text-align: left;
+  }
+  #pauseMovement {
+    width: min(100%, 360px);
+    padding: 10px 12px;
+    border: 1px solid #625344;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #261d1b, var(--panel) 80%);
+    box-shadow: var(--shadow);
+  }
+  .movement-mode label { color: #efc28b; font-weight: 600; }
+  .movement-mode select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid #807364;
+    border-radius: 8px;
+    background: var(--panel);
+    color: #fff3da;
+    font: 600 16px system-ui, sans-serif;
+  }
+  .movement-mode select:focus-visible { outline: 2px solid #ffcf88; outline-offset: 2px; }
+  .movement-mode small {
+    grid-column: 1 / -1;
+    color: #c4cfdf;
+    font: 14px/1.35 system-ui, sans-serif;
   }
 }
