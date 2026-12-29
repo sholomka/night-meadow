@@ -108,6 +108,6 @@ it('blocks page dragging again as soon as the panel closes', () => {
   expect(move()).toBe(true);
   target.closest.mockReturnValueOnce(target);
   expect(move()).toBe(false);
-  expect(target.closest).toHaveBeenCalledWith('.over.on, dialog[open]');
+  expect(target.closest).toHaveBeenCalledWith('.over.on:not(.intro), dialog[open]');
   expect(move()).toBe(true);
 });

@@ -26,9 +26,22 @@ try {
     check((el('graphics') as HTMLSelectElement).value === (location.search.endsWith('2d') ? '2d' : '3d-high'), 'Graphics default or preference lost');
     choose(stick, 'adaptive');
     check(el('world3d').hidden === location.search.endsWith('2d'), 'Unexpected renderer');
+    function blocked(target: Element, type = 'touchstart') {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+    check(!blocked(el('startB')), 'Start button lost its tap');
     el('startB').click();
     game.gems = [];
-    touch(el('introO'), 'pointerdown', 0);
+    const intro = el('introO');
+    const title = intro.querySelector<HTMLElement>('.intro-stage')!;
+    check(getComputedStyle(intro).touchAction === 'none' && blocked(title, 'touchmove'),
+      'Intro allowed a vertical pan');
+    touch(title, 'pointerdown', 0);
+    check(!intro.classList.contains('on') && blocked(title), 'Skipping intro released the swipe');
+    const canvas = el('view').querySelector('canvas:not([hidden])')!;
+    check(!!canvas && blocked(canvas) && blocked(canvas, 'touchmove'), 'First swipe could scroll');
     await frame();
     const start = game.player.x;
     touch(el('view'), 'pointerdown', -80);
@@ -51,6 +64,7 @@ try {
     }
     checkField();
     check(getComputedStyle(el('pauseO')).touchAction === 'pan-y', 'Pause must scroll independently');
+    check(!blocked(paused) && !blocked(paused, 'touchmove'), 'Pause panel lost touch scrolling');
     touch(el('pauseSettings'), 'pointerdown', 0);
     el('pauseSettings').click();
     check(settings.open && game.phase === 'paused', 'Pause settings resumed combat');

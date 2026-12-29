@@ -125,7 +125,15 @@ export class InputController {
     });
 
     // Жест может начаться на HUD или в отступе у края экрана.
-    const panel = '.over.on, dialog[open]';
+    const panel = '.over.on:not(.intro), dialog[open]';
+    // Заставка исчезает на pointerdown. Блокируем прокрутку с начала жеста,
+    // даже если к touchstart класс on уже снят. Кнопкам оставляем обычный click.
+    surface.addEventListener('touchstart', e => {
+      const target = e.target;
+      if (!e.cancelable || !(target instanceof Element)) return;
+      if (target === surface || target.parentElement === surface && target instanceof HTMLCanvasElement
+          || target.closest('.over.intro')) e.preventDefault();
+    }, { capture: true, passive: false });
     if (this.coarse) document.addEventListener('touchmove', e => {
       if (e.cancelable && !(e.target instanceof Element && e.target.closest(panel))) e.preventDefault();
     }, { capture: true, passive: false });
