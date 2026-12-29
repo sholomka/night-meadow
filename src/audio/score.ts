@@ -138,7 +138,7 @@ export interface MusicCue {
 /** Тема для текущего забега: локация и этап уровня, боевая версия — пока на поле живой босс. */
 export function musicCue(state: Pick<GameState, 'levelId' | 'enemies'>): MusicCue {
   const { chapterId, stage } = getLevel(state.levelId);
-  return { chapterId, stage, boss: state.enemies.some(enemy => enemy.kind === 'boss') };
+  return { chapterId, stage, boss: state.enemies.some(enemy => enemy.kind === 'boss' && !enemy.dead) };
 }
 
 export const cueKey = (cue: MusicCue): string => `${cue.chapterId}-${cue.stage}${cue.boss ? '-boss' : ''}`;
@@ -163,6 +163,40 @@ export function trackMotifAt(track: Track, stage: number, beat: number, seed: nu
   const phrase = Math.floor(beat / melody.length);
   if (position === 12 && melody[12] !== null && (phrase + seed) % 4 === 3) return track.answer;
   return melody[position] ?? null;
+}
+
+// В аранжировке гармония движется вдвое быстрее исходной темы.
+export const BAR_BEATS = CHORD_BEATS / 2;
+export const STEPS_PER_BEAT = 4;
+export type Arrangement = 'calm' | 'rush' | 'boss';
+
+// Индексы голосов аккорда. В спокойной теме слышны короткие ответы,
+// при наплыве — перебор с акцентами 3+3+2, у босса — низкие синкопы.
+const figures = {
+  calm: [
+    [_, _, _, _,  _, _, 1, _,  _, _, _, _,  _, _, 2, _],
+    [_, _, 2, _,  _, _, _, _,  _, _, 1, _,  0, _, _, _],
+  ],
+  rush: [
+    [0, _, 1, 2,  _, 1, 0, _,  1, _, 2, 1,  _, 0, 2, 1],
+    [2, 1, 0, _,  1, _, 2, 0,  _, 1, 2, _,  0, _, 1, 2],
+  ],
+  boss: [
+    [2, _, _, _,  _, _, 1, _,  0, _, _, 0,  _, _, 1, _],
+    [0, _, _, 1,  _, _, 2, _,  _, _, 1, _,  0, _, _, _],
+  ],
+};
+
+export function scoreStep(track: Track, stage: number, step: number, seed: number, mode: Arrangement) {
+  const beat = Math.floor(step / STEPS_PER_BEAT);
+  const bar = Math.floor(beat / BAR_BEATS);
+  const slot = step % (BAR_BEATS * STEPS_PER_BEAT);
+  const chord = trackChordAt(track, bar * CHORD_BEATS);
+  const variant = (bar + Math.floor(bar / track.chords.length) + seed + stage) % 2;
+  const voice = figures[mode][variant]![slot];
+  const accent = voice == null ? null : chord.voices[voice]! + (mode === 'rush' ? track.scale.length : 0);
+  const melody = step % STEPS_PER_BEAT === 0 ? trackMotifAt(track, stage, beat, seed) : null;
+  return { chord, bar, accent, melody };
 }
 
 // Прежний интерфейс партитуры: тема поляны, первый этап.

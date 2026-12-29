@@ -1,5 +1,5 @@
-import { CHORD_BEATS, TRACKS, beatSeconds, trackChordAt, trackHz, trackMotifAt, type MusicCue, type Track } from './score';
-import { tensionParameters, type Tension } from './tension';
+import { BAR_BEATS, STEPS_PER_BEAT, TRACKS, beatSeconds, scoreStep, trackHz, type MusicCue, type Track } from './score';
+import { rushActive, tensionParameters, type Tension } from './tension';
 
 const impulses = new WeakMap<BaseAudioContext, AudioBuffer>();
 
@@ -26,7 +26,8 @@ export class Ambience {
   private readonly wet: GainNode;
   private readonly voices = new Set<AudioScheduledSourceNode>();
   private readonly start: number;
-  private beat = 0;
+  private step = 0;
+  private rush = false;
   private chordIndex = -1;
   private nextHeart = 0;
   private nextWhisper: number;
@@ -46,7 +47,7 @@ export class Ambience {
     this.nextWhisper = t + 22 + Math.random() * 12;
     this.bus = ctx.createGain();
     this.bus.gain.value = 0;
-    this.bus.gain.setTargetAtTime(1, t, 0.4);
+    this.bus.gain.setTargetAtTime(1, t, cue.boss ? 0.08 : 0.25);
     this.bus.connect(output);
     this.pad = ctx.createBiquadFilter();
     this.pad.type = 'lowpass';
@@ -89,23 +90,33 @@ export class Ambience {
     osc.stop(t + duration);
   }
 
-  private playBeat(beat: number, t: number): void {
+  private playStep(step: number, t: number): void {
     const { track } = this;
-    const { bass, voices } = trackChordAt(track, beat);
-    const chordIndex = Math.floor(beat / CHORD_BEATS);
-    if (chordIndex !== this.chordIndex) {
-      this.chordIndex = chordIndex;
-      const duration = this.beatLength * (CHORD_BEATS - beat % CHORD_BEATS) + 0.7;
+    const mode = this.cue.boss ? 'boss' : this.rush ? 'rush' : 'calm';
+    const { bar, chord, accent, melody } = scoreStep(track, this.cue.stage, step, this.seed, mode);
+    const { bass, voices } = chord;
+    const beat = step / STEPS_PER_BEAT;
+    if (bar !== this.chordIndex) {
+      this.chordIndex = bar;
+      // После пропуска кадров оставляем время на атаку даже в конце такта.
+      const duration = this.beatLength * (BAR_BEATS - beat % BAR_BEATS) + 0.7;
+      const release = Math.min(1.2, duration * 0.65);
       for (const degree of voices) {
-        this.note(t, duration, 0.85, 1.2, degree, track.pad, track.pad === 'sawtooth' ? 0.016 : 0.026, this.pad, -3);
-        this.note(t, duration, 1.1, 1.4, degree, 'sawtooth', 0.009, this.pad, 4);
+        this.note(t, duration, 0.55, release, degree, track.pad, track.pad === 'sawtooth' ? 0.016 : 0.026, this.pad, -3);
+        this.note(t, duration, 0.8, release, degree, 'sawtooth', 0.009, this.pad, 4);
       }
-      this.note(t, duration, 0.8, 1.3, bass, 'triangle', 0.9, this.low);
+      this.note(t, duration, 0.4, release, bass, 'triangle', 0.9, this.low);
     }
-    // В бою с боссом бас отбивает каждую долю, вне боя — через одну.
-    if (this.cue.boss) this.note(t, 0.5, 0.02, 0.45, bass, 'triangle', 0.05, this.pad);
-    else if (beat % 2 === 0) this.note(t, 1.65, 0.16, 1.45, bass, 'sine', 0.026, this.pad);
-    const melody = trackMotifAt(track, this.cue.stage, beat, this.seed);
+    if (mode === 'boss') {
+      if (Number.isInteger(beat)) this.note(t, 0.55, 0.018, 0.46, bass, 'triangle', 0.055, this.pad);
+      if (accent !== null) this.note(t, 0.62, 0.045, 0.45, accent, 'sawtooth', 0.038, this.pad);
+    } else if (mode === 'rush') {
+      if (Number.isInteger(beat)) this.note(t, 0.4, 0.01, 0.36, bass, 'sine', 0.036, this.pad);
+      if (accent !== null) this.note(t, 0.32, 0.012, 0.29, accent, 'triangle', 0.031, this.bus);
+    } else {
+      if (beat % 2 === 0) this.note(t, 1.65, 0.16, 1.45, bass, 'sine', 0.026, this.pad);
+      if (accent !== null) this.note(t, 1.2, 0.05, 1.1, accent, 'sine', 0.022, this.bus);
+    }
     if (melody !== null) {
       const octave = track.scale.length;
       this.note(t, 2.8, 0.045, 2.74, melody, track.lead, track.lead === 'triangle' ? 0.05 : 0.062, this.bus);
@@ -138,14 +149,16 @@ export class Ambience {
     const { cutoffHz, lowGain, beatInterval } = tensionParameters(input);
     if (cutoffHz !== this.lastCutoff) {
       this.lastCutoff = cutoffHz;
-      this.pad.frequency.setTargetAtTime(cutoffHz, t, 0.5);
-      this.low.gain.setTargetAtTime(lowGain, t, 0.6);
+      this.pad.frequency.setTargetAtTime(cutoffHz, t, 0.18);
+      this.low.gain.setTargetAtTime(lowGain, t, 0.22);
     }
     // После задержки кадра пропускаем старые доли, сохраняя фазу фразы.
-    this.beat = Math.max(this.beat, Math.ceil((t - this.start - 0.12) / this.beatLength));
-    while (this.start + this.beat * this.beatLength <= t + 0.12) {
-      this.playBeat(this.beat, Math.max(t, this.start + this.beat * this.beatLength));
-      this.beat++;
+    this.rush = rushActive(input.danger, this.rush);
+    const interval = this.beatLength / STEPS_PER_BEAT;
+    this.step = Math.max(this.step, Math.ceil((t - this.start - 0.08) / interval));
+    while (this.start + this.step * interval <= t + 0.08) {
+      this.playStep(this.step, Math.max(t, this.start + this.step * interval));
+      this.step++;
     }
     if (!beatInterval) this.nextHeart = 0;
     else if (t >= this.nextHeart) {

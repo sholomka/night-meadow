@@ -7,12 +7,24 @@ export interface Tension {
 
 export function nearbyDanger(player: Vec, enemies: readonly Enemy[], swarmPending: boolean): number {
   let danger = swarmPending ? 0.6 : 0;
+  let crowd = 0;
   for (const enemy of enemies) {
+    if (enemy.dead) continue;
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const squared = dx * dx + dy * dy;
+    if (squared < 320 ** 2) crowd++;
+    // Между предупреждением и подлётом роя враги ещё могут быть за экраном.
+    if (enemy.swarm && dx * enemy.swarm.vx + dy * enemy.swarm.vy > 0) danger = Math.max(danger, 0.6);
     if (enemy.kind !== 'boss' && !enemy.elite && !enemy.swarm) continue;
-    const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-    danger = Math.max(danger, 1 - distance / 800);
+    danger = Math.max(danger, 1 - Math.sqrt(squared) / 800);
   }
-  return danger;
+  return Math.max(danger, Math.min(1, Math.max(0, crowd - 2) / 10));
+}
+
+/** Разные пороги входа и выхода удерживают ритм при колебаниях размера толпы. */
+export function rushActive(danger: number, active: boolean): boolean {
+  return danger >= (active ? 0.35 : 0.6);
 }
 
 export function tensionParameters({ hpFraction, danger }: Tension) {
