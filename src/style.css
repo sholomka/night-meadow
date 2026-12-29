@@ -425,7 +425,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 
 /* Выбор главы и героя на стартовом экране */
 .over.scroll { grid-template-columns: minmax(0, 1fr); touch-action: pan-y; }
-.view:has(.over.scroll.on) { touch-action: pan-y; }
+/* Поле всегда оставляет жест игре. Прокрутка принадлежит самой панели. */
 .pick { display: grid; gap: 6px; justify-items: center; width: min(100%, 560px); }
 .pick .sec { color: var(--dim); font-size: 13px; }
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
@@ -679,7 +679,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 /* На телефоне прокручивается только открытая панель. Кнопки поля не перекрывают её содержимое. */
 @media (pointer: coarse) {
-  .view:has(.over.on), .over.on { touch-action: pan-y; }
+  .over.on { touch-action: pan-y; }
   .view:has(.over.on) .touchbar, .view:has(.over.on) .banner { display: none; }
   .view:has(#startO.on) .touchbar { display: flex; }
   .view:has(#startO.on) #pauseB { display: none; }

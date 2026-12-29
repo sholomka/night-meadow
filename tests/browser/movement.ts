@@ -41,6 +41,16 @@ try {
     check(settings.open && game.phase === 'paused', 'Settings did not pause combat');
     settings.close();
     await frame();
+    const field = el('view');
+    const bounds = field.getBoundingClientRect();
+    function checkField() {
+      const rect = field.getBoundingClientRect();
+      check(getComputedStyle(field).touchAction === 'none', 'Pause enabled scrolling on the game field');
+      check(window.scrollY === 0 && rect.top === bounds.top && rect.height === bounds.height,
+        'The field shifted across pause');
+    }
+    checkField();
+    check(getComputedStyle(el('pauseO')).touchAction === 'pan-y', 'Pause must scroll independently');
     touch(el('pauseSettings'), 'pointerdown', 0);
     el('pauseSettings').click();
     check(settings.open && game.phase === 'paused', 'Pause settings resumed combat');
@@ -55,6 +65,17 @@ try {
     const x = game.player.x;
     await frame();
     check(game.player.x === x, 'Movement stuck after pause');
+    for (let i = 0; i < 3; i++) {
+      el('pauseB').click();
+      await frame();
+      checkField();
+      el('pauseO').click();
+      await frame();
+      checkField();
+      const drag = new Event('touchmove', { bubbles: true, cancelable: true });
+      field.dispatchEvent(drag);
+      check(drag.defaultPrevented, 'First drag after pause could scroll the page');
+    }
     touch(el('view'), 'pointerdown', -80);
     await frame();
     await frame();

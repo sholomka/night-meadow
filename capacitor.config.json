@@ -1,5 +1,8 @@
 {
   "appId": "com.sholomka.nightmeadow",
   "appName": "Night Meadow",
-  "webDir": "dist"
+  "webDir": "dist",
+  "ios": {
+    "scrollEnabled": false
+  }
 }
