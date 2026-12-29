@@ -23,6 +23,30 @@ export class SoundPlayer {
   private readonly limiter = new RateLimiter(SOUND_MIN_GAP);
   private on: boolean;
   private keepAlive: HTMLAudioElement | null = null;
+  private probe?: ReturnType<typeof setTimeout>;
+  private stalledAt?: number;
+
+  background(): void {
+    clearTimeout(this.probe);
+    this.probe = undefined;
+    this.keepAlive?.pause();
+    this.setTension(null);
+  }
+
+  recover(): void {
+    if (!document.hidden && this.ctx) this.unlock();
+  }
+
+  // После возврата из фона WebKit иногда сообщает running при замерших аудиочасах.
+  // Переоткрываем только неисправный контекст, на следующем жесте пользователя.
+  private checkClock(ctx: AudioContext): void {
+    if (this.probe !== undefined) return;
+    const time = ctx.currentTime;
+    this.probe = setTimeout(() => {
+      this.probe = undefined;
+      if (this.ctx === ctx && !document.hidden && ctx.currentTime === time) this.stalledAt = time;
+    }, 750);
+  }
 
   constructor(enabled: boolean, private volume = 100) {
     this.on = enabled;
@@ -38,6 +62,16 @@ export class SoundPlayer {
    * На iPhone звук открывает только touchend/click, поэтому вызываем и на них.
    */
   unlock(): void {
+    if (document.hidden) return;
+    if (this.ctx && (this.ctx.state === 'closed' || this.ctx.currentTime === this.stalledAt)) {
+      const old = this.ctx;
+      this.ctx = null;
+      this.ambience = null;
+      this.master?.disconnect();
+      if (old.state !== 'closed') void old.close().catch(() => {});
+      this.limiter.reset();
+    }
+    this.stalledAt = undefined;
     this.allowPlaybackOnSilent();
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -56,9 +90,13 @@ export class SoundPlayer {
       this.mix.connect(this.master);
       this.noise = this.makeNoise(this.ctx);
       // iOS может остановить контекст (звонок, сворачивание): возвращаем его при первой возможности
-      this.ctx.addEventListener('statechange', () => this.resume());
+      const ctx = this.ctx;
+      ctx.addEventListener('statechange', () => {
+        if (ctx === this.ctx && !document.hidden) this.resume();
+      });
     }
     this.resume();
+    this.checkClock(this.ctx);
     // Беззвучный буфер внутри жеста окончательно «будит» звук на iOS.
     try {
       const src = this.ctx.createBufferSource();
@@ -83,13 +121,13 @@ export class SoundPlayer {
       const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
       if (session) session.type = 'playback';
     } catch { /* не поддерживается */ }
-    if (this.keepAlive || typeof Audio === 'undefined') return;
+    if (typeof Audio === 'undefined' || (this.keepAlive && !this.keepAlive.paused)) return;
     try {
-      const el = new Audio(SILENT_WAV);
+      const el = this.keepAlive ?? new Audio(SILENT_WAV);
       el.loop = true;
       el.setAttribute('playsinline', '');
       this.keepAlive = el;
-      void el.play().catch(() => { this.keepAlive = null; });
+      void el.play().catch(() => { /* Повторим на следующем касании. */ });
     } catch { this.keepAlive = null; }
   }
 
@@ -132,7 +170,8 @@ export class SoundPlayer {
    */
   setTension(input: Tension | null, hold = false, cue?: MusicCue): void {
     const ctx = this.ctx;
-    if (hold && this.ambience && this.on && this.volume && ctx?.state === 'running') {
+    if (hold && this.on && this.volume && ctx?.state === 'running' && (this.ambience || cue)) {
+      this.ambience ??= new Ambience(ctx, this.mix!, this.noise!, cue);
       this.ambience.setDuck(SoundPlayer.HOLD_LEVEL);
       this.ambience.update({ hpFraction: 1, danger: 0 }, () => {}, () => {});
       return;

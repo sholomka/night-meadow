@@ -115,3 +115,6 @@
     font: 14px/1.35 system-ui, sans-serif;
   }
 }
+.view:has(.over.on) #playSettings { display: none; }
+#pauseO { align-content: safe center; }
+#pauseSettings { min-height: 44px; margin: 0; padding: 6px 24px; }

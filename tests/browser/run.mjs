@@ -50,7 +50,7 @@ const server = await createServer({
           const query = window.matchMedia.bind(window);
           window.matchMedia = q => query(q === '(pointer: coarse)' ? 'all' : q);
           localStorage.setItem('nightMeadow.mode', 'classic');
-          localStorage.setItem('night-meadow-graphics', location.search.endsWith('2d') ? '2d' : '3d-lite');
+          if (location.search.endsWith('2d')) localStorage.setItem('night-meadow-graphics', '2d');
         ` },
         { tag: 'script', attrs: { type: 'module', src: '/tests/browser/movement.ts' }, injectTo: 'body' },
       ];

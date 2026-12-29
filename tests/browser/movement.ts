@@ -22,7 +22,9 @@ try {
     check(stick.value === 'follow' && paused.value === 'follow', 'Mode lost on reload');
     await reportBrowserResult();
   } else {
-    check(stick.value === 'adaptive' && stick.options.length === 4, 'Missing adaptive default');
+    check(stick.value === 'floating' && stick.options.length === 4, 'Missing floating default');
+    check((el('graphics') as HTMLSelectElement).value === (location.search.endsWith('2d') ? '2d' : '3d-high'), 'Graphics default or preference lost');
+    choose(stick, 'adaptive');
     check(el('world3d').hidden === location.search.endsWith('2d'), 'Unexpected renderer');
     el('startB').click();
     game.gems = [];
@@ -34,12 +36,22 @@ try {
     await frame();
     await frame();
     check(game.player.x > start, 'Adaptive did not move right');
-    el('pauseB').click();
+    el('playSettings').click();
+    const settings = el('settings') as HTMLDialogElement;
+    check(settings.open && game.phase === 'paused', 'Settings did not pause combat');
+    settings.close();
+    await frame();
+    touch(el('pauseSettings'), 'pointerdown', 0);
+    el('pauseSettings').click();
+    check(settings.open && game.phase === 'paused', 'Pause settings resumed combat');
+    settings.close();
     await frame();
     touch(paused, 'pointerdown', 0);
     choose(paused, 'follow');
     check(stick.value === 'follow' && game.phase === 'paused', 'Selector resumed the game');
     touch(el('pauseO'), 'pointerdown', 0);
+    check(game.phase === 'paused', 'Starting a scroll resumed combat');
+    el('pauseO').click();
     const x = game.player.x;
     await frame();
     check(game.player.x === x, 'Movement stuck after pause');

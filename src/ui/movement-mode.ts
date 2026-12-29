@@ -46,5 +46,5 @@ export function setupMovementMode(input: InputController): void {
       try { localStorage.setItem(STICK_KEY, input.mode); } catch { /* До перезагрузки. */ }
     });
   }
-  apply(keys.find(key => key === saved) ?? 'adaptive');
+  apply(keys.find(key => key === saved) ?? 'floating');
 }

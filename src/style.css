@@ -355,13 +355,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (pointer: coarse) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
+    position: fixed; inset: 0; overflow: clip;
     min-height: 0; height: 100dvh; --dim: #adb4bf;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .wrap, .box { height: 100%; padding: 0; }
   .box { display: grid; grid-template-rows: auto minmax(0, 1fr); border: 0; }
   .keys, .box:has(#startO.on) .hud { display: none; }
-  .view { grid-row: 2; aspect-ratio: auto; height: auto; min-height: 0; container: field / size; }
+  .view { grid-row: 2; aspect-ratio: auto; height: auto; min-height: 0; container: field / size; overflow: clip; }
+  .hud, .view > canvas { touch-action: none; }
   .hud { padding: 5px 8px; gap: 4px 14px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
   .stat .bar { height: 8px; }
   .chips { gap: 3px 12px; }
@@ -683,7 +685,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   .view:has(#startO.on) #pauseB { display: none; }
   .over.on {
     grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content;
-    overflow-y: auto; overscroll-behavior: contain; align-content: safe center;
+    overflow-y: auto; overscroll-behavior: none; align-content: safe center;
     padding: 10px; gap: 8px; font-size: 15px;
   }
   #startO { align-content: start; padding-top: 0; scroll-padding-top: 62px; }

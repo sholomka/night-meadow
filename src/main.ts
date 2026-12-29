@@ -429,6 +429,18 @@ volume.addEventListener('input', () => {
 });
 setupMovementMode(input);
 $('settingsB').addEventListener('click', () => settings.showModal());
+for (const id of ['playSettings', 'pauseSettings']) {
+  const button = $(id);
+  button.addEventListener('pointerdown', e => e.stopPropagation());
+  button.addEventListener('click', () => {
+    if (!state || intro.active || conversation.open) return;
+    if (state.phase === 'playing') togglePause(state);
+    if (state.phase !== 'paused') return;
+    input.clear();
+    settings.showModal();
+  });
+}
+settings.addEventListener('close', () => input.clear());
 // В iOS текст политики доступен из комплекта игры даже без сети.
 const nativeIOS = location.protocol === 'capacitor:';
 if (nativeIOS) addPrivacyLink(settings);
@@ -1166,7 +1178,11 @@ function frame(now: number): void {
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
   const hold = !document.hidden && (conversation.open || state?.phase === 'levelUp' || state?.phase === 'paused');
   sound.setTension(state?.phase === 'playing' && !document.hidden
-    ? { hpFraction: state.player.hp / state.player.maxHp, danger: nearbyDanger(state.player, state.enemies, !!state.swarm.pending) } : null,
+    ? {
+      hpFraction: state.player.hp / state.player.maxHp,
+      danger: nearbyDanger(state.player, state.enemies,
+        !!state.swarm.pending || (!state.story && wavePace(state.time).phase === 'rush')),
+    } : null,
     hold, state ? musicCue(state) : undefined);
   requestAnimationFrame(frame);
 }
@@ -1176,10 +1192,10 @@ for (const type of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
   addEventListener(type, () => sound.unlock(), true);
 }
 // После сворачивания вкладки iOS приостанавливает звук: возвращаем при следующем жесте.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); });
+for (const type of ['focus', 'pageshow']) addEventListener(type, () => sound.recover());
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
-  sound.setTension(null);
+  if (!document.hidden) return sound.recover();
+  sound.background();
   if (state?.phase === 'playing' && !intro.active) togglePause(state);
 });
 
@@ -1229,7 +1245,11 @@ addEventListener('keydown', (e) => {
   if (state.phase === 'levelUp' && /^Digit[1-3]$/.test(e.code)) pick(Number(e.code.slice(5)) - 1);
 });
 addEventListener('blur', () => { if (state?.phase === 'playing' && !intro.active) togglePause(state); });
-view.addEventListener('pointerdown', () => { if (state?.phase === 'paused') togglePause(state); });
+// Касание может начать прокрутку панели. Возобновляем бой только по завершённому тапу.
+$('pauseO').addEventListener('click', e => {
+  if ((e.target as Element).closest('button, select, #pauseMovement')) return;
+  if (state?.phase === 'paused' && !settings.open) togglePause(state);
+});
 function startSelectedLevel() {
   // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
@@ -1260,6 +1280,7 @@ function toggleFullscreen(): void {
 }
 fsButton.addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => {
+  sound.recover();
   fsButton.textContent = document.fullscreenElement ? '\u2715' : '\u26F6';
 });
 const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
