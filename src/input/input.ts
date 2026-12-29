@@ -1,6 +1,6 @@
 import type { Input } from '../core/types';
 import { GamepadInput } from './gamepad';
-import { activateOnTouch } from './touch';
+import { activateOnTouch, capturePointer, onInputReset, releasePointer } from './touch';
 import { adaptiveRadius, readAdaptive, updateAdaptive } from './adaptive';
 
 const MOVE_KEYS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
@@ -69,7 +69,7 @@ export class InputController {
   private readonly gamepad = new GamepadInput();
   private gamepadMovement: Input = { moveX: 0, moveY: 0 };
   private held = new Set<'up' | 'down' | 'left' | 'right'>();
-  private active: Joystick | null = null;
+  private active: (Joystick & { touch: boolean }) | null = null;
   mode: JoystickMode = 'floating';
   /** Радиус джойстика в CSS-пикселях. */
   get joyRadius(): number {
@@ -120,16 +120,18 @@ export class InputController {
       const dir = MOVE_KEYS[e.code];
       if (dir) this.held.delete(dir);
     });
-    addEventListener('blur', () => this.clear());
-    addEventListener('pagehide', () => this.clear());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.clear();
+    onInputReset(() => this.clear(), () => {
+      if (this.active?.touch) this.clearPointer();
     });
-    matchMedia('(orientation: portrait)').addEventListener('change', () => this.clear());
 
+    // Жест может начаться на HUD или в отступе у края экрана.
+    const panel = '.over.on, dialog[open]';
+    if (this.coarse) document.addEventListener('touchmove', e => {
+      if (e.cancelable && !(e.target instanceof Element && e.target.closest(panel))) e.preventDefault();
+    }, { capture: true, passive: false });
     // У панелей своя прокрутка. Не передаём жест глобальному блокировщику поля в main.ts.
     surface.addEventListener('touchmove', (e) => {
-      if (e.target instanceof Element && e.target.closest('.over.on, #conversation')) e.stopPropagation();
+      if (e.target instanceof Element && e.target.closest(panel)) e.stopPropagation();
     }, { passive: true });
 
     surface.addEventListener('pointerdown', (e) => {
@@ -139,22 +141,17 @@ export class InputController {
       const r = surface.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
-      const mode = e.pointerType === 'touch' ? this.mode : 'floating';
+      const touch = e.pointerType === 'touch';
+      const mode = touch ? this.mode : 'floating';
       if (mode === 'fixed' && this.coarse) {
         const base = this.fixedBase();
         if (!inFixedZone(base, x, y, this.joyRadius)) return;
-        this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId, mode };
+        this.active = { x0: base.x, y0: base.y, dx: x - base.x, dy: y - base.y, pointerId: e.pointerId, mode, touch };
         clampJoystick(this.active, this.joyRadius);
       } else {
-        this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId, mode };
+        this.active = { x0: x, y0: y, dx: 0, dy: 0, pointerId: e.pointerId, mode, touch };
       }
-      try {
-        surface.setPointerCapture(e.pointerId);
-      } catch (error) {
-        // Синтетические события тестов не имеют системного указателя.
-        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
-        if (e.isTrusted) this.active = null;
-      }
+      if (!capturePointer(surface, e)) this.active = null;
     });
     surface.addEventListener('pointermove', (e) => {
       const j = this.active;
@@ -202,10 +199,12 @@ export class InputController {
 
   clear(): void {
     this.held.clear();
+    this.clearPointer();
+  }
+
+  private clearPointer(): void {
     const pointer = this.active?.pointerId;
     this.active = null;
-    if (pointer !== undefined && this.surface.hasPointerCapture(pointer)) {
-      this.surface.releasePointerCapture(pointer);
-    }
+    if (pointer !== undefined) releasePointer(this.surface, pointer);
   }
 }

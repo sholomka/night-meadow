@@ -1,7 +1,9 @@
 import type { Input, Vec } from '../core/types';
+import { capturePointer, onInputReset, releasePointer } from './touch';
 
 interface Pointer {
   id: number;
+  touch: boolean;
   start: number;
   drag: boolean;
   origin: Vec;
@@ -23,10 +25,9 @@ export class AttackControl {
       if (!drag && (e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement))) return;
       e.preventDefault();
       const owner = drag ? button : view;
-      this.pointer = {id:e.pointerId, start:performance.now(), drag, x:e.clientX, y:e.clientY, origin:{x:e.clientX,y:e.clientY}};
+      if (e.isTrusted && !owner.hasPointerCapture(e.pointerId) && !capturePointer(owner, e)) return;
+      this.pointer = {id:e.pointerId, touch:e.pointerType === 'touch', start:performance.now(), drag, x:e.clientX, y:e.clientY, origin:{x:e.clientX,y:e.clientY}};
       this.tap = this.pointer;
-      if (owner.hasPointerCapture(e.pointerId) || !e.isTrusted) return;
-      owner.setPointerCapture(e.pointerId);
     });
     view.addEventListener('pointermove', e => {
       if (this.pointer?.id !== e.pointerId) return;
@@ -46,19 +47,24 @@ export class AttackControl {
       this.held = this.keyTap = true;
     });
     window.addEventListener('keyup', e => { if (e.code==='KeyF') this.held=false; });
-    for (const type of ['blur','pagehide']) window.addEventListener(type, () => this.clear());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
-    matchMedia('(orientation: portrait)').addEventListener('change', () => this.clear());
+    onInputReset(() => this.clear(), cancelled => {
+      if (this.pointer?.touch) this.clearPointer(!cancelled);
+    });
   }
 
   clear() {
+    this.held=this.keyTap=false;
+    this.clearPointer();
+  }
+
+  private clearPointer(keepTap = false) {
     const pointer = this.pointer;
-    this.tap=this.pointer=undefined;
+    this.pointer = undefined;
+    if (!keepTap) this.tap = undefined;
     if (pointer) {
       const owner = pointer.drag ? this.button : this.view;
-      if (owner.hasPointerCapture(pointer.id)) owner.releasePointerCapture(pointer.id);
+      releasePointer(owner, pointer.id);
     }
-    this.held=this.keyTap=false;
     this.button.classList.remove('casting');
   }
 
