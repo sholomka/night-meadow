@@ -55,7 +55,7 @@ import {
 } from './core/campaign';
 import { chapterHero, choiceViews } from './ui/campaign-ui';
 import {
-  LEVEL_PROGRESS_KEY, getLevel, parseLevelProgress, recordLevel, toCampaign,
+  LEVEL_PROGRESS_KEY, LEVELS, getLevel, currentLevel, parseLevelProgress, recordLevel, toCampaign,
   type LevelId, type LevelProgress,
 } from './core/levels';
 import { levelCard, renderLevelCard, renderWorldMap, selectNode, starTotal } from './ui/world-map';
@@ -539,8 +539,24 @@ function renderChoices<T extends string>(
 const tallMap = matchMedia('(max-width: 600px)');
 tallMap.addEventListener('change', () => renderCampaign());
 
+const switchMap = $<HTMLButtonElement>('switchMap');
+switchMap.onclick = () => {
+  const eclipse = getLevel(selectedLevel).stage <= 3;
+  if (eclipse && !clearedCampaign()) return;
+  const page = LEVELS.filter(l => (l.stage > 3) === eclipse);
+  selectedLevel = page.find(l => l.id === currentLevel(levels))?.id ?? page[page.length - 1]!.id;
+  renderCampaign();
+  updateShop();
+  $('levelCard').scrollIntoView({ block: 'nearest' });
+};
+
 function renderCampaign(animation: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
+  const eclipse = getLevel(selectedLevel).stage > 3;
+  $('worldMap').classList.toggle('eclipse-map', eclipse);
+  switchMap.disabled = !clearedCampaign();
+  switchMap.textContent = eclipse ? '← First map' : clearedCampaign() ? 'Eclipse →' : 'Eclipse · Beat stage 12';
+  $('stageLbl').textContent = eclipse ? 'Eclipse' : 'Stages 1–12';
   const heroId = heroForLevel(selectedLevel);
   renderWorldMap($('worldMap'), {
     progress: levels, selected: selectedLevel, heroId, orientation: tallMap.matches ? 'tall' : 'wide',
@@ -683,6 +699,7 @@ function renderLevelResult(result: LevelResult, loot:string): void {
   for (const star of starsBox.children) star.classList.add('on');
   $('wonText').textContent = result.campaignComplete
     ? 'The last night is over. Dawn rises over every land.'
+    : result.next === 'meadow-4' ? 'Winter has fallen. The eclipse draws new enemies to the Meadow.'
     : result.nextIsNewChapter
       ? `${CHAPTERS.find(c => c.id === getLevel(result.levelId).chapterId)!.name} is safe. A new land awaits.`
       : 'Shadows melt in the first light. The path goes on.';

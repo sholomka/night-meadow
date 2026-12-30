@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createGame } from '../src/core/game';
-import { LEVELS, type LevelId } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS, type LevelId } from '../src/core/levels';
 import { landscape } from '../src/render/three/lands';
 
 type Mesh = Parameters<Parameters<typeof landscape>[0]>;

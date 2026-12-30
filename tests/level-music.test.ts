@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/core/campaign';
 import { createGame } from '../src/core/game';
-import { LEVELS } from '../src/core/levels';
+import { baseStage, LEVELS } from '../src/core/levels';
 import {
   BOSS_TEMPO, CHORD_BEATS, TRACKS, beatSeconds, cueKey, musicCue, trackChordAt, trackHz, trackMotifAt,
 } from '../src/audio/score';
@@ -58,7 +58,7 @@ describe('музыка локаций', () => {
   it('тема выбирается по уровню, бой с боссом ускоряет её', () => {
     for (const level of LEVELS) {
       const state = createGame({ levelId: level.id, seed: 1 });
-      expect(musicCue(state)).toEqual({ chapterId: level.chapterId, stage: level.stage, boss: false });
+      expect(musicCue(state)).toEqual({ chapterId: level.chapterId, stage: baseStage(level.stage), boss: false });
     }
     const fight = createGame({ levelId: 'ruins-3', seed: 1 });
     const calm = cueKey(musicCue(fight));

@@ -1,3 +1,4 @@
+import { getLevel } from '../../core/levels';
 import { HeroMotion } from './hero-motion';
 import { SpellEffects } from '../grimoire';
 import type { EnemyKind, GameEvent, GameState, Vec } from '../../core/types';
@@ -354,7 +355,7 @@ export class Scene {
       emit('orb',magic ? 0x62eaff : 0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,magic ? 'arc' : 'fire',.8,lights);
     }
-    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,profile,s.adventure ? s.levelId : undefined,s.story?.zone);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,profile,s.adventure || getLevel(s.levelId).stage > 3 ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);
   }
 

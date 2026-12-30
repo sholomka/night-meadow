@@ -1,3 +1,4 @@
+import { baseLevel, type BaseLevelId } from '../../core/levels';
 import type { GameState } from '../../core/types';
 import type { Shape } from './geometry';
 
@@ -26,10 +27,10 @@ const stages = {
   'peaks-1': palette(0x334a60, 0x397778, 0x9fffe7, 0xe6faff),
   'peaks-2': palette(0x484b72, 0x859ecd, 0xe3faff, 0x85cbff),
   'peaks-3': palette(0x383668, 0x7163bd, 0x62edff, 0xf6a7ff),
-} satisfies Record<GameState['levelId'], ReturnType<typeof palette>>;
+} satisfies Record<BaseLevelId, ReturnType<typeof palette>>;
 
 // Локальная модель на постаменте. Вдоль тропы те же мотивы повторяются в миниатюре.
-function monument(e: Emit, id: GameState['levelId'], t: number) {
+function monument(e: Emit, id: BaseLevelId, t: number) {
   const { base, trim, light, accent } = stages[id];
   const bob = Math.sin(t * 2) * 2;
   e('rock', base, 0, 3, 0, 33, 8, 24);
@@ -183,7 +184,7 @@ function seal(e: Emit, p: Point, colors: ReturnType<typeof palette>, active: boo
 export function expedition(emit: Emit, s: GameState, stops: readonly Point[], index: number,
   halfWidth: number, halfDepth: number): void {
   const { x: cx, y: cz } = s.player;
-  const p = stages[s.levelId];
+  const p = stages[baseLevel(s.levelId)];
   const visible = (x: number, z: number, pad: number) =>
     Math.abs(x-cx) <= halfWidth+pad && Math.abs(z-cz) <= halfDepth+pad;
   const distance = (x: number, z: number) => (x-cx)**2+(z-cz)**2;
@@ -204,7 +205,7 @@ export function expedition(emit: Emit, s: GameState, stops: readonly Point[], in
     }
     monument((shape, color, dx, dy, dz, rx, ry, rz, yaw, pitch, roll, glow) =>
       draw(shape, color, x+dx*scale, dy*scale, z+dz*scale, rx*scale, ry*scale, rz*scale, yaw, pitch, roll, glow),
-    s.levelId, s.time);
+    baseLevel(s.levelId), s.time);
   }
 
   const nearby = stops.map((stop, i) => ({ stop, i }))

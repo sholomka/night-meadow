@@ -892,3 +892,9 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   border:1px solid #ffdb95; background:linear-gradient(#ffe4aa,#d5a257);
   color:#241408; font:700 16px system-ui;
 }
+
+#startO #switchMap { padding: 5px 9px; font-size: 13px; color: #dec1ff; border-color: #946ec0; }
+#startO #switchMap:disabled { color: #bac3d6; border-color: #445170; cursor: default; opacity: 1; }
+.map-heading { flex-wrap: wrap; }
+#worldMap.eclipse-map { border-color: #9977c2; box-shadow: 0 0 26px #8d5dde42; }
+.eclipse-map > svg { filter: hue-rotate(52deg) saturate(1.3); }

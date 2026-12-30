@@ -1,6 +1,6 @@
 /** Подписи уровней для карты, заставки, HUD и итогов. Чистые функции без DOM. */
 import { CHAPTERS, type ChapterId } from '../core/campaign';
-import { getLevel, type LevelGoal, type LevelId } from '../core/levels';
+import { LEVELS, getLevel, type LevelGoal, type LevelId } from '../core/levels';
 
 export const fmtTime = (s: number): string =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -21,10 +21,12 @@ export function chapterNumber(id: ChapterId): number {
   return CHAPTERS.findIndex(c => c.id === id) + 1;
 }
 
-/** «Meadow · Stage 2 of 3». */
+export const stageNumber = (id: LevelId) => LEVELS.findIndex(level => level.id === id) + 1;
+export const stageLabel = (id: LevelId) => `Stage ${stageNumber(id)} of ${LEVELS.length}`;
+
 export function levelPlace(id: LevelId): string {
   const level = getLevel(id);
-  return `${chapterName(level.chapterId)} · Stage ${level.stage} of 3`;
+  return `${chapterName(level.chapterId)} · ${stageLabel(id)}`;
 }
 
 /** Строка звёзд: ★★☆ для двух из трёх. */

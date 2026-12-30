@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAdventure, route, updateAdventure } from '../src/core/adventure';
 import { createGame } from '../src/core/game';
-import { LEVELS } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS } from '../src/core/levels';
 import type { GameEvent, Vec } from '../src/core/types';
 
 function kill({ x, y }: Vec, kind: 'bat' | 'boss' = 'bat'): GameEvent {

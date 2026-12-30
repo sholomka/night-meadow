@@ -1,7 +1,7 @@
 import { clearPath } from './navigation';
 import { area, terrain, constrain, type Site, type Zone } from './areas';
 import { HAMLET, ENCOUNTERS, CHAPTER_ENEMIES, nextXpRequirement, PLAYER_START, STORY } from './config';
-import { getLevel, starsFor, type LevelId, type Stage } from './levels';
+import { getLevel, starsFor, type LevelId, baseStage, baseLevel, type BaseStage } from './levels';
 import type { GameEvent, GameState, Input, Vec } from './types';
 import { availableUpgrades, rollUpgradeChoices, UPGRADES, type UpgradeId } from './upgrades';
 import { summonBoss } from './systems/boss';
@@ -11,10 +11,10 @@ import { updatePlayer } from './systems/movement';
 import { createPatrol, updatePatrol, type Patrol } from './systems/patrol';
 import { spawnEnemy } from './systems/spawning';
 
-const stages: Record<Stage, readonly [Zone, Zone]> = {
+const stages: Record<BaseStage, readonly [Zone, Zone]> = {
   1: ['village', 'forest'], 2: ['bridge', 'crypt'], 3: ['temple', 'lair'],
 };
-export function journey(id: LevelId) { return stages[getLevel(id).stage]; }
+export function journey(id: LevelId) { return stages[baseStage(getLevel(id).stage)]; }
 
 const meadowBrief: Record<Zone, string> = {
   village: 'Every hearth is cold. Only the lamplighter has stayed behind.',
@@ -151,7 +151,7 @@ export function storyStep(s: GameState, q: Story, input: Input, dt: number, even
   for (const [i,site] of a.sites.entries()) {
     if (site.kind === 'gate' || site.kind === 'npc' || site.kind === 'rune' ||
       q.watches.has(i) || distance(site,p) > STORY.alert) continue;
-    const watch = s.chapterId === 'meadow' ? STORY.watch[q.zone] : ENCOUNTERS[s.levelId].squad.map(([kind]) => kind);
+    const watch = s.chapterId === 'meadow' ? STORY.watch[q.zone] : ENCOUNTERS[baseLevel(s.levelId)].squad.map(([kind]) => kind);
     const ids = watch.map((kind,j) => {
       const e = spawnEnemy(s,kind,{x:site.x+(j-1)*52,y:site.y+46});
       e.hp = e.maxHp = Math.ceil(e.hp * (j===0 ? STORY.sentryHp : STORY.campHp));

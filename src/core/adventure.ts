@@ -1,5 +1,5 @@
 import { ADVENTURE } from './config';
-import type { LevelId } from './levels';
+import { baseLevel, type BaseLevelId, type LevelId } from './levels';
 import type { GameEvent, GameState, Vec } from './types';
 
 export interface Stop extends Vec {
@@ -38,7 +38,7 @@ function boss(name: string, x: number, y: number): Stop {
   return { name, x, y, kind: 'boss', target: 1, radius: radius.boss, instruction: 'Enter the arena to summon the boss.' };
 }
 
-const routes: Record<LevelId, readonly Stop[]> = {
+const routes: Record<BaseLevelId, readonly Stop[]> = {
   'meadow-1': [
     entry('Lantern Post', 150, -80, 'Light the lantern'),
     hold('Shepherd’s Fire', 1120, -690, seconds.siege, 'Stay near the fire to keep it lit.'),
@@ -127,7 +127,7 @@ const routes: Record<LevelId, readonly Stop[]> = {
 };
 
 export function route(id: LevelId): readonly Stop[] {
-  return routes[id];
+  return routes[baseLevel(id)];
 }
 
 export function createAdventure(): Adventure {

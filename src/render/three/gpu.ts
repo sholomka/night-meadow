@@ -10,6 +10,10 @@ import type { ChapterId } from '../../core/campaign';
 import type { LevelId } from '../../core/levels';
 
 const expeditionColors: Record<LevelId, readonly [number, number]> = {
+  'meadow-4': [0x19313c,0x68dfa7], 'meadow-5': [0x29214b,0xcd89ff], 'meadow-6': [0x381e36,0xff756b],
+  'marsh-4': [0x18373b,0x79ddef], 'marsh-5': [0x102039,0x5774cb], 'marsh-6': [0x302349,0xdb78bb],
+  'ruins-4': [0x462e33,0xea8852], 'ruins-5': [0x332139,0xe68caa], 'ruins-6': [0x291e39,0xb87af1],
+  'peaks-4': [0x394765,0x7ab8ee], 'peaks-5': [0x232958,0x71e3d4], 'peaks-6': [0x3e234d,0xf892bf],
   'meadow-1': [0x34523c,0x829eaa], 'meadow-2': [0x30274b,0x915da3], 'meadow-3': [0x224336,0x519881],
   'marsh-1': [0x1d3c47,0x5597a4], 'marsh-2': [0x34304c,0x9277aa], 'marsh-3': [0x344328,0x85944d],
   'ruins-1': [0x513f33,0xbc855d], 'ruins-2': [0x323859,0x647fb9], 'ruins-3': [0x4e2937,0xb85766],

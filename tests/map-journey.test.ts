@@ -26,7 +26,7 @@ describe('состояние регионов на карте', () => {
     expect(regionState(cleared(6), 'marsh')).toBe('freed');
   });
   it('вся кампания: все земли освобождены и наступил рассвет', () => {
-    const p = cleared(12);
+    const p = cleared(24);
     expect(['meadow', 'marsh', 'ruins', 'peaks'].every(c => regionState(p, c as never) === 'freed')).toBe(true);
     expect(isDawn(p)).toBe(true);
     expect(isDawn(cleared(11))).toBe(false);
@@ -78,8 +78,8 @@ describe('план анимации при показе карты', () => {
     expect(plan.freed).toEqual(['meadow', 'marsh']);
   });
   it('финал: после босса последнего региона рассвет, герой остаётся на месте', () => {
-    expect(journeyPlan(cleared(12), seenFor(cleared(11)))).toEqual({
-      from: 11, to: 11, walk: false, revealed: [], freed: ['peaks'], dawn: true,
+    expect(journeyPlan(cleared(24), seenFor(cleared(23)))).toEqual({
+      from: 23, to: 23, walk: false, revealed: [], freed: ['peaks'], dawn: true,
     });
     expect(journeyPlan(cleared(12), seenFor(cleared(12)))).toBeNull();
   });
@@ -109,8 +109,11 @@ describe('сохранение показанного', () => {
     }
   });
   it('неверный dawn заменяется выводом из прогресса', () => {
-    expect(parseJourneySeen('{"walked":12,"dawn":"yes"}', p)).toEqual({ walked: 12, dawn: true });
+    expect(parseJourneySeen('{"walked":12,"dawn":"yes"}', p)).toEqual({ walked: 12, dawn: false });
     expect(parseJourneySeen('{"walked":2}', p)).toEqual({ walked: 2, dawn: false });
+  });
+  it('прошлый финал не блокирует рассвет второй карты', () => {
+    expect(parseJourneySeen('{"walked":12,"dawn":true}', cleared(12))).toEqual({ walked: 12, dawn: false });
   });
   it('любой id уровня из LEVELS ровно один раз проходит через план', () => {
     // По одному уровню: туман над регионом рассеивается ровно один раз.
@@ -121,7 +124,7 @@ describe('сохранение показанного', () => {
       reveals.push(...(plan?.revealed ?? []));
       seen = seenFor(cleared(n));
     }
-    expect(reveals).toEqual(['marsh', 'ruins', 'peaks']);
+    expect(reveals).toEqual(['marsh', 'ruins', 'peaks', 'marsh', 'ruins', 'peaks']);
     const id: LevelId = 'meadow-1';
     expect(LEVELS[0]!.id).toBe(id);
   });

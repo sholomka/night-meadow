@@ -110,13 +110,16 @@ try {
       sessionStorage.setItem('finale-seeded', '1');
       location.reload();
     } else {
-      check(node('peaks-3').classList.contains('current'), 'Последний уровень открыт и текущий');
+      check(node('peaks-6').classList.contains('current'), 'Последний уровень открыт и текущий');
       check(!button('#heroes [data-id=knight]').disabled, 'Ледяной рыцарь открыт');
-      node('ruins-1').click();
+      button('#switchMap').click();
+      check(node('peaks-3').classList.contains('cleared'), 'Original map unavailable');
+      button('#switchMap').click();
+      node('ruins-4').click();
       check(button('#heroes [data-id=seer]').getAttribute('aria-checked') === 'true', 'В Руинах выбрана Провидица');
-      node('peaks-3').click();
+      node('peaks-6').click();
       button('#startB').click();
-      await play('peaks-3', true);
+      await play('peaks-6', true);
       check(game.heroId === 'knight' && $('#introO').textContent?.includes('Frost Knight') === true,
         'В горах заставка и забег показывают рыцаря');
       $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
@@ -124,12 +127,12 @@ try {
       check(button('#nextB').textContent === 'Epilogue', 'После последнего уровня Next ведёт к финалу');
       button('#nextB').click();
       check(isOn('#endO'), 'Финальный экран кампании');
-      check($('#endStars').textContent === '★ 25 / 36', 'Финал показывает все звёзды: ' + $('#endStars').textContent);
+      check($('#endStars').textContent === '★ 49 / 72', 'Финал показывает все звёзды: ' + $('#endStars').textContent);
       button('#endMapB').click();
-      check(isOn('#startO') && node('peaks-3').classList.contains('cleared'), 'Из финала возвращаемся на карту');
+      check(isOn('#startO') && node('peaks-6').classList.contains('cleared'), 'Из финала возвращаемся на карту');
       check(map().dataset.dawn === 'true' && document.querySelectorAll('#worldMap .wm-freed').length === 4, 'Вся кампания: рассвет над всеми землями');
       check(await until(() => map().dataset.journey !== 'staged' && map().dataset.journey !== 'walking', 6000) , 'Рассвет доигрывает');
-      check(node('peaks-3').classList.contains('has-trophy'), 'На месте последнего босса трофей');
+      check(node('peaks-6').classList.contains('has-trophy'), 'На месте последнего босса трофей');
       await reportBrowserResult();
     }
   } else if (!sessionStorage.getItem('campaign-test-reload')) {
@@ -137,7 +140,7 @@ try {
     check(node('marsh-1').disabled && node('meadow-2').disabled, 'Дальние уровни закрыты');
     check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
     check($('#levelCard .lc-goal').textContent === 'Survive 10:00', 'Карточка показывает время до рассвета в Classic');
-    check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
+    check($('#starTotal').textContent === '★ 0 / 72', 'Счёт звёзд пуст');
     check(document.querySelectorAll('#worldMap .wm-region[data-state="hidden"]').length === 3, 'Три неоткрытые локации скрыты туманом');
     check(document.querySelectorAll('#worldMap .wm-fog').length === 3, 'Над неоткрытыми локациями лежит туман');
     check($('#worldMap .wm-label[data-region="marsh"] b').textContent === '???', 'Название скрытой локации заменено знаками вопроса');
@@ -234,7 +237,7 @@ try {
     node('marsh-1').click();
     button('#startB').click();
     check(game.heroId === 'mage', 'Ручной выбор из лагеря действует на всех этапах главы');
-    check($('#starTotal').textContent === '★ 10 / 36', 'Общий счёт звёзд: ' + $('#starTotal').textContent);
+    check($('#starTotal').textContent === '★ 10 / 72', 'Общий счёт звёзд: ' + $('#starTotal').textContent);
     await reportBrowserResult();
   }
 } catch (error) {

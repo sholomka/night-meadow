@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { area, terrain } from '../src/core/areas';
 import { CHAPTER_ENEMIES, PLAYER_START } from '../src/core/config';
 import { createGame } from '../src/core/game';
-import { LEVELS } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS } from '../src/core/levels';
 import { bearing, clearPath } from '../src/core/navigation';
 import { journey, nextSite, startStory, storyBrief, traps, updateStory } from '../src/core/story';
 import type { GameEvent } from '../src/core/types';

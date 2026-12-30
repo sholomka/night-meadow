@@ -1,24 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/core/game';
-import * as levels from '../src/core/levels';
-import { ECLIPSE, eclipseHint, eclipseWaves } from '../src/core/systems/eclipse';
+import { ECLIPSE } from '../src/core/config';
+import { eclipseHint, eclipseWaves } from '../src/core/systems/eclipse';
 import type { GameEvent } from '../src/core/types';
 
 type Stage = keyof typeof ECLIPSE.stages;
 
 function setup(id: Stage) {
-  const chapter = id.split('-')[0];
-  const original = levels.LEVELS.find(l => l.chapterId === chapter && l.stage === 3)!;
-  const state = createGame({ levelId: original.id, seed: 42 });
-  // Пока новые этапы не внесены в каталог, берём сложность третьего этапа главы.
-  vi.spyOn(levels, 'difficultyTime').mockImplementation(s => original.startDifficulty + s.time);
-  state.levelId = id as levels.LevelId;
+  const state = createGame({ levelId: id, seed: 42 });
   state.player.x = 371;
   state.player.y = -592;
   return state;
 }
 
-afterEach(() => { vi.restoreAllMocks(); });
+
 
 describe('Classic eclipse ambushes', () => {
   const ids = Object.keys(ECLIPSE.stages) as Stage[];

@@ -1,11 +1,11 @@
 import { BOSS_BY_CHAPTER, BOSS_NAMES, ENCOUNTERS, FORMATION, SENTINELS } from '../config';
 import { route } from '../adventure';
-import { getLevel, type LevelId } from '../levels';
+import { baseLevel, getLevel, type LevelId } from '../levels';
 import type { EnemyKind, GameState } from '../types';
 import { spawnEnemy } from './spawning';
 
 export function expeditionEnemy(state: GameState, index: number): EnemyKind {
-  const { pool, reinforcements } = ENCOUNTERS[state.levelId];
+  const { pool, reinforcements } = ENCOUNTERS[baseLevel(state.levelId)];
   const unlocked = Math.min(index, reinforcements.length);
   const slot = state.rng.int(pool.length + unlocked);
   return pool[slot] ?? reinforcements[slot - pool.length]!;
@@ -18,7 +18,7 @@ export function arrival(state: GameState, index: number): void {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   // Весь отряд подходит с одной стороны, оставляя путь для отступления.
-  for (const [kind, row, column] of ENCOUNTERS[state.levelId].squad) {
+  for (const [kind, row, column] of ENCOUNTERS[baseLevel(state.levelId)].squad) {
     const forward = FORMATION.distance + row * FORMATION.spacing;
     const side = column * FORMATION.spacing;
     spawnEnemy(state, kind, {

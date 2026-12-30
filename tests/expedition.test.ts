@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/core/game';
-import { LEVELS } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS } from '../src/core/levels';
 import { expedition, type Point } from '../src/render/three/expedition';
 
 type Instance = Parameters<Parameters<typeof expedition>[0]>;

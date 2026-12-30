@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { BALANCE, ENEMIES, wavePace } from '../src/core/config';
 import { spawnEnemy } from '../src/core/systems/spawning';
 import { createGame, step, chooseUpgrade } from '../src/core/game';
-import { LEVELS, starsFor } from '../src/core/levels';
+import { BASE_LEVELS, LEVELS, starsFor } from '../src/core/levels';
 import type { GameEvent, GameState, Input } from '../src/core/types';
 import type { UpgradeId } from '../src/core/upgrades';
 
@@ -51,7 +51,7 @@ function steer(state: GameState): Input {
   return state.adventure ? { ...input, ultimate: true } : input;
 }
 
-it.each(LEVELS)('поход за мага без талантов: $id', level => {
+it.each(BASE_LEVELS)('поход за мага без талантов: $id', level => {
   const completed = LEVELS.slice(0, LEVELS.indexOf(level)).filter(l => l.stage === 3).map(l => l.chapterId);
   const state = createGame({ levelId: level.id, seed: 42, campaign: { completed }, adventure: true });
   const sequence: string[] = [];
@@ -68,7 +68,8 @@ it.each(LEVELS)('поход за мага без талантов: $id', level =
   expect(sequence).toEqual([...route(level.id).slice(1).map(() => 'waypoint'), 'bossSpawn', 'victory']);
 }, 15000);
 
-it.each(LEVELS)('маг без талантов проходит $id за 4–9 минут', level => {
+it.each(LEVELS)('маг без талантов проходит $id за 4–9 минут', async level => {
+  await new Promise(resolve => setTimeout(resolve, 0));
   const completed = LEVELS.slice(0, LEVELS.indexOf(level)).filter(l => l.stage === 3).map(l => l.chapterId);
   const state = createGame({ levelId: level.id, seed: 42, campaign: { completed } });
   let events: GameEvent[] = [];

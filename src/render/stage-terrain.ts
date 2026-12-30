@@ -6,6 +6,9 @@ const TAU = Math.PI * 2;
 const ARENA_X = 204, ARENA_Y = 148;
 
 export const STAGE_LOOKS = {
+  4: { landscape: 'interior', decorStride: 2, dusk: true, arena: false },
+  5: { landscape: 'outskirts', decorStride: 1, dusk: true, arena: false },
+  6: { landscape: 'interior', decorStride: 2, dusk: true, arena: true },
   1: { landscape: 'outskirts', decorStride: 2, dusk: true, arena: false },
   2: { landscape: 'interior', decorStride: 1, dusk: false, arena: false },
   3: { landscape: 'interior', decorStride: 1, dusk: false, arena: true },

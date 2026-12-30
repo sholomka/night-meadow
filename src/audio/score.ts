@@ -1,5 +1,5 @@
 import type { ChapterId } from '../core/campaign';
-import { getLevel } from '../core/levels';
+import { baseStage, getLevel } from '../core/levels';
 import type { GameState } from '../core/types';
 
 /**
@@ -138,7 +138,7 @@ export interface MusicCue {
 /** Тема для текущего забега: локация и этап уровня, боевая версия — пока на поле живой босс. */
 export function musicCue(state: Pick<GameState, 'levelId' | 'enemies'>): MusicCue {
   const { chapterId, stage } = getLevel(state.levelId);
-  return { chapterId, stage, boss: state.enemies.some(enemy => enemy.kind === 'boss' && !enemy.dead) };
+  return { chapterId, stage: baseStage(stage), boss: state.enemies.some(enemy => enemy.kind === 'boss' && !enemy.dead) };
 }
 
 export const cueKey = (cue: MusicCue): string => `${cue.chapterId}-${cue.stage}${cue.boss ? '-boss' : ''}`;

@@ -10,7 +10,7 @@ import {
   LEVELS, currentLevel, getLevel, isLevelUnlocked, totalStars,
   type LevelId, type LevelProgress, type Stage,
 } from '../core/levels';
-import { chapterName, chapterNumber, goalLabel, starString } from './level-text';
+import { chapterName, chapterNumber, goalLabel, stageLabel, stageNumber, starString } from './level-text';
 import { clearedCount, isDawn, nodeBadge, type JourneyPlan, type NodeBadge, type RegionState } from './map-journey';
 
 // ===== Модель =====
@@ -53,7 +53,7 @@ export interface RegionView extends RegionRect {
 
 export interface LevelCardView {
   id: LevelId;
-  /** «Chapter 2 · Marsh — Stage 1 of 3». */
+  /** «Chapter 2 · Marsh — Stage 4 of 24». */
   place: string;
   name: string;
   goal: string;
@@ -150,8 +150,8 @@ export function levelCard(progress: LevelProgress, id: LevelId): LevelCardView {
   return {
     id,
     place: level.stage > PER_REGION
-      ? `Eclipse · ${chapterName(level.chapterId)} — Stage ${level.stage} of 6`
-      : `Chapter ${chapterNumber(level.chapterId)} · ${chapterName(level.chapterId)} — Stage ${level.stage} of 3`,
+      ? `Eclipse · ${chapterName(level.chapterId)} — ${stageLabel(id)}`
+      : `Chapter ${chapterNumber(level.chapterId)} · ${chapterName(level.chapterId)} — ${stageLabel(id)}`,
     name: level.name,
     goal: goalLabel(classicDawnGoal(id) ?? level.goal),
     best,
@@ -416,11 +416,11 @@ export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
     btn.style.setProperty('--accent', REGION_ART[n.chapterId].accent);
     btn.disabled = n.status === 'locked';
     btn.setAttribute('aria-pressed', String(n.selected));
-    btn.setAttribute('aria-label', `${chapterName(n.chapterId)} stage ${n.stage}: ${level.name}`
+    btn.setAttribute('aria-label', `${chapterName(n.chapterId)} stage ${stageNumber(n.id)}: ${level.name}`
       + (n.status === 'locked' ? ', locked' : n.stars ? `, ${n.stars} stars` : ''));
     const mark = document.createElement('span');
     mark.className = 'wm-mark';
-    mark.textContent = n.status === 'locked' ? '\u{1F512}' : n.boss ? '☠' : String(n.stage);
+    mark.textContent = n.status === 'locked' ? '\u{1F512}' : n.boss ? '☠' : String(stageNumber(n.id));
     btn.appendChild(mark);
     if (n.status === 'cleared') {
       const stars = document.createElement('span');

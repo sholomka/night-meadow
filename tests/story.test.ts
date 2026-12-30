@@ -1,4 +1,4 @@
-import { LEVELS } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS } from '../src/core/levels';
 import { expect, it } from 'vitest';
 import { area, terrain } from '../src/core/areas';
 import { chooseUpgrade, createGame, step } from '../src/core/game';

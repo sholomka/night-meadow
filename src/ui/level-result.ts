@@ -56,6 +56,7 @@ export function levelResult(before: LevelProgress, after: LevelProgress, levelId
     const first = LEVELS.find(l => l.chapterId === chapter.id)!.id;
     if (!isLevelUnlocked(before, first) && isLevelUnlocked(after, first)) rewards.push(`New location: ${chapter.name}`);
   }
+  if (levelId === 'peaks-3' && !previousBest) rewards.push('New map: Eclipse · 12 stages unlocked in sequence');
   const next = nextLevel(levelId);
   return {
     levelId,
@@ -74,5 +75,6 @@ export function levelResult(before: LevelProgress, after: LevelProgress, levelId
 /** Подпись кнопки Next на экране итогов. */
 export function nextLabel(result: LevelResult): string {
   if (!result.next) return 'Epilogue';
+  if (result.next === 'meadow-4') return 'Next · Eclipse';
   return result.nextIsNewChapter ? `Next · ${chapterName(getLevel(result.next).chapterId)}` : 'Next level';
 }

@@ -4,7 +4,7 @@
  * при следующем появлении карты; что уже показано (сохранение устойчиво к мусору).
  */
 import { CHAPTERS, type ChapterId } from '../core/campaign';
-import { LEVELS, type LevelProgress } from '../core/levels';
+import { BASE_LEVELS, LEVELS, type LevelProgress } from '../core/levels';
 
 export type RegionState = 'hidden' | 'open' | 'freed';
 export type NodeBadge = 'flag' | 'campfire' | 'trophy';
@@ -65,7 +65,7 @@ export function parseJourneySeen(raw: string | null, progress: LevelProgress): J
   if (!data || typeof data !== 'object') return fallback;
   const { walked, dawn } = data as Record<string, unknown>;
   if (typeof walked !== 'number' || !Number.isInteger(walked) || walked < 0 || walked > LEVELS.length) return fallback;
-  return { walked, dawn: typeof dawn === 'boolean' ? dawn : walked >= LEVELS.length };
+  return { walked, dawn: walked >= LEVELS.length && dawn !== false };
 }
 
 export const serializeJourneySeen = (seen: JourneySeen): string => JSON.stringify(seen);
@@ -89,7 +89,8 @@ export function journeyPlan(progress: LevelProgress, seen: JourneySeen): Journey
   const cleared = clearedCount(progress);
   const last = LEVELS.length - 1;
   const before = Math.min(Math.max(seen.walked, 0), cleared);
-  const crossed = (at: number) => before < at && at <= cleared;
+  const offset = cleared >= BASE_LEVELS.length ? BASE_LEVELS.length : 0;
+  const crossed = (at: number) => before < offset + at && offset + at <= cleared;
   const revealed = CHAPTERS.filter((_, i) => i > 0 && crossed(i * PER_REGION)).map(c => c.id);
   const freed = CHAPTERS.filter((_, i) => crossed((i + 1) * PER_REGION)).map(c => c.id);
   const dawn = cleared >= LEVELS.length && !seen.dawn;

@@ -14,6 +14,7 @@ import type { GameEvent, GameState, Input } from './types';
 import { updateEnemies } from './systems/enemies';
 import { updatePlayer } from './systems/movement';
 import { updatePickups } from './systems/pickups';
+import { eclipseWaves } from './systems/eclipse';
 import { updateSpawning } from './systems/spawning';
 import { updateEndless } from './systems/endless';
 import { createWeather, updateWeather } from './systems/weather';
@@ -163,6 +164,7 @@ function simulateStep(state: GameState, input: Input, dt: number, events: GameEv
     updateWeather(state, events);
     if (state.phase !== 'playing') return events;
     updateSpawning(state, d, events);
+    eclipseWaves(state, d, events);
     updateBossSpawning(state, events);
     updateChapterEncounters(state, previousTime, events);
   }

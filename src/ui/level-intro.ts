@@ -6,7 +6,8 @@ import { CHAPTERS, HEROES, type ChapterId, type HeroId } from '../core/campaign'
 import { getLevel, type LevelId } from '../core/levels';
 import { drawHero } from '../render/hero';
 import { BASE_GEAR, heroTier } from '../render/hero-tiers';
-import { chapterName, chapterNumber, goalLabel } from './level-text';
+import { eclipseHint } from '../core/systems/eclipse';
+import { chapterName, chapterNumber, goalLabel, stageLabel } from './level-text';
 
 /** Сколько держится заставка, мс: обычная и с переходом в новую локацию. */
 export const INTRO_MS = 2600;
@@ -22,7 +23,7 @@ export interface IntroView {
   /** Описание локации: показывается только при переходе. */
   description: string;
   hero?: { id: HeroId; name: string; description: string; rank: number };
-  /** «Stage 1 of 3 · Into the Fog». */
+  /** «Stage 4 of 24 · Into the Fog». */
   stage: string;
   goal: string;
   ms: number;
@@ -40,10 +41,10 @@ export function introFor(
     chapterId: level.chapterId,
     transition,
     hero: hero ? { ...hero, rank: heroRank } : undefined,
-    chapterTitle: `Chapter ${chapterNumber(level.chapterId)} — ${chapterName(level.chapterId)}`,
+    chapterTitle: level.stage > 3 ? `Eclipse — ${chapterName(level.chapterId)}` : `Chapter ${chapterNumber(level.chapterId)} — ${chapterName(level.chapterId)}`,
     description: CHAPTERS.find(c => c.id === level.chapterId)!.description,
-    stage: `Stage ${level.stage} of 3 · ${level.name}`,
-    goal: goalLabel(level.goal),
+    stage: `${stageLabel(id)} · ${level.name}`,
+    goal: [goalLabel(level.goal), eclipseHint(id)].filter(Boolean).join(' · '),
     ms: transition ? TRANSITION_MS : INTRO_MS,
   };
 }

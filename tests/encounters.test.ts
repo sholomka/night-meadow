@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { BOSS_BY_CHAPTER, BOSS_NAMES, ENCOUNTERS, ENEMIES } from '../src/core/config';
 import { route } from '../src/core/adventure';
 import { createGame } from '../src/core/game';
-import { LEVELS } from '../src/core/levels';
+import { BASE_LEVELS as LEVELS } from '../src/core/levels';
 import { arrival, expeditionEnemy, sentinel } from '../src/core/systems/encounters';
 
 it.each(LEVELS)('$id: состав зависит от региона и воспроизводится по seed', ({ id }) => {
