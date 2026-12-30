@@ -20,9 +20,9 @@ try {
     sessionStorage.setItem('camp-test-seeded', '1');
     location.reload();
   } else if (!sessionStorage.getItem('camp-test-spent')) {
-    check(el('#shopB').textContent!.startsWith('Camp'), 'Кнопка называется Camp');
     check(!document.querySelector<HTMLDialogElement>('#camp')!.open, 'Лагерь закрыт до нажатия');
     el('#characterB').click();
+    check(el('.hero-overview').getClientRects().length > 0, 'Hero overview hidden');
     el('.inspect-hero').click();
     check(el<HTMLDialogElement>('.inspect-dialog').open,'Inspect opens');
     el('.inspect-dialog [aria-label="Rotate right"]').click();
@@ -49,7 +49,7 @@ try {
     }));
     location.reload();
   } else {
-    el('#shopB').click();
+    el('#characterB').click();
     el('[data-page="Runes"]').click();
     check(el('[data-rune="efficiency"]').getAttribute('aria-pressed')==='true','Руна не сохранилась');
     el('[data-page="Inventory"]').click();

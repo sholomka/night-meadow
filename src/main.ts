@@ -8,6 +8,7 @@ import { preloadHeroes } from './render/three/glb';
  */
 import './style.css';
 import './spellbar.css';
+import './ui/navigation.css';
 import './mobile.css';
 import './runes.css';
 import { applyRunes } from './ui/runes';
@@ -19,7 +20,7 @@ import { spellsFor, spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
 import { ULTIMATES } from './core/systems/ultimate';
 import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
-import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
+import { buyMetaTalent, buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
   awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
   serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
@@ -69,7 +70,6 @@ import { levelPlace } from './ui/level-text';
 import { classicDawnGoal, enableDawnRun } from './core/systems/endless';
 import { goalLabel } from './ui/level-text';
 import { beginAchievements, trackAchievements } from './ui/achievements';
-import { mountTalents } from './ui/talents';
 
 // Новые события игры показывайте так: showBanner('Текст'). Баннер сам исчезает.
 export { showBanner };
@@ -217,7 +217,7 @@ function guide(id:string|null) {
     if(id) localStorage.setItem(GUIDE_KEY,id);
     else localStorage.removeItem(GUIDE_KEY);
   } catch { /* Память текущей сессии. */ }
-  $('characterB').textContent=id?'Character · New':'Character';
+  $('characterB').textContent=id?'Hero · New':'Hero';
   if(!id) document.getElementById('lootGuide')?.remove();
 }
 function dismissGuide() {
@@ -271,10 +271,9 @@ function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
     if(first) guide(item.id);
   }
   const label = item.rarity.toUpperCase()+' · '+item.name;
-  if(first && source==='chest') return label+' · Yours to keep. Equip in Character after the run.';
+  if(first && source==='chest') return label+' · Yours to keep. Equip in Hero after the run.';
   return gold ? item.name+' · Duplicate · +'+gold+' gold' : label;
 }
-const shopButton = $<HTMLButtonElement>('shopB');
 
 function saveMeta(): void {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* хранилище недоступно */ }
@@ -303,6 +302,14 @@ const heroCamp = new HeroCamp($('campBody'), {
     saveHeroProgress();
     updateShop();
   },
+  onBuyOffer(id) {
+    const next = buyMetaTalent(meta, id);
+    if (next === meta) return;
+    meta = next;
+    saveMeta();
+    updateShop();
+    renderCampaign();
+  },
   onBuyMeta(id) {
     const next = buyMetaUpgrade(meta, id);
     if (next === meta) return;
@@ -329,7 +336,7 @@ function clearedCampaign() { return levels.stars['peaks-3'] !== undefined; }
 function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
-  shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
+  $('characterB').textContent = firstGear ? 'Hero \u00b7 New' : points ? 'Hero +' : 'Hero';
   heroCamp.update({ completed:clearedCampaign(),saveForge,heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
   if(firstGear) {
     const note = document.createElement('div');
@@ -347,16 +354,15 @@ function updateShop(): void {
 function openCharacter() {
   const item=ITEMS.find(i=>i.id===firstGear);
   if(item) wardrobe.select(item,heroForLevel(selectedLevel));
-  heroCamp.openInventory();
+  if (item) heroCamp.openInventory();
+  else heroCamp.openOverview();
   camp.showModal();
   updateShop();
   camp.scrollTop=0;
   if(item) camp.querySelector('.sheet-nav')?.scrollIntoView({block:'start'});
   camp.querySelector<HTMLButtonElement>('.sheet-header button')?.focus({preventScroll:true});
 }
-shopButton.addEventListener('click',openCharacter);
 $('characterB').addEventListener('click',openCharacter);
-if(firstGear) $('characterB').textContent='Character · New';
 
 const VOLUME_KEY = 'night-meadow-volume';
 let volumePref: string | null = null;
@@ -369,6 +375,9 @@ settings.querySelector('h2')?.insertAdjacentHTML('afterend',
 const volumeLevel = parseSoundVolume(volumePref);
 const sound = new SoundPlayer(parseSoundPref(soundPref), volumeLevel);
 const cinema = setupCinema(sound);
+const more = $<HTMLDialogElement>('more');
+const leaveRun = $<HTMLDialogElement>('leaveRun');
+$('moreB').onclick = () => more.showModal();
 volume.value = String(volumeLevel);
 volumeValue.textContent = volume.value + '%';
 volume.addEventListener('input', () => {
@@ -561,7 +570,6 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
 }
 renderCampaign(takeJourney());
 updateShop();
-mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
@@ -610,6 +618,8 @@ function startRun(levelId: LevelId = selectedLevel): void {
 
 function returnToMenu(): void {
   intro.cancel();
+  input.clear();
+  requested = undefined;
   state = null;
 
   $('goldChip').hidden = $('bestChip').hidden = false;
@@ -617,6 +627,28 @@ function returnToMenu(): void {
   showOverlay('start');
   renderCampaign(takeJourney());
 }
+
+// Добыча и золото за дубликаты записываются при подборе. Здесь выдаём только
+// золото забега, не засчитывая победу, звёзды, рекорд или опыт за прохождение.
+for (const button of document.querySelectorAll<HTMLButtonElement>('.leave-run')) {
+  button.onclick = () => {
+    if (!state || (state.phase !== 'paused' && state.phase !== 'levelUp')) return;
+    $('leaveGold').textContent = '+' + goldForRun(state) + ' gold from this run';
+    leaveRun.showModal();
+  };
+}
+$('confirmLeave').onclick = () => {
+  if (!leaveRun.open || !state || (state.phase !== 'paused' && state.phase !== 'levelUp')) return;
+  meta = { ...meta, gold: meta.gold + goldForRun(state) };
+  saveMeta();
+  leaveRun.close();
+  returnToMenu();
+  updateShop();
+  $('startB').focus({ preventScroll: true });
+};
+$('resumeB').onclick = () => {
+  if (state?.phase === 'paused') togglePause(state);
+};
 
 /** Next на экране итогов: заставка следующего уровня или финал кампании. */
 function goNext(): void {
@@ -879,6 +911,7 @@ function syncOverlay(s: GameState): void {
   } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
   else if (s.phase === 'won') { finishRun(s); showOverlay('won'); }
   else if (s.phase === 'paused') {
+    $('pauseSummary').textContent = getLevel(s.levelId).name + ' · ' + fmt(s.time) + ' · ' + goldForRun(s) + ' gold';
     showOverlay('pause');
   }
   else showOverlay(null);
@@ -959,7 +992,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 addEventListener('keydown', (e) => {
-  if (settings.open || camp.open || cinema.open) return;
+  if (document.querySelector('dialog[open]')) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (intro.active) {
     // Любая клавиша пропускает заставку.

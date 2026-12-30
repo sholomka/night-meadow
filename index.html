@@ -62,7 +62,6 @@
             <button type="button" class="snd" id="characterB">Hero</button>
             <button class="snd" id="settingsB" type="button" aria-haspopup="dialog">Settings</button>
             <button class="snd" id="moreB" type="button">More</button>
-            <button class="snd" id="shopB" type="button" hidden>Camp</button>
           </div>
           <div class="pick" id="campaignPick">
             <div class="sec" id="heroLbl">Choose hero</div>
@@ -101,19 +100,22 @@
         <div class="over scroll" id="lvlO">
           <h2 id="lvlT">You grow stronger</h2>
           <p class="loot-line" id="loot" hidden></p>
-          <p>Something noticed. Choose a boon (keys 1–3)</p>
+          <p>Pick one upgrade for this run.<span class="kb"> Keys 1–3</span></p>
           <div class="cards" id="cards"></div>
+          <button type="button" class="snd leave-run" aria-haspopup="dialog">End run</button>
         </div>
         <div class="over scroll" id="pauseO">
-          <h2>The dark waits</h2>
+          <h2>Paused</h2>
+          <p id="pauseSummary"></p>
+          <button class="go" id="resumeB" type="button">Resume</button>
           <button class="snd" id="pauseSettings" type="button" aria-haspopup="dialog">Settings</button>
+          <button class="snd leave-run" type="button" aria-haspopup="dialog">End run &amp; return to map</button>
           <div class="movement-mode" id="pauseMovement">
             <label for="pauseStick">Movement</label>
             <select id="pauseStick" aria-describedby="pauseStickHint"></select>
             <small id="pauseStickHint" aria-live="polite"></small>
           </div>
           <p class="keys kb">P / Esc — pause · M — sound<br><span id="combatKeys"></span></p>
-          <p><span class="kb">P or click the field — return to the dark</span><span class="tc">Tap the field and the dark moves on</span></p>
         </div>
         <div class="over scroll" id="deadO">
           <h2 id="deadTitle">The night won</h2>
@@ -194,15 +196,30 @@
   <dialog id="camp" class="settings camp" aria-labelledby="campTitle">
     <form method="dialog" id="campBody"></form>
   </dialog>
-  <dialog class="cinema" id="gallery" aria-labelledby="galleryTitle">
-    <header>
-      <h2 id="galleryTitle">Cinematics</h2>
-      <button class="snd" type="button" autofocus>Close</button>
-    </header>
-    <h3>Trailers · Subtitles available</h3>
-    <div class="film-grid" id="trailers"></div>
-    <h3>Hero films</h3>
-    <div class="film-grid" id="films"></div>
+  <dialog id="leaveRun" class="settings wayfinder" aria-labelledby="leaveTitle" aria-describedby="leaveInfo">
+    <form method="dialog">
+      <h2 id="leaveTitle">End this run?</h2>
+      <strong id="leaveGold"></strong>
+      <p id="leaveInfo">You keep your gold and loot. Run upgrades reset and you won’t earn stars for this attempt.</p>
+      <button class="go" autofocus>Cancel</button>
+      <button type="button" id="confirmLeave" class="snd leave-run-confirm">End run &amp; return to map</button>
+    </form>
+  </dialog>
+  <dialog id="more" class="settings wayfinder" aria-labelledby="moreTitle">
+    <form method="dialog">
+      <header><h2 id="moreTitle">More</h2><button class="snd" autofocus>Back</button></header>
+      <details>
+        <summary>How to play</summary>
+        <p>Move to dodge enemies. Your hero fires automatically. Collect blue crystals to level up and pick an upgrade.</p>
+        <p>Tap a spell to spend mana. Mana refills on its own. Use the last skill when its charge reaches 100%.</p>
+        <p>Finish the goal at the top to unlock the next stage. Equip loot and spend hero points in Hero.</p>
+      </details>
+      <button class="path-link" id="achievementsB" type="button" aria-haspopup="dialog">Goals<small>See your progress and milestones</small></button>
+      <div class="trailer-row">
+        <button class="snd" id="watchTrailer" type="button" aria-haspopup="dialog">Watch trailer</button>
+        <select id="trailerLanguage" aria-label="Trailer language"><option value="en">English</option><option value="ru">Русский</option></select>
+      </div>
+    </form>
   </dialog>
   <dialog class="cinema" id="screening" aria-labelledby="filmTitle">
     <header>

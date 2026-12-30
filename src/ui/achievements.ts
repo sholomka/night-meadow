@@ -38,7 +38,7 @@ const dialog = node('dialog');
 dialog.className = 'achievements-dialog';
 dialog.setAttribute('aria-labelledby', 'achievementsTitle');
 const header = node('header');
-const title = node('h2', 'Achievements');
+const title = node('h2', 'Goals');
 title.id = 'achievementsTitle';
 const close = node('button', 'Close');
 close.type = 'button';

@@ -1,0 +1,51 @@
+.settings.wayfinder {
+  width: min(410px, 94vw);
+  max-height: 90dvh;
+  padding: 18px;
+  color: #f3eddf;
+  background: radial-gradient(ellipse at top left, #183338, transparent 70%), #0b121e;
+  border: 1px solid #82704d;
+  border-radius: 18px;
+  font: 15px/1.45 system-ui, sans-serif;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.wayfinder header, .wayfinder .trailer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.wayfinder h2 { font-size: 24px; color: #ffe3a7; }
+.wayfinder button, #pauseO button, #lvlO .leave-run {
+  min-height: 46px; margin: 0; cursor: pointer;
+}
+.wayfinder .path-link, .wayfinder summary, #camp .camp-offer-list summary {
+  border-radius: 12px; padding: 13px 15px; text-align: left;
+  border: 1px solid #52656a; background: #152431;
+  font: 600 16px system-ui, sans-serif; color: #ffdda0; cursor: pointer;
+}
+.wayfinder .path-link::after { content: '›'; float: right; margin-top: -36px; font-size: 25px; }
+.wayfinder small { display: block; font-size: 13px; font-weight: 400; color: #ccdae2; margin: 4px 14px 0 0; }
+.wayfinder details p { margin: 10px 4px; font-size: 14px; }
+.trailer-row > * { flex: 1; min-height: 44px; min-width: 0; }
+.trailer-row select { color: #edf2eb; background: #19242e; border: 1px solid #516570; border-radius: 8px; padding: 6px; font-size: 16px; }
+#leaveGold, #pauseSummary { color: #f6d392; }
+#pauseO button, #pauseO .movement-mode { width: min(310px, 96%); }
+#pauseO .leave-run, #leaveRun .leave-run-confirm { color: #ffc2ae; border-color: #9c6256; }
+#pauseO #resumeB, #leaveRun .go { font-size: 18px; padding: 9px 20px; }
+#pauseO #resumeB, #leaveRun .go {
+  color: #281c10; border-color: #ffe4ab;
+  background: linear-gradient(#ffe8b5, #daa456);
+  box-shadow: 0 3px 14px #ebae4726;
+}
+#camp .camp-offer-list .camp-offers { display: grid; gap: 10px; }
+#camp .camp-offer-list .camp-offer {
+  display: grid; grid-template-columns: 1fr auto; gap: 5px 12px;
+  padding: 12px; border: 1px solid #344858; border-radius: 12px; background: #13202c;
+}
+#camp .camp-offer-list .camp-offer :is(small, button) { grid-column: 1 / -1; }
+#camp .camp-offer-list .camp-offer small { font-size: 14px; color: #ccdae2; }
+#camp .camp-offer-list .camp-offer :is(.lv, .requirement) { color: #ebca8e; }
+#camp .camp-offer-list .camp-offer button:disabled { opacity: 1; color: #b6bec7; background: transparent; cursor: default; }
+#camp .camp-offer-list details .camp-offer { margin-top: 8px; }

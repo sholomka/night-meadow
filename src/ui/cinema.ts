@@ -13,7 +13,7 @@ const russian: Film = { id: 'trailer-ru', name: 'Russian', language: 'ru' };
 const base = (film: Film) => './cinema/' + film.id;
 
 export function setupCinema(sound: Pick<SoundPlayer, 'enabled' | 'setEnabled'>) {
-  const gallery = document.querySelector<HTMLDialogElement>('#gallery')!;
+  const language = document.querySelector<HTMLSelectElement>('#trailerLanguage')!;
   const player = document.querySelector<HTMLDialogElement>('#screening')!;
   const projector = player.querySelector('#projector')!;
   const title = player.querySelector('h2')!;
@@ -21,10 +21,7 @@ export function setupCinema(sound: Pick<SoundPlayer, 'enabled' | 'setEnabled'>) 
   const status = player.querySelector('p')!;
   const heroButton = document.querySelector<HTMLButtonElement>('#heroFilm')!;
 
-  for (const dialog of [gallery, player]) {
-    // Стрелки и пробел остаются у штатных элементов управления видео.
-    dialog.addEventListener('keydown', event => event.stopPropagation());
-  }
+  player.addEventListener('keydown', event => event.stopPropagation());
 
   function play(film: Film) {
     if (player.open) return;
@@ -86,35 +83,9 @@ export function setupCinema(sound: Pick<SoundPlayer, 'enabled' | 'setEnabled'>) 
     });
   }
 
-  function card(film: Film) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-haspopup', 'dialog');
-    const poster = document.createElement('img');
-    poster.alt = '';
-    poster.loading = 'lazy';
-    poster.onerror = () => poster.remove();
-    poster.src = base(film) + '.jpg';
-    const label = document.createElement('span');
-    label.textContent = film.name;
-    button.append(poster, label);
-    button.onclick = () => play(film);
-    return button;
-  }
-
-  document.getElementById('watchTrailer')!.onclick = () => play(english);
-  document.getElementById('cinematics')!.onclick = () => {
-    const trailers = gallery.querySelector('#trailers')!;
-    if (!trailers.childElementCount) {
-      trailers.append(card(english), card(russian));
-      gallery.querySelector('#films')!.append(...HEROES.map(card));
-    }
-    gallery.showModal();
-  };
-  gallery.querySelector('button')!.onclick = () => gallery.close();
+  document.getElementById('watchTrailer')!.onclick = () => play(language.value === 'ru' ? russian : english);
 
   return {
-    get open() { return gallery.open || player.open; },
     selectHero(id: HeroId) {
       const hero = HEROES.find(item => item.id === id)!;
       heroButton.textContent = 'Watch ' + hero.name + ' film';

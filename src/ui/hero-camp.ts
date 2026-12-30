@@ -2,6 +2,7 @@
  * Экран лагеря: портрет героя, уровень и опыт, дерево талантов и общие улучшения за золото.
  * Модуль только рисует и сообщает о выборах игрока; сохранение и состояние ведёт main.ts.
  */
+import { campOffers } from './talents';
 import { forgePanel, applyForge } from './forge';
 import { legacyPanel } from './legacy';
 import { inspectHero } from './inspect';
@@ -11,7 +12,7 @@ import { HERO_PROGRESS, META_BALANCE } from '../core/config';
 import {
   capstoneProgress, heroLevelXp, heroTalents, talentPoints, type HeroProgress, type TalentBranch, type TalentId,
 } from '../core/hero-progress';
-import { metaUpgradeCost, type MetaProgress, type MetaUpgradeId } from '../core/systems/meta';
+import { metaUpgradeCost, type MetaProgress, type MetaTalentId, type MetaUpgradeId } from '../core/systems/meta';
 import { ITEMS, SLOTS, type Inventory } from '../core/equipment';
 import { RUNE_RANKS } from '../core/runes';
 import { createGame } from '../core/game';
@@ -38,6 +39,7 @@ export interface CampHandlers {
   onSelectHero(id: HeroId): void;
   onSpendTalent(heroId: HeroId, talent: TalentId): void;
   onResetTalents(heroId: HeroId): void;
+  onBuyOffer?(id: MetaTalentId): void;
   onBuyMeta(id: MetaUpgradeId): void;
 }
 
@@ -118,7 +120,7 @@ export class HeroCamp {
     const reached = this.looks.observe(heroId, xp.level);
     if (reached) this.showReveal(heroId, reached);
 
-    const title = h('h2', '', 'Character');
+    const title = h('h2', '', 'Hero');
     title.id = 'campTitle';
 
     const tabs = h('div', 'camp-heroes');
@@ -260,6 +262,7 @@ export class HeroCamp {
       shop.append(button);
     }
 
+    if (this.handlers.onBuyOffer) shop.append(campOffers(meta, this.handlers.onBuyOffer));
     const done = h('button', 'snd', 'Done');
     done.value = 'close';
     const header=h('div','sheet-header');
@@ -302,7 +305,7 @@ export class HeroCamp {
     if(!pages.has(this.page)) this.page='Overview';
     const pane=h('div','sheet-pane');
     const nav=h('nav','sheet-nav');
-    nav.setAttribute('aria-label', 'Character');
+    nav.setAttribute('aria-label', 'Hero');
     const more = details('heroMore', pages.has('Forge') ? 'Runes, forge, shop & legacy' : 'Runes, shop & legacy');
     const tools = h('div', 'hero-tools');
     more.append(tools);
@@ -366,7 +369,7 @@ export class HeroCamp {
     this.root.replaceChildren(header,tabs,profile,pane);
     if(open) this.portrait?.show(current,tier.index);
     scroller.scrollTop = scroll;
-    const key = focused?.talent ? `[data-talent="${focused.talent}"]` : focused?.meta ? `[data-meta="${focused.meta}"]` : null;
+    const key = focused?.offer ? `[data-offer="${focused.offer}"]` : focused?.talent ? `[data-talent="${focused.talent}"]` : focused?.meta ? `[data-meta="${focused.meta}"]` : null;
     const next = key ? this.root.querySelector<HTMLButtonElement>(key) : null;
     if (next && !next.disabled) next.focus({preventScroll:true});
     if (focused?.learn) all.querySelector('summary')?.focus({preventScroll:true});

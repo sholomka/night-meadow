@@ -16,7 +16,7 @@ try {
   };
   let plays = 0;
   HTMLVideoElement.prototype.play = async () => { plays++; };
-  const gallery = document.querySelector<HTMLDialogElement>('#gallery')!;
+  const gallery = document.querySelector<HTMLDialogElement>('#more')!;
   const player = document.querySelector<HTMLDialogElement>('#screening')!;
   function verify(id: string, language?: string) {
     const video = player.querySelector('video')!;
@@ -32,7 +32,15 @@ try {
   }
   await new Promise(resolve => requestAnimationFrame(resolve));
   check(!performance.getEntriesByType('resource').some(r => r.name.includes('/cinema/'))
-    && !document.querySelector('#gallery img, video'), 'Early media load');
+    && !document.querySelector('video'), 'Early media load');
+  check(!button('#cinematics') && !button('#startO #watchTrailer'), 'Duplicate video action');
+  button('#moreB').click();
+  check(gallery.open, 'More did not open');
+  button('#achievementsB').click();
+  check(!!document.querySelector('.achievements-dialog[open]') &&
+    document.querySelectorAll('.achievements-list > article').length === 3, 'Expected three next goals');
+  button('.achievements-dialog header button').click();
+  check(gallery.open, 'Closing goals should return to More');
   const watch = button('#watchTrailer');
   watch.focus();
   watch.click();
@@ -40,26 +48,16 @@ try {
   button('#screening button').click();
   check(!player.open && !trailer.hasAttribute('src') && document.activeElement === watch, 'Skip');
   check(calls.at(-1) === true, 'Sound was not restored');
-  button('#cinematics').click();
-  check(gallery.open && gallery.scrollWidth <= gallery.clientWidth && plays === 1, 'Gallery');
-  button('#trailers button:last-child').click();
+  document.querySelector<HTMLSelectElement>('#trailerLanguage')!.value = 'ru';
+  watch.click();
   verify('trailer-ru', 'ru').dispatchEvent(new Event('ended'));
-  check(gallery.open && !player.open, 'Return to gallery');
-  const films = gallery.querySelectorAll<HTMLButtonElement>('#films button');
-  check(films.length === 5, 'Missing hero films');
-  for (const film of films) {
-    const id = film.querySelector('img')!.src.split('/').pop()!.split('.')[0]!;
-    film.click();
-    verify(id);
-    player.dispatchEvent(new Event('cancel', { cancelable: true }));
-    check(!player.open && gallery.open, 'Cancel ' + id);
-  }
-  button('#gallery header button').click();
+  check(gallery.open && !player.open, 'Return to More');
+  button('#more header button').click();
   const sovereign = '#heroes [data-id="sovereign"]';
   button(sovereign).focus();
   button(sovereign).click();
   check(document.activeElement === button(sovereign), 'Lost hero focus');
-  check(!player.open && plays === 7, 'Hero selection started playback');
+  check(!player.open && plays === 2, 'Hero selection started playback');
   button('#sndB').click();
   button('#heroFilm').click();
   verify('sovereign').dispatchEvent(new Event('error'));

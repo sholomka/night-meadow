@@ -226,7 +226,7 @@ try {
     node('meadow-2').click();
     check(button('#heroes [data-id=warden]').getAttribute('aria-checked') === 'true', 'Ручной выбор на Поляне сохранён');
     node('marsh-2').click();
-    button('#shopB').click();
+    button('#characterB').click();
     button('.camp-hero[data-hero=mage]').click();
     document.querySelector<HTMLDialogElement>('#camp')!.close();
     node('meadow-1').click();
