@@ -9,7 +9,7 @@
   height: 82px;
   padding: 5px 13px 6px;
   display: grid;
-  grid-template: 13px 1fr / repeat(5, minmax(44px, 1fr));
+  grid-template: 13px 1fr / repeat(5, minmax(0, 1fr));
   gap: 4px 7px;
   border: 1px solid #cca366;
   border-radius: 18px 18px 9px 9px;
@@ -23,6 +23,8 @@
 }
 
 #spellbar[hidden] { display: none; }
+/* Пятая ячейка уже содержит ультимейт. */
+#spellbar:not([hidden]) ~ #ultimate { display: none; }
 #spellbar .sb-mana {
   grid-column: 1 / -1;
   position: relative;
@@ -150,9 +152,9 @@
     bottom: 4px;
   }
 }
-@media (width < 610px) {
-  #spellbar { top: 100px; bottom: auto; }
+@media (pointer: coarse) {
+  #spellbar kbd { display: none; }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  #spellbar { top: auto; bottom: 4px; }
+@container field (width < 320px) {
+  .view #spellbar { padding-inline: 5px; column-gap: 2px; }
 }

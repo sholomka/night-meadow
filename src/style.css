@@ -482,21 +482,118 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 /* ===== Карта мира, заставки уровней, итоги уровня ===== */
 /* Строки по содержимому: карта с overflow: hidden иначе сжимается до высоты оверлея. */
-#startO { gap: 8px; grid-auto-rows: max-content; }
-.map-head { display: flex; align-items: center; justify-content: center; gap: 6px 18px; flex-wrap: wrap; }
-.map-head .title { font-size: clamp(26px, 4.4vw, 38px); }
-.star-total { font: 700 16px Inter, system-ui, sans-serif; color: #ffd98a; background: #05060acc; border: 1px solid #e0a35a66; border-radius: 999px; padding: 2px 12px; box-shadow: 0 0 12px #e0a35a33; }
-.map-hint { color: var(--dim); font-size: 13px; }
-#continueStory:not([hidden]) {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
-  padding: 10px 16px;
-  white-space: normal;
+#startO :is(#playMode, #continueStory, #restartStory, #dailyB, #ghostB, #shopB),
+#wonO #continueNightB { display: none; }
+#startO {
+  --dim: #adb9c7;
+  --edge: #38485b;
+  --gold: #f5d399;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 860px);
+  align-content: safe center;
+  padding: clamp(10px, 2cqw, 32px);
+  gap: clamp(10px, 1.5cqw, 20px);
+  background: radial-gradient(ellipse at 30% 0%, #16313c, transparent 62%),
+              radial-gradient(ellipse at 95% 85%, #1a1b32, transparent 58%), #070b13;
 }
-#continueStory strong, #pauseGoal { color: #ffda92; }
+.map-bottom { display: contents; }
+.map-head, .map-hint, .iosHint, .cinema-links { grid-column: 1 / -1; }
+.map-head {
+  width: 100%; display: flex; align-items: center; flex-wrap: wrap;
+  gap: 6px clamp(6px, 1cqw, 16px);
+  padding-bottom: 10px; border-bottom: 1px solid #e8c59145;
+}
+.menu-brand {
+  display: grid; grid-template-columns: auto 1fr; align-items: center;
+  column-gap: 10px; margin-right: auto; text-align: left; color: var(--gold);
+}
+.menu-brand svg { grid-row: span 2; filter: drop-shadow(0 0 12px #ffd78a55); }
+#startO .title {
+  font-size: clamp(27px, 4cqw, 48px); animation: none;
+  color: #fff3da; text-shadow: 0 2px 12px #0006;
+}
+.menu-brand span, #heroLbl, .lc-place {
+  text-transform: uppercase; letter-spacing: .14em; font-weight: 700;
+  font-size: 11px; color: var(--gold);
+}
+.menu-brand span { letter-spacing: .28em; }
+.star-total { color: var(--gold); font-weight: 600; white-space: nowrap; }
+#startO .snd { border-width: 1px; min-height: 44px; }
+#startO .snd:enabled:is(:hover, :focus-visible) { border-color: var(--gold); }
+#startO button:focus-visible { outline: 2px solid #fff3da; outline-offset: 2px; }
+.level-card, #campaignPick {
+  display: grid; width: 100%; padding: clamp(10px, 1.5cqw, 20px);
+  background: linear-gradient(125deg, #1a2939, #101623);
+  border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--shadow);
+}
+.level-card {
+  grid-template-columns: minmax(0, 1fr) auto; align-content: center;
+  gap: 4px 12px; text-align: left; line-height: 1.3;
+}
+.level-card > :is(div, b) { grid-column: 1; }
+.lc-name { font: italic 700 28px/1.1 "Cormorant Garamond", Georgia, serif; color: #fff3da; }
+.lc-goal { font-weight: 600; color: #a5e3d2; }
+.lc-best { font-size: 13px; color: var(--gold); }
+.lc-best.none, .map-hint { color: var(--dim); }
+.map-hint { font-size: 13px; }
+#startB {
+  grid-area: 1 / 2 / span 4; align-self: center; min-height: 50px;
+  padding: 0 clamp(16px, 3cqw, 48px); font-size: 18px;
+  background: linear-gradient(#ffe3a8, #dfaa61); color: #2b1d12;
+  border: 1px solid #ffedc5; box-shadow: inset 0 0 0 3px #96633355, 0 4px 18px #ffa34c24;
+}
+#startB:hover { filter: brightness(1.1); }
+#campaignPick { gap: 12px; align-content: center; }
+#heroes { gap: 8px; }
+#heroes .choice { padding-block: 10px; }
+#heroes .choice small { font-size: 12px; line-height: 1.35; margin-top: 4px; }
+#heroes .choice[aria-checked=true] {
+  border-color: var(--gold); color: #ffe2aa;
+  background-color: #263d4a; box-shadow: inset 0 0 16px #f4c28317;
+}
+#heroes .choice[aria-checked=true] b::before { content: "✓ "; }
+#heroes .locked { opacity: 1; background-color: #0e1621; }
+#startO .boosts { text-wrap: balance; }
+@media (min-width: 960px) and (height > 500px) {
+  #startO { grid-template-columns: minmax(0, 860px) minmax(340px, 390px); }
+  #campaignPick { grid-area: 2 / 2 / span 2; align-self: stretch; }
+  #heroes { grid-auto-rows: 1fr; }
+}
+@media (max-width: 720px) {
+  .menu-brand { flex-basis: 100%; }
+  .menu-brand svg { width: 36px; height: 36px; }
+  .star-total { margin-right: auto; font-size: 13px; }
+  #startO .snd { font-size: 13px; padding-inline: 8px; }
+  #startO .choice[data-id="sovereign"] { padding-left: 100px; }
+  .lc-place { font-size: 10px; letter-spacing: .06em; }
+  .lc-name { font-size: 23px; }
+  .cinema-links { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+}
+@media (pointer: coarse) {
+  #startO { padding-top: 0; scroll-padding-top: 120px; }
+  .map-head {
+    position: sticky; top: 0; z-index: 3;
+    padding-block: 8px; background: #10212d;
+  }
+  @container field (min-width: 721px) {
+    .map-head { padding-right: 108px; }
+  }
+}
+@media (max-width: 600px) and (max-height: 670px) {
+  .level-card { grid-row: 2; }
+}
+@media (max-width: 350px) {
+  .menu-brand { column-gap: 5px; }
+  .menu-brand svg { width: 28px; }
+  #startO .title { font-size: 7vw; }
+}
+@media (min-width: 721px) and (max-height: 500px) {
+  #startO { grid-template-columns: minmax(0, 660px) minmax(180px, 26%); }
+  #campaignPick { grid-column: 1 / -1; }
+  .level-card { grid-template-columns: 1fr; }
+  #startB { grid-area: auto; }
+}
+#pauseGoal { color: #ffda92; }
 #pauseStory { max-width: 46ch; line-height: 1.4; }
 #pauseEvent { margin-bottom: 6px; }
 .world-map {
@@ -560,31 +657,6 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .wm-flame { transform-origin: 50% 90%; animation: flameFlick 0.9s ease-in-out infinite alternate; }
 @keyframes flameFlick { from { transform: scale(1, 1); } to { transform: scale(0.88, 1.12); } }
 .wm-node.has-trophy { border-color: #fff1c2; box-shadow: 0 0 14px #ffd98a99, 0 3px 10px #000c; }
-
-.map-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; width: min(100%, 860px); align-items: start; justify-self: center; }
-.level-card {
-  display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 14px;
-  background: linear-gradient(#141824, #0d1019); border: 2px solid var(--edge); border-radius: 12px; box-shadow: var(--shadow);
-}
-#playMode {
-  grid-column: 1; justify-self: start; font: bold 14px Georgia, serif;
-  background: #102629; color: #a0f4e0; padding: 6px 10px;
-  border: 1px solid #477670; border-radius: 6px; cursor: pointer;
-}
-.level-card .lc-place { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
-.level-card .lc-name { font: italic 700 24px/1.1 "Cormorant Garamond", Georgia, serif; color: var(--ink); }
-.level-card .lc-goal { font-weight: 700; color: #ffd98a; }
-.level-card .lc-goal::before { content: "\2691  "; color: var(--blood); }
-.level-card .lc-best { font-size: 13px; color: #ffd98a; }
-.level-card .lc-best.none { color: var(--dim); }
-.level-card .go { justify-self: stretch; margin-top: 6px; }
-@media (min-width: 601px), (pointer: coarse) {
-  /* Кнопка Play справа от описания экономит высоту экрана. */
-  .level-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
-  .level-card > div, .level-card > b { grid-column: 1; }
-  .level-card .go { grid-column: 2; grid-row: 1 / span 5; align-self: center; margin: 0; padding: 0 28px; }
-}
-.map-bottom .pick { width: 100%; }
 
 /* Цель уровня в HUD */
 .chip.obj { display: inline-flex; align-items: center; gap: 8px; color: #ffd98a; }
@@ -671,11 +743,8 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 .end-stars { font: 700 28px Inter, sans-serif; color: #ffd98a; text-shadow: 0 0 16px #e0a35a; }
 
 @media (max-width: 600px) {
-  .map-bottom { grid-template-columns: 1fr; }
   .world-map { width: 100%; }
   .wm-node { width: 40px; height: 40px; }
-  .level-card .lc-name { font-size: 22px; }
-  .map-head .title { font-size: 26px; }
   .bar.objbar { width: 64px; }
 }
 /* На телефоне прокручивается только открытая панель. Кнопки поля не перекрывают её содержимое. */
@@ -689,19 +758,10 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
     overscroll-behavior: none; align-content: safe center;
     padding: 10px; gap: 8px; font-size: 15px;
   }
-  #startO { align-content: start; padding-top: 0; scroll-padding-top: 62px; }
-  .map-head {
-    position: sticky; top: 0; z-index: 3; width: 100%; min-height: 62px;
-    background: #070911; padding-right: 108px; justify-content: flex-start; gap: 2px 12px;
-  }
-  .map-head h2.title { font-size: 24px; }
-  .star-total { font-size: 13px; }
   /* Карта 400×640. Оставляем место под шапку, подсказку и карточку уровня. */
   .world-map[data-orientation="tall"] { max-width: clamp(256px, (100cqh - 250px) * 0.625, 320px); }
   .wm-node { width: 44px; height: 44px; }
   .choice small { font-size: 13px; }
-  .level-card { padding: 8px; line-height: 1.3; }
-  .level-card .go { padding: 0 16px; }
   .card { padding: 8px; font-size: 14px; gap: 4px; }
   .card .lv.new { color: #ff918c; }
 }
@@ -712,14 +772,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
   .card .ico { width: 34px; height: 34px; }
   .card span:not(.ico) { grid-column: 1 / -1; }
 }
-@container field (max-height: 500px) and (min-width: 740px) {
-  #startO { grid-template-columns: minmax(540px, 1fr) minmax(172px, 30%); align-items: start; }
-  .map-head, .map-hint, #startO > .menu-actions, .iosHint, .map-bottom .pick { grid-column: 1 / -1; }
-  .map-bottom { display: contents; }
-  .map-bottom .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .level-card { grid-template-columns: 1fr; }
-  .level-card .go { grid-area: auto; margin-top: 6px; }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .wm-node.current::after, .wm-hero, .wm-flame, .wm-freed.lighting, .wm-dawn.rising, .wm-label.reveal, .result-stars span.on,
   .over.intro.play .intro-text > *, .over.intro.transition.play .intro-veil, .over.intro.transition.play .intro-chapter { animation: none; }

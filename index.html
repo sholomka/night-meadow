@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Night Meadow">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-512.png">
-  <title>Night Meadow</title>
+  <title>Night Meadow 1.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600;700&family=Philosopher:wght@700&family=Cormorant+Garamond:ital,wght@1,600;1,700&display=swap" rel="stylesheet">
 </head>
@@ -76,15 +76,18 @@
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
         <div class="over on scroll" id="startO">
           <div class="map-head">
-            <h2 class="title">Night Meadow</h2>
+            <div class="menu-brand">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+                <path d="M37 37A20 20 0 1 1 24 4a18 18 0 0 0 13 33Z"/>
+                <path d="m32 6 2 9 8 2-8 2-2 9-2-9-8-2 8-2Zm9 18 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+              </svg>
+              <h2 class="title">Night Meadow</h2>
+              <span>Classic · 1.2</span>
+            </div>
             <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
             <button type="button" class="snd" id="characterB">Character</button>
+            <button class="snd" id="settingsB" type="button" aria-haspopup="dialog">Settings</button>
           </div>
-          <div class="menu-actions cinema-links">
-            <button type="button" class="snd film-link" id="watchTrailer" aria-haspopup="dialog">Watch Trailer</button>
-            <button type="button" class="snd" id="cinematics" aria-haspopup="dialog">Cinematics</button>
-          </div>
-          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc" id="steerHint">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
           <button type="button" class="snd" id="continueStory" hidden>
             <strong>Continue Story</strong> <span id="continueSummary"></span>
           </button>
@@ -92,7 +95,7 @@
           <div class="map-bottom">
             <div class="level-card" id="levelCard" aria-live="polite">
               <div class="lc-place"></div>
-              <select id="playMode" aria-label="Campaign mode"><option value="story">Story</option><option value="adventure">Adventure</option><option value="classic">Classic</option></select>
+              <select hidden id="playMode" aria-label="Campaign mode"><option value="story">Story</option><option value="adventure">Adventure</option><option value="classic" selected>Classic</option></select>
               <b class="lc-name"></b>
               <div class="lc-goal"></div>
               <div class="lc-best"></div>
@@ -106,12 +109,14 @@
               <p class="boosts" id="boosts"></p>
             </div>
           </div>
-          <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
-          <div class="menu-actions">
-            <button class="go" id="dailyB" type="button">Daily</button>
-            <button class="snd" id="shopB" type="button">Camp</button>
-            <button class="snd" id="settingsB" type="button">Settings</button>
+          <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc" id="steerHint">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
+          <div class="menu-actions cinema-links">
+            <button type="button" class="snd film-link" id="watchTrailer" aria-haspopup="dialog">Watch Trailer</button>
+            <button type="button" class="snd" id="cinematics" aria-haspopup="dialog">Cinematics</button>
+            <button class="go" id="dailyB" type="button" hidden>Daily</button>
+            <button class="snd" id="shopB" type="button" hidden>Camp</button>
           </div>
+          <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
         </div>
         <div class="over scroll" id="lvlO">
           <h2 id="lvlT">You grow stronger</h2>
