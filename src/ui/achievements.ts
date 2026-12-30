@@ -1,5 +1,6 @@
+import { ENEMIES } from '../core/config';
 import { ACHIEVEMENTS, achievementProgress } from '../core/systems/achievements';
-import type { GameEvent, GameState } from '../core/types';
+import type { EnemyKind, GameEvent, GameState } from '../core/types';
 import { loadAchievementProgress, saveAchievementProgress } from './achievement-save';
 import { fmtTime } from './level-text';
 import './achievements.css';
@@ -30,11 +31,8 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLEle
   return el;
 }
 
-const button = node('button', 'Achievements');
-button.type = 'button';
-button.className = 'snd';
-button.setAttribute('aria-haspopup', 'dialog');
-document.getElementById('cinematics')?.after(button);
+const button = document.getElementById('achievementsB');
+button?.setAttribute('aria-haspopup', 'dialog');
 
 const dialog = node('dialog');
 dialog.className = 'achievements-dialog';
@@ -72,39 +70,78 @@ function showNextToast(): void {
   }, 3200);
 }
 
-button.addEventListener('click', () => {
-  let group: string | undefined;
-  let section = node('section');
-  let earned = 0;
-  list.replaceChildren();
+type Achievement = typeof ACHIEVEMENTS[number];
 
-  const visible = ACHIEVEMENTS.filter(a => a.metric !== 'dailyWins' || progress.unlocked.includes(a.id));
-  for (const achievement of visible) {
-    if (group !== achievement.group) {
-      group = achievement.group;
-      section = node('section');
-      section.append(node('h3', group));
-      list.append(section);
+function goalLabel(goal: Achievement): string {
+  if (goal.metric === 'kills' && goal.target === 1) return 'Defeat your first enemy.';
+  if (goal.metric.startsWith('kills.')) {
+    const kind = goal.metric.slice('kills.'.length) as EnemyKind;
+    const name = kind === 'boss' ? 'Boss' : ENEMIES[kind].name;
+    return `${name} · Total defeated`;
+  }
+  return goal.description;
+}
+
+function goalRow(goal: Achievement): HTMLElement {
+  const { value, target } = achievementProgress(goal, progress);
+  const format = goal.metric === 'survivalSeconds' ? fmtTime : String;
+  const row = node('article');
+  const label = goalLabel(goal);
+  const bar = node('progress');
+  bar.setAttribute('aria-label', label);
+  bar.max = target;
+  bar.value = value;
+  row.append(node('p', label), bar, node('span', `${format(value)} / ${format(target)}`));
+  return row;
+}
+
+function category(name: string, goals: Achievement[], earned = false): void {
+  if (!goals.length) return;
+  const details = node('details');
+  const heading = node('summary', name);
+  heading.append(node('span', String(goals.length)));
+  details.append(heading);
+  for (const goal of goals) {
+    if (earned) {
+      const row = node('article');
+      row.append(node('strong', goal.title), node('p', goalLabel(goal)));
+      details.append(row);
+    } else {
+      details.append(goalRow(goal));
     }
+  }
+  list.append(details);
+}
 
-    const { unlocked, value, target } = achievementProgress(achievement, progress);
-    const row = node('article');
-    row.classList.toggle('earned', unlocked);
-    const label = node('h4', achievement.title);
-    label.id = `achievement-${achievement.id}`;
-    const description = node('p', achievement.description);
-    const bar = node('progress');
-    bar.setAttribute('aria-labelledby', label.id);
-    bar.max = target;
-    bar.value = value;
-    const format = achievement.metric === 'survivalSeconds' ? fmtTime : String;
-    const count = node('span', unlocked ? 'Unlocked' : `${format(value)} / ${format(target)}`);
-    row.append(label, description, bar, count);
-    section.append(row);
-    if (unlocked) earned += 1;
+button?.addEventListener('click', event => {
+  event.preventDefault();
+  list.replaceChildren();
+  const earned = ACHIEVEMENTS.filter(goal => progress.unlocked.includes(goal.id))
+    .sort((a, b) => progress.unlocked.indexOf(b.id) - progress.unlocked.indexOf(a.id));
+  const pending = ACHIEVEMENTS.filter(goal => goal.metric !== 'dailyWins' && !progress.unlocked.includes(goal.id));
+  summary.textContent = `${earned.length} of ${earned.length + pending.length} earned`;
+
+  // При равном прогрессе отдаём предпочтение целям первого забега.
+  const basics = ['kills', 'survivalSeconds', 'level', 'chests', 'wins'];
+  const candidates = pending.filter(goal =>
+    !pending.some(other => other.metric === goal.metric && other.target < goal.target));
+  const next = candidates.map(goal => ({
+    goal,
+    fraction: achievementProgress(goal, progress).value / goal.target,
+    priority: basics.includes(goal.metric) ? basics.indexOf(goal.metric) : basics.length,
+  })).sort((a, b) => b.fraction - a.fraction || a.priority - b.priority)
+    .slice(0, 3).map(item => item.goal);
+
+  list.append(node('h3', next.length ? 'Next goals' : 'All goals reached'));
+  list.append(...next.map(goalRow));
+  category('Earned', earned, true);
+
+  const remaining = pending.filter(goal => !next.includes(goal));
+  if (remaining.length) list.append(node('h3', 'More goals'));
+  for (const group of new Set(remaining.map(goal => goal.group))) {
+    category(group, remaining.filter(goal => goal.group === group));
   }
 
-  summary.textContent = `${earned} / ${visible.length} unlocked`;
   dialog.showModal();
   list.scrollTop = 0;
 });

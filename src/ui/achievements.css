@@ -1,5 +1,5 @@
 .achievements-dialog {
-  width: min(42rem, calc(100vw - 2rem));
+  width: min(34rem, calc(100vw - 2rem));
   max-height: min(48rem, calc(100dvh - 2rem));
   padding: clamp(.85rem, 3vw, 1.5rem);
   border: 1px solid var(--edge);
@@ -24,12 +24,12 @@
   justify-content: space-between;
 }
 
+.achievements-dialog .snd { min-height: 44px; }
 .achievements-dialog h2,
-.achievements-dialog h4,
 .achievements-dialog p { margin: 0; }
-.achievements-dialog > p { margin: .4rem 0 1rem; }
-.achievements-dialog h3 { margin: 1rem 0 .4rem; color: var(--cyan); }
-.achievements-list section:first-child h3 { margin-top: 0; }
+.achievements-dialog > p { margin: .25rem 0 1rem; color: var(--flame); }
+.achievements-dialog h3 { margin: 1rem 0 .4rem; font-size: 1rem; color: var(--cyan); }
+.achievements-list h3:first-child { margin-top: 0; }
 .achievements-list { overflow: auto; overscroll-behavior: contain; }
 
 .achievements-list article {
@@ -37,17 +37,33 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: .25rem .75rem;
-  padding: .55rem 0;
-  border-top: 1px solid var(--edge);
+  padding: .6rem 0;
 }
 
-.achievements-list article h4,
-.achievements-list article p { grid-column: 1 / -1; }
-.achievements-list article p { color: var(--dim); }
-.achievements-list article span { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.achievements-list > article {
+  padding: .6rem .8rem;
+  margin-bottom: .5rem;
+  border-radius: .5rem;
+  background: var(--panel-glass);
+}
+
+.achievements-list article p,
+.achievements-list article strong { grid-column: 1 / -1; }
+.achievements-list strong { color: var(--flame); }
+.achievements-list strong + p { font-size: .9rem; }
+.achievements-list span { font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--cyan); }
 .achievements-list progress { width: 100%; accent-color: var(--cyan); }
-.achievements-list .earned progress { accent-color: var(--flame); }
-.achievements-list .earned span { color: var(--flame); }
+.achievements-list details { border-top: 1px solid var(--edge); }
+.achievements-list summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: .65rem .25rem;
+  font-weight: 600;
+}
+.achievements-list summary span { float: right; }
+.achievements-list summary::marker { color: var(--flame); }
+.achievements-list summary:hover { background: var(--panel-glass); }
+.achievements-list summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 
 .achievement-toast {
   position: fixed;
