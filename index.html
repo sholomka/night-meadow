@@ -59,11 +59,27 @@
               <h2 class="title">Night Meadow</h2>
               <span>Classic · 1.2</span>
             </div>
-            <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
-            <button type="button" class="snd" id="characterB">Character</button>
+            <button type="button" class="snd" id="characterB">Hero</button>
             <button class="snd" id="settingsB" type="button" aria-haspopup="dialog">Settings</button>
+            <button class="snd" id="moreB" type="button">More</button>
+            <button class="snd" id="shopB" type="button" hidden>Camp</button>
           </div>
-          <div class="world-map" id="worldMap"></div>
+          <div class="pick" id="campaignPick">
+            <div class="sec" id="heroLbl">Choose hero</div>
+            <button type="button" class="snd film-link" id="heroFilm" aria-haspopup="dialog"></button>
+            <div class="hero-roster">
+              <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
+              <svg class="hero-sigil" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+                <circle cx="50" cy="50" r="41" stroke="currentColor" opacity=".55"/>
+                <path d="M50 2 98 50 50 98 2 50Z" stroke="currentColor" opacity=".45"/>
+                <path d="M50 10Q27 20 24 57L13 75 50 91 87 75 76 57Q73 20 50 10Z" fill="#121929" stroke="currentColor"/>
+                <path d="M50 11 34 44 24 56Q28 22 50 11M50 11 66 44 76 56Q72 22 50 11" fill="currentColor" opacity=".38"/>
+                <path d="M50 31Q32 43 29 60L50 81 71 60Q68 43 50 31Z" fill="#050813" stroke="currentColor"/>
+                <path d="m35 50 12 4q-6 7-12-4m30 0-12 4q6 7 12-4M50 16l2 7 5 2-5 2-2 7-2-7-5-2 5-2Z" fill="currentColor"/>
+                <path d="m18 68 32 14 32-14M50 82v9" stroke="currentColor"/>
+              </svg>
+            </div>
+          </div>
           <div class="map-bottom">
             <div class="level-card" id="levelCard" aria-live="polite">
               <div class="lc-place"></div>
@@ -72,19 +88,14 @@
               <div class="lc-best"></div>
               <button class="go" id="startB">Play</button>
             </div>
-            <div class="pick" id="campaignPick">
-              <div class="sec" id="heroLbl">Hero</div>
-              <div class="choices" id="heroes" role="radiogroup" aria-labelledby="heroLbl"></div>
-              <button type="button" class="snd film-link" id="heroFilm" aria-haspopup="dialog"></button>
-              <p class="boosts" id="boosts"></p>
+            <div class="map-heading">
+              <span id="stageLbl">Choose stage</span>
+              <span class="star-total" id="starTotal" title="Stars earned">&#9733; 0 / 36</span>
             </div>
+            <div class="world-map" id="worldMap" role="group" aria-labelledby="stageLbl"></div>
           </div>
+          <p class="boosts" id="boosts"></p>
           <p class="map-hint"><span class="kb">WASD / arrows — run.</span><span class="tc" id="steerHint">Steer the hero with the joystick.</span> <span id="attackHint"></span></p>
-          <div class="menu-actions cinema-links">
-            <button type="button" class="snd film-link" id="watchTrailer" aria-haspopup="dialog">Watch Trailer</button>
-            <button type="button" class="snd" id="cinematics" aria-haspopup="dialog">Cinematics</button>
-            <button class="snd" id="shopB" type="button" hidden>Camp</button>
-          </div>
           <p class="tc iosHint" id="iosHint" hidden>Fullscreen on iPhone: Share → Add to Home Screen, then launch the game from the icon.</p>
         </div>
         <div class="over scroll" id="lvlO">
