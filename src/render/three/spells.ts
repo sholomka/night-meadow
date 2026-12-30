@@ -40,6 +40,13 @@ function fireball(g: Brush, wave: number, short: boolean, arc=false) {
   g.fill();
   disk(g, 3.2, arc ? '#e2ffff' : '#fffde0');
   if (!short) {
+    // Две нити закручиваются вокруг следа и сходятся у ядра.
+    g.beginPath();
+    for (const sign of [-1, 1]) {
+      g.moveTo(-2, sign*3);
+      g.bezierCurveTo(-10, sign*(12+wave*3), -length*.65, -sign*13, -length, wave*3);
+    }
+    stroke(g, arc ? '#b5ffffbb' : '#ffe59baa', 1.15);
     g.fillStyle = arc ? '#65eaff' : '#ffbe50';
     g.fillRect(-length - 4, 4 + wave, 4, 1.4);
     g.fillRect(-length * .8, -7 + wave, 2, 1.5);
@@ -128,7 +135,7 @@ function frost(g: Brush, radius: number, tilt: number, age: number, reduced: boo
 export function drawSpells(
   g: Brush, s: GameState, effects: readonly Effect[],
   x: (v: Vec) => number, y: (v: Vec, up?: number) => number,
-  k: number, reduced: boolean,
+  k: number, reduced: boolean, tails = 32,
 ): void {
   const p = s.player;
   const tilt = Math.abs(y({ x: p.x, y: p.y + 1 }) - y(p)) / k;
@@ -162,11 +169,10 @@ export function drawSpells(
     }
   }
   g.globalAlpha = 1;
-  let tails = 32;
   for (const list of [s.projectiles, s.bossProjectiles]) {
     const danger = list === s.bossProjectiles;
-    const arc = !danger && s.heroId === 'sovereign';
     for (const q of list) {
+      const arc = !danger && (s.heroId === 'sovereign' || ('robot' in q && q.robot!==undefined));
       if (Math.abs(q.x - p.x) > s.view.w / 2 + 64 || Math.abs(q.y - p.y) > s.view.h / 2 + 96) continue;
       g.save();
       g.translate(x(q), y(q, danger ? 13 : 18));

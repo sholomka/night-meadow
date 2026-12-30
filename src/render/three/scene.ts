@@ -39,7 +39,7 @@ import { WorldGPU } from './gpu';
 import { enemyModel } from './cast';
 import { landscape } from './lands';
 import { AdaptiveResolution } from './adaptive';
-import { Crowd, profiles, type Quality } from './quality';
+import { Crowd, renderBudget, type Quality } from './quality';
 
 const sin = .743145, cos = .66913, tau = Math.PI*2;
 type Effect = { event: GameEvent; remaining: number; duration: number };
@@ -71,7 +71,18 @@ export class Scene {
   private heroMotion = new HeroMotion();
   private combat = new CombatEffects();
   private replayGhost = new ReplayGhostView();
-  quality:Quality='3d';
+  private requested:Quality='3d';
+  private coarse=matchMedia('(pointer: coarse)').matches;
+  private budget=renderBudget(this.requested,this.coarse,1);
+  private lastSample=0;
+  get quality() { return this.requested; }
+  set quality(value:Quality) {
+    if(value===this.requested) return;
+    this.requested=value;
+    this.adaptive=new AdaptiveResolution();
+    this.lastSample=0;
+    this.resizeWorld();
+  }
   private gpu:WorldGPU;
   private g:CanvasRenderingContext2D;
   private effects:Effect[]=[];
@@ -108,10 +119,11 @@ export class Scene {
   }
   private resizeWorld() {
     this.lastFrame=-1;
-    const profile=profiles[this.quality];
+    const profile=this.budget=renderBudget(this.quality,this.coarse,this.adaptive.scale);
     const resolution=this.adaptive.scale*Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(this.width*this.height)));
-    this.canvas.width=Math.max(1,Math.round(this.width*resolution));
-    this.canvas.height=Math.max(1,Math.round(this.height*resolution));
+    const w=Math.max(1,Math.round(this.width*resolution)), h=Math.max(1,Math.round(this.height*resolution));
+    if(this.canvas.width!==w) this.canvas.width=w;
+    if(this.canvas.height!==h) this.canvas.height=h;
   }
   resize(w:number,h:number) {
     this.lastFrame=-1;
@@ -145,7 +157,7 @@ export class Scene {
     for (const event of events) {
       if (!this.reduced.matches && event.type==='playerHit') this.heroMotion.hurt();
       if (!this.reduced.matches && event.type==='gameOver') this.heroMotion.fall();
-      this.motion.record(event,this.previous,this.quality);
+      this.motion.record(event,this.previous,this.budget.quality);
       if(event.type==='bossShot'||event.type==='bossImpact') this.slam=1;
       if(event.type==='lightning'||event.type==='frostPulse'||event.type==='ultimate'||event.type==='spell') this.gesture=1;
       const duration=life[event.type as keyof typeof life];
@@ -157,7 +169,7 @@ export class Scene {
   updateEffects(dt:number) {
     this.spells.update(dt);
     if(this.heroMotion.advance(dt)) this.lastFrame=-1;
-    if(this.motion.advance(dt,this.quality)) this.lastFrame=-1;
+    if(this.motion.advance(dt,this.budget.quality)) this.lastFrame=-1;
     this.slam=Math.max(0,this.slam-dt/.42);
     this.gesture=Math.max(0,this.gesture-dt/.35);
     this.effects=this.effects.filter(f=>(f.remaining-=dt)>0);
@@ -218,6 +230,12 @@ export class Scene {
       this.overlay(s,scale,stick,joyRadius);
       return;
     }
+    // На сенсорных устройствах интервал уже передаёт основной цикл.
+    if(!this.coarse && this.quality==='3d-ultra' && s.phase==='playing') {
+      const now=performance.now();
+      if(this.lastSample) this.adapt((now-this.lastSample)/1000);
+      this.lastSample=now;
+    }
     this.lastFrame=t;
     gpu.begin(p.x,p.y,w/2,h/2);
     if (s.story) storyLand(emit,s,terrain(s.story),s.story.used,w/2,h/2);
@@ -232,7 +250,7 @@ export class Scene {
       emit('box',0xffb335,c.x,12,c.y,11,2,8,0,0,0,.4);
       emit('gem',0xffe994,c.x,23+Math.sin(t*3)*3,c.y,4,6,4,t,0,0,1);
     }
-    const profile=profiles[this.quality];
+    const profile=this.budget;
     for(const e of this.crowd.collect(s.enemies,p,w,h,profile.detail)) {
       if(s.story) drawRaider(emit,e,s);
       const recoil=this.motion.recoil(e,p,this.reduced.matches);
@@ -336,7 +354,7 @@ export class Scene {
       emit('orb',magic ? 0x62eaff : 0xffb64c,q.x,18,q.y,4,4,4,0,0,0,1);
       gpu.spell(q.x,q.y,magic ? 'arc' : 'fire',.8,lights);
     }
-    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,this.quality,s.adventure ? s.levelId : undefined,s.story?.zone);
+    gpu.render(s.chapterId,this.reduced.matches?0:t,w/2,h*sin/2,profile,s.adventure ? s.levelId : undefined,s.story?.zone);
     this.overlay(s,scale,stick,joyRadius);
   }
 
@@ -371,7 +389,7 @@ export class Scene {
     if (s.chapterId==='meadow' || s.chapterId==='marsh') {
       // Положение привязано к миру. Запас за краем скрывает перенос частицы.
       const wrap=(v:number,size:number)=>((v%(size+48)+size+48)%(size+48))-24;
-      for (let i=0;i<38;i++) {
+      for (let i=0;i<(this.coarse?18:38);i++) {
         const a=i*13.9+tick*(.55+.13*(i%5));
         const fx=wrap(i*.618034*(w+48)-p.x*k+Math.cos(a)*12,w);
         const fy=wrap(i*.414214*(h+48)-p.y*k*sin+Math.sin(a*1.3)*8,h);
@@ -380,7 +398,7 @@ export class Scene {
         g.globalAlpha=.12+.76*(.5+.5*Math.sin(a*1.9))**2;
         g.drawImage(this.mote,fx-r,fy-r,2*r,2*r);
       }
-    } else for (let i=0;i<(snow?110:46);i++) {
+    } else for (let i=0;i<(snow?110:46)/(this.coarse?2:1);i++) {
       const a=i*73.9+tick;
       g.globalAlpha=.35+.33*Math.sin(a);
       g.fillRect(((i*381.39+Math.cos(a)*8-tick*(snow?27:4))%w+w)%w,((i*97.3+tick*(snow?51:-6))%h+h)%h,1.6,snow?3:1.6);
@@ -397,7 +415,7 @@ export class Scene {
         g.fillStyle=e.elite?'#ffcf51':'#ff6363';g.fillRect(xx,yy,2*r*e.hp/e.maxHp,3);
       }
     }
-    drawSpells(g,s,this.effects,x,y,k,this.reduced.matches);
+    drawSpells(g,s,this.effects,x,y,k,this.reduced.matches,this.budget.tails);
     if(s.story) {
       drawHamlet(g,s,x,y,k,sin,true);
       drawWeather(g,s,w,h,this.reduced.matches);

@@ -142,6 +142,7 @@ uniform highp sampler2D avatarMap;
 uniform highp sampler2DArray terrain;
 uniform sampler2D reflection;
 uniform bool detailed;
+uniform bool ultra;
 uniform float flood;
 uniform bool skinned;
 in vec3 texCoord;
@@ -152,7 +153,7 @@ uniform vec3 mist;
 uniform float time;
 uniform vec4 lamps[6];
 uniform vec3 flameTint;
-uniform vec4 spells[5];
+uniform vec4 spells[6];
 uniform int spellCount;
 uniform bool meadow;
 uniform bool trail;
@@ -407,6 +408,15 @@ void main() {
     float wet=story ? damp : 1.-smoothstep(.51,.68,bank);
     albedo*=1.-wet*.34;
     gloss+=wet*.37;
+    if(ultra) {
+      // Второй масштаб разбивает повтор плиток. По краям влажных впадин блестит роса.
+      vec4 moss=texture(terrain,vec3(vec2(uv.x-uv.y,uv.x+uv.y)/83.,0.));
+      float tuft=grass*smoothstep(.35,.76,moss.a+.28*(cloud-.5));
+      albedo=mix(albedo,albedo*vec3(.85,1.34,.83)+vec3(.05,.06,.012),tuft);
+      vec2 relief=vec2(dFdx(moss.a),-dFdy(moss.a));
+      n=normalize(n+vec3(relief.x,0.,relief.y)*tuft*1.8);
+      gloss+=.26*wet*smoothstep(.52,.75,texel.a);
+    }
     if(water>0.) {
       vec2 wave=uv*vec2(.067,.18);
       wave.y+=.62*sin(uv.x*.082+time*.79)+.23*sin(uv.x*.23-time);
@@ -414,6 +424,10 @@ void main() {
       n=normalize(mix(n,vec3(ripple.x*.27,1.,ripple.y*.36),water));
       albedo=mix(albedo,ground*vec3(.21,.41,.53),water);
       gloss=mix(gloss,.95,water);
+      if(detailed) {
+        float fringe=1.-smoothstep(.0,.027,abs(bank-.49+ripple.x*.034));
+        albedo+=vec3(.17,.31,.32)*fringe*(.55+ripple.y);
+      }
     }
   }
   vec3 sunDir=normalize(vec3(-.65,1.,-.55));
@@ -454,6 +468,19 @@ void main() {
         col+=albedo*vec3(.76,.29,.16)*(wrap*visibility-sun+.19*edge);
         gloss*=.38;
         exponent=18.;
+      }
+    }
+    if(skinned && detailed) {
+      // Холодный кант ткани, отражённая полоса горизонта на металле и свет внутри кристаллов.
+      float layer=texCoord.z;
+      float rim=1.-clamp(dot(viewDir,n),0.,1.);
+      if(layer<.5) {
+        col+=vec3(.13,.21,.35)*rim*rim*(.45+.55*visibility);
+      } else if(layer<1.5) {
+        float band=1.-smoothstep(.0,.22,abs(reflect(-viewDir,n).y-.21));
+        col+=mix(albedo,vec3(1.,.92,.74),.38)*gloss*(.45*band+.23*rim);
+      } else if(abs(layer-7.)<.5) {
+        col+=albedo*(.38*rim+.26*highlight);
       }
     }
     col+=specular*gloss*visibility*pow(highlight,exponent);
@@ -512,7 +539,13 @@ void main() {
               : kind==2 ? vec3(.46,.51,1.) : kind==4 ? vec3(.19,1.,.53) : vec3(1.,.055,.15);
       vec3 l=d*inversesqrt(max(.01,d2));
       float diffuse=max(0.,dot(n,l));
-      float shine=story && skinned ? gloss*pow(max(0.,dot(reflect(-l,n),viewDir)),12.) : 0.;
+      float shine=(story || ultra) && skinned ? gloss*pow(max(0.,dot(reflect(-l,n),viewDir)),12.) : 0.;
+      if(ultra && land && kind!=3) {
+        // Отблеск расходится от источника и затухает между гребнями.
+        float radius=length(d.xz);
+        float crest=fract(radius/24.-time*1.4);
+        col+=hue*.26*source.w*falloff*falloff*smoothstep(.72,1.,crest);
+      }
       col+=hue*source.w*falloff*falloff*((.1+.36*diffuse)*(.62+albedo)+shine);
     }
   }

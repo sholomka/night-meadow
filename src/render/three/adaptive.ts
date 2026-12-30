@@ -7,7 +7,9 @@ export class AdaptiveResolution {
   private fast = 0;
 
   sample(dt:number) {
-    if (dt <= 0 || dt > .2) return false;
+    // Пропускаем паузы, но учитываем серию очень медленных кадров.
+    if (!(dt > 0 && dt <= 1)) return false;
+    dt=Math.min(.2,dt);
     this.elapsed += dt;
     this.frames++;
     if (this.elapsed < 2.5) return false;

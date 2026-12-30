@@ -5,7 +5,7 @@ type Kill = Extract<GameEvent,{type:'enemyKilled'}>;
 type Impact = { dx:number; dz:number; age:number };
 type Fall = Impact & { event:Kill; turn:number };
 export type Motion = { pitch:number; roll:number; lift:number; dissolve:number };
-const limits = { '3d-lite':4, '3d':10, '3d-high':20 };
+const limits = { '3d-lite':4, '3d':10, '3d-high':20, '3d-ultra':24 };
 const recoilTime=.22, fallTime=.56;
 
 function impact(at:Vec, player:Vec):Impact {

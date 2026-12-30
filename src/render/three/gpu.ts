@@ -3,7 +3,7 @@ import { storyPalette } from '../story-guide';
 import { mesh, shapes, type Shape } from './geometry';
 import { vertex, depth, fragment, mirror } from './shaders';
 import { terrainPixels } from './terrain';
-import { profiles, type Quality } from './quality';
+import { renderBudget, type Quality } from './quality';
 import { SkinBuffer } from './skin-buffer';
 import type { ChapterId } from '../../core/campaign';
 
@@ -83,7 +83,7 @@ export class WorldGPU {
   private lamps = new Float32Array(6*4);
   private flameTint = new Float32Array(3);
   private lampCount = 0;
-  private spells=new Float32Array(5*4);
+  private spells=new Float32Array(6*4);
   private spellCount=0;
   private uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   constructor(private gl: GL) {
@@ -114,7 +114,7 @@ export class WorldGPU {
       const names = ['shadowPass','extent','sunExtent','origin','time','lamps[0]','ground','mist','meadow','foliage','timber'];
       names.push('skinned','firstRow','poses','fabrics','avatarMap');
       names.push('spells[0]','spellCount','flameTint');
-      names.push('trail','terrain','reflection','reflected','flood','detailed','shadowOffset','masonry');
+      names.push('trail','terrain','reflection','reflected','flood','ultra','detailed','shadowOffset','masonry');
       this.uniforms.set(program, new Map(names.map(name => [name, gl.getUniformLocation(program, name)])));
     }
     for (const shape of shapes) this.batches[shape]=new Batch(gl,shape);
@@ -199,9 +199,12 @@ export class WorldGPU {
     }
   }
 
-  render(chapter:ChapterId,time:number,width:number,height:number,quality:Quality='3d',level?:LevelId,zone?:Zone) {
+  render(chapter:ChapterId,time:number,width:number,height:number,setting:Quality | ReturnType<typeof renderBudget>='3d',
+    level?:LevelId,zone?:Zone) {
+    const budget=typeof setting==='string' ? renderBudget(setting,false,1) : setting;
+    const {quality}=budget;
     const gl=this.gl, size=this.resolution;
-    if(zone) this.storyLamps(profiles[quality].lights,time);
+    if(zone) this.storyLamps(budget.lights,time);
     this.skins.prepare();
     for (const shape of shapes) {
       const b=this.batches[shape];
@@ -235,6 +238,7 @@ export class WorldGPU {
         gl.uniform1i(loc('trail'),zone==='forest' || zone==='village' ? 1 : 0);
         gl.uniform1i(loc('terrain'),3);
         gl.uniform1i(loc('reflection'),4);
+        gl.uniform1i(loc('ultra'),quality==='3d-ultra'?1:0);
         gl.uniform1i(loc('detailed'),quality==='3d-lite'?0:1);
         gl.uniform1f(loc('flood'),zone ? (['crypt','temple','lair'].includes(zone)?-2:-1) : flood[chapter]);
         gl.uniform1i(loc('fabrics'),1);
@@ -264,7 +268,7 @@ export class WorldGPU {
         gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.count);
         if (shape==='foliage') gl.enable(gl.CULL_FACE);
       }
-      if(!reflected || quality==='3d-high') this.skins.draw(loc,shadows||reflected);
+      if(!reflected || budget.reflectActors) this.skins.draw(loc,shadows||reflected);
     }
     gl.bindVertexArray(null);
   }
