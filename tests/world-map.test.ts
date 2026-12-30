@@ -14,10 +14,10 @@ describe('раскладка карты мира', () => {
   for (const orientation of ['wide', 'tall'] as const) {
     it(`${orientation}: двенадцать узлов, каждый внутри своего региона`, () => {
       const layout = mapLayout(orientation);
-      expect(layout.nodes).toHaveLength(LEVELS.length);
+      expect(layout.nodes).toHaveLength(12);
       LEVELS.forEach((level, k) => {
         const region = layout.regions.find(r => r.id === level.chapterId)!;
-        const p = layout.nodes[k]!;
+        const p = layout.nodes[k % 12]!;
         expect(p.x).toBeGreaterThan(region.x);
         expect(p.x).toBeLessThan(region.x + region.w);
         expect(p.y).toBeGreaterThan(region.y);
@@ -44,6 +44,26 @@ describe('раскладка карты мира', () => {
 });
 
 describe('узлы карты', () => {
+  for (let start = 0; start < LEVELS.length; start += 12) {
+    const page = LEVELS.slice(start, start + 12);
+    it(`страница с ${page[0]!.id}: свои узлы, знаки, туман и звёзды`, () => {
+      const progress = progressOf(Object.fromEntries(LEVELS.slice(0, start + 4).map(l => [l.id, 2])));
+      const selected = page[1]!.id;
+      const layout = mapLayout('tall');
+      const nodes = mapNodes(progress, selected, layout);
+      expect(nodes.map(n => n.id)).toEqual(page.map(l => l.id));
+      expect(nodes[1]).toMatchObject({ selected: true, badge: 'flag' });
+      expect(nodes[3]).toMatchObject({ badge: 'campfire' });
+      expect(nodes[4]).toMatchObject({ current: true, status: 'open', badge: null });
+      expect(regionViews(progress, layout, selected).map(r => [r.state, r.stars])).toEqual([
+        ['freed', 6], ['open', 2], ['hidden', 0], ['hidden', 0],
+      ]);
+      if (start) {
+        expect(levelCard(progress, selected).place).toContain('Eclipse');
+        expect(mapNodes(progress, 'meadow-1', layout).every(n => n.status === 'cleared' && !n.current)).toBe(true);
+      }
+    });
+  }
   it('новая кампания: первый узел текущий, остальные закрыты', () => {
     const nodes = mapNodes(fresh, selectNode(fresh, null), mapLayout('wide'));
     expect(nodes[0]).toMatchObject({ id: 'meadow-1', status: 'open', current: true, selected: true });
@@ -67,7 +87,7 @@ describe('узлы карты', () => {
     expect(regions.map(r => [r.name, r.stars, r.maxStars, r.unlocked])).toEqual([
       ['Meadow', 6, 9, true], ['Marsh', 0, 9, true], ['Ruins', 0, 9, false], ['Frost Peaks', 0, 9, false],
     ]);
-    expect(starTotal(meadowDone)).toEqual({ stars: 6, max: 36 });
+    expect(starTotal(meadowDone)).toEqual({ stars: 6, max: LEVELS.length * 3 });
   });
 });
 
@@ -154,8 +174,9 @@ describe('итоги уровня', () => {
   });
   it('последний уровень кампании ведёт к финалу', () => {
     const before = progressOf(Object.fromEntries(LEVELS.slice(0, -1).map(l => [l.id, 2])));
-    const result = levelResult(before, recordLevel(before, 'peaks-3', 3), 'peaks-3', 3, 0);
-    expect(result).toMatchObject({ next: null, campaignComplete: true, totalStars: 25, maxStars: 36 });
+    const last = LEVELS.at(-1)!.id;
+    const result = levelResult(before, recordLevel(before, last, 3), last, 3, 0);
+    expect(result).toMatchObject({ next: null, campaignComplete: true, totalStars: LEVELS.length * 2 + 1, maxStars: LEVELS.length * 3 });
     expect(nextLabel(result)).toBe('Epilogue');
   });
 });

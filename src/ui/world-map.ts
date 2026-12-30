@@ -7,11 +7,11 @@ import { CHAPTERS, HEROES, type ChapterId, type HeroId } from '../core/campaign'
 import { drawHero } from '../render/hero';
 import { classicDawnGoal } from '../core/systems/endless';
 import {
-  LEVELS, currentLevel, getLevel, isLevelUnlocked, levelsOf, totalStars,
+  LEVELS, currentLevel, getLevel, isLevelUnlocked, totalStars,
   type LevelId, type LevelProgress, type Stage,
 } from '../core/levels';
 import { chapterName, chapterNumber, goalLabel, starString } from './level-text';
-import { isDawn, nodeBadge, regionState, type JourneyPlan, type NodeBadge, type RegionState } from './map-journey';
+import { clearedCount, isDawn, nodeBadge, type JourneyPlan, type NodeBadge, type RegionState } from './map-journey';
 
 // ===== Модель =====
 
@@ -24,7 +24,7 @@ export interface MapLayout {
   width: number;
   height: number;
   regions: RegionRect[];
-  /** Точки узлов в порядке LEVELS. */
+  /** Точки узлов одной страницы в порядке LEVELS. */
   nodes: Point[];
 }
 
@@ -65,6 +65,9 @@ export interface LevelCardView {
 
 const WIDE = { width: 1000, height: 380 };
 const TALL = { width: 400, height: 640 };
+const PER_REGION = 3;
+const PAGE_SIZE = CHAPTERS.length * PER_REGION;
+const pageStart = (id: LevelId) => getLevel(id).stage > PER_REGION ? PAGE_SIZE : 0;
 
 /**
  * Раскладка карты. Широкая: регионы столбцами слева направо, тропа волной.
@@ -77,8 +80,8 @@ export function mapLayout(orientation: MapOrientation): MapLayout {
     return {
       width, height,
       regions: CHAPTERS.map((c, i) => ({ id: c.id, x: i * colW, y: 0, w: colW, h: height })),
-      nodes: LEVELS.map((_, k) => ({
-        x: Math.round(45 + k * (910 / (LEVELS.length - 1))),
+      nodes: Array.from({ length: PAGE_SIZE }, (_, k) => ({
+        x: Math.round(45 + k * (910 / (PAGE_SIZE - 1))),
         y: Math.round(215 + 95 * Math.sin(k * 1.15 + 0.4)),
       })),
     };
@@ -88,9 +91,9 @@ export function mapLayout(orientation: MapOrientation): MapLayout {
   return {
     width, height,
     regions: CHAPTERS.map((c, i) => ({ id: c.id, x: 0, y: i * rowH, w: width, h: rowH })),
-    nodes: LEVELS.map((l, k) => {
-      const row = Math.floor(k / 3);
-      const s = l.stage - 1;
+    nodes: Array.from({ length: PAGE_SIZE }, (_, k) => {
+      const row = Math.floor(k / PER_REGION);
+      const s = k % PER_REGION;
       return {
         x: row % 2 === 0 ? 75 + 125 * s : 325 - 125 * s,
         y: Math.round(row * rowH + rowH / 2 + 22 + (s === 1 ? -30 : 8)),
@@ -107,27 +110,31 @@ export function selectNode(progress: LevelProgress, wanted: LevelId | null | und
 
 export function mapNodes(progress: LevelProgress, selected: LevelId, layout: MapLayout): MapNodeView[] {
   const current = currentLevel(progress);
-  return LEVELS.map((l, k) => {
+  const start = pageStart(selected);
+  return LEVELS.slice(start, start + PAGE_SIZE).map((l, k) => {
     const stars = progress.stars[l.id] ?? 0;
     const status: NodeStatus = stars ? 'cleared' : isLevelUnlocked(progress, l.id) ? 'open' : 'locked';
     return {
       id: l.id, chapterId: l.chapterId, stage: l.stage, boss: l.goal.type === 'boss',
-      status, stars, current: l.id === current, selected: l.id === selected, badge: nodeBadge(progress, k),
+      status, stars, current: l.id === current, selected: l.id === selected, badge: nodeBadge(progress, start + k),
       ...layout.nodes[k]!,
     };
   });
 }
 
-export function regionViews(progress: LevelProgress, layout: MapLayout): RegionView[] {
-  return layout.regions.map(r => {
-    const levels = levelsOf(r.id);
+export function regionViews(progress: LevelProgress, layout: MapLayout, selected = currentLevel(progress)): RegionView[] {
+  const start = pageStart(selected);
+  const cleared = clearedCount(progress);
+  return layout.regions.map((r, i) => {
+    const first = start + i * PER_REGION;
+    const levels = LEVELS.slice(first, first + PER_REGION);
     return {
       ...r,
       name: chapterName(r.id),
       stars: levels.reduce((sum, l) => sum + (progress.stars[l.id] ?? 0), 0),
       maxStars: levels.length * 3,
       unlocked: isLevelUnlocked(progress, levels[0]!.id),
-      state: regionState(progress, r.id),
+      state: cleared < first ? 'hidden' : cleared < first + PER_REGION ? 'open' : 'freed',
     };
   });
 }
@@ -142,7 +149,9 @@ export function levelCard(progress: LevelProgress, id: LevelId): LevelCardView {
   const best = progress.stars[id] ?? 0;
   return {
     id,
-    place: `Chapter ${chapterNumber(level.chapterId)} · ${chapterName(level.chapterId)} — Stage ${level.stage} of 3`,
+    place: level.stage > PER_REGION
+      ? `Eclipse · ${chapterName(level.chapterId)} — Stage ${level.stage} of 6`
+      : `Chapter ${chapterNumber(level.chapterId)} · ${chapterName(level.chapterId)} — Stage ${level.stage} of 3`,
     name: level.name,
     goal: goalLabel(classicDawnGoal(id) ?? level.goal),
     best,
@@ -248,6 +257,19 @@ function freedGroup(r: RegionRect, lighting: boolean): string {
 
 interface JourneyView { plan: JourneyPlan | null; walking: boolean }
 
+/** Индексы пути сквозные, а тропа и эффекты регионов относятся к одной странице. */
+function pageJourney(plan: JourneyPlan | null | undefined, start: number): JourneyPlan | null {
+  if (!plan || plan.to < start || plan.to >= start + PAGE_SIZE) return null;
+  const from = Math.max(0, plan.from - start);
+  const to = plan.to - start;
+  const first = (id: ChapterId) => start + CHAPTERS.findIndex(c => c.id === id) * PER_REGION;
+  return {
+    ...plan, from, to, walk: plan.walk && to > from,
+    revealed: plan.revealed.filter(id => first(id) <= plan.to),
+    freed: plan.freed.filter(id => first(id) + PER_REGION <= plan.to || plan.dawn),
+  };
+}
+
 function mapSvg(layout: MapLayout, regions: RegionView[], nodes: MapNodeView[], journey: JourneyView, dawn: boolean): string {
   const { width, height } = layout;
   const { plan, walking } = journey;
@@ -267,7 +289,8 @@ function mapSvg(layout: MapLayout, regions: RegionView[], nodes: MapNodeView[], 
     : `<line x1="0" y1="${r.y}" x2="${width}" y2="${r.y}" />`).join('');
   const all = trailPath(nodes);
   // Пройденная часть тропы — до текущего узла; пока герой идёт, до узла, откуда он вышел.
-  const reached = walking ? plan!.from : nodes.findIndex(n => n.current);
+  const reached = walking ? plan!.from : nodes.every(n => n.status === 'cleared')
+    ? nodes.length - 1 : nodes.findIndex(n => n.current);
   const done = trailPath(nodes.slice(0, reached + 1));
   const walk = walking ? trailPath(nodes.slice(plan!.from, plan!.to + 1)) : '';
   // Туман: над скрытыми регионами, а над только что открытыми — рассеивается.
@@ -346,8 +369,8 @@ export function renderWorldMap(box: HTMLElement, o: WorldMapOptions): void {
   running.delete(box);
   const layout = mapLayout(o.orientation);
   const nodes = mapNodes(o.progress, o.selected, layout);
-  const regions = regionViews(o.progress, layout);
-  const plan = o.animate === false ? null : o.journey ?? null;
+  const regions = regionViews(o.progress, layout, o.selected);
+  const plan = o.animate === false ? null : pageJourney(o.journey, pageStart(o.selected));
   const walking = !!plan?.walk;
   const dawn = isDawn(o.progress);
   box.dataset.orientation = o.orientation;
