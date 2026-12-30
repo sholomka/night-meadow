@@ -1,0 +1,97 @@
+﻿#campBody .hero-role,
+#campBody .hero-overview p,
+#campBody .sheet-talents p {
+  margin: 6px 0 12px;
+  color: #c1cfd6;
+  font: 14px/1.5 Inter, sans-serif;
+}
+
+#campBody .hero-role { text-align: center; }
+#campBody .hero-details {
+  border-top: 1px solid #91bfc633;
+  margin-top: 10px;
+}
+#campBody .hero-details summary {
+  cursor: pointer;
+  padding: 13px 3px;
+  color: #b6dadd;
+  font: 600 14px/18px Inter, sans-serif;
+}
+#campBody .hero-details summary:hover { color: #fff1c7; }
+#campBody .hero-details small { display: block; margin-top: 6px; }
+#campBody .sheet-nav .hero-details {
+  grid-column: 1/-1;
+  border: none;
+  margin: 0;
+}
+.hero-tools { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+#campBody .hero-tools button { padding: 4px; }
+#campBody .sheet-nav { scroll-margin-top: 74px; }
+#campBody .hero-guide {
+  padding: 18px;
+  border: 1px solid #627d77;
+  border-radius: 12px;
+  background: linear-gradient(125deg,#183838,#111e2a 80%);
+  margin: 10px 0 16px;
+}
+#campBody .hero-guide > small {
+  color: #9ee3d6;
+  font: 700 11px/1.5 Inter, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+#campBody .hero-overview h3,
+#campBody .hero-guide h3 {
+  color: #f7ddb0;
+  margin: 16px 0 4px;
+  font: 700 19px/1.2 Philosopher, Georgia, serif;
+}
+#campBody .hero-guide h3 { margin: 4px 0 12px; font-size: 24px; }
+.hero-steps { display: grid; gap: 8px; }
+#campBody .hero-step,
+#campBody .hero-action {
+  border: 1px solid #4d696e;
+  border-radius: 8px;
+  color: #e2f6ef;
+  background: #0c1821;
+  padding: 12px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+#campBody .hero-step {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 3px 12px;
+}
+.hero-step span { font: 13px/1.45 Inter, sans-serif; }
+.hero-step::after {
+  content: '›';
+  grid-area: 1/2/3;
+  align-self: center;
+  font-size: 24px;
+}
+#campBody .hero-action { width: 100%; font-weight: 700; }
+#campBody .hero-step:first-child,
+#campBody .hero-action { color: #251b13; background: #f1d49e; border-color: #ffe8bc; }
+#campBody :is(.hero-step,.hero-action):hover { filter: brightness(1.1); border-color: #fff5d5; }
+#campBody .hero-tip { padding-left: 12px; border-left: 2px solid #79ccbd; }
+#heroTree .camp-tree { grid-template-columns: minmax(0,1fr); gap: 18px; }
+#heroTree .camp-roots { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#heroTree .camp-roots > :last-child:nth-child(odd) { grid-column: 1/-1; }
+#heroTree .camp-talent { font-size: 14px; }
+#heroTree .camp-talent small { margin: 0; color: #cedae1; }
+#heroTree .camp-talent:disabled { opacity: .8; }
+#heroTree .sec { color: #f1d49e; font-weight: bold; }
+
+@media (max-width:760px) {
+  #campBody .hero-guide { padding: 12px; margin-top: 2px; }
+  #campBody .hero-guide h3 { font-size: 21px; }
+  #campBody .hero-role { font-size: 13px; margin-bottom: 4px; }
+  #campBody .camp-hero { min-width: 0; overflow-wrap: anywhere; }
+  #campBody .camp-portrait { width: min(30vw,120px); }
+  #campBody .hero-details { margin-top: 4px; }
+  #campBody .sheet-nav { scroll-margin-top: 56px; }
+  #campBody .sheet-nav button { padding: 3px; overflow-wrap: anywhere; }
+  #campBody .sheet-talents { margin-top: 4px; }
+}

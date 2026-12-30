@@ -12,13 +12,15 @@ import {
   capstoneProgress, heroLevelXp, heroTalents, talentPoints, type HeroProgress, type TalentBranch, type TalentId,
 } from '../core/hero-progress';
 import { metaUpgradeCost, type MetaProgress, type MetaUpgradeId } from '../core/systems/meta';
-import type { Inventory } from '../core/equipment';
+import { ITEMS, SLOTS, type Inventory } from '../core/equipment';
+import { RUNE_RANKS } from '../core/runes';
 import { createGame } from '../core/game';
 import { ULTIMATES } from '../core/systems/ultimate';
 import { HeroPortrait } from '../render/portrait';
 import { characterStats } from './character-stats';
 import type { Wardrobe } from './inventory';
 import './talent-tree.css';
+import './hero-guide.css';
 import { heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from '../render/hero-tiers';
 
 export interface CampData {
@@ -92,11 +94,12 @@ export class HeroCamp {
   private revealNode: HTMLElement | null = null;
 
   private portrait?: HeroPortrait;
-  private page = 'Inventory';
+  private page = 'Overview';
   constructor(private readonly root: HTMLElement, private readonly handlers: CampHandlers) {
     root.closest('dialog')?.addEventListener('close',()=>this.portrait?.stop());
   }
 
+  openOverview() { this.page = 'Overview'; }
   openInventory() { this.page = 'Inventory'; }
 
   update(data: CampData): void {
@@ -158,7 +161,7 @@ export class HeroCamp {
     const fill = h('i');
     fill.style.width = xp.need ? `${Math.round((100 * xp.into) / xp.need)}%` : '100%';
     bar.append(fill);
-    const xpText = h('small', '', xp.need ? `${xp.into} / ${xp.need} XP to the next level` : 'Maximum level reached');
+    const xpText = h('small', '', xp.need ? `${xp.into} / ${xp.need} hero XP` : 'Maximum level reached');
     const pointsText = h('div', 'camp-points', `Talent points: ${points}`);
     pointsText.id = 'campPoints';
     pointsText.dataset.points = String(points);
@@ -168,7 +171,7 @@ export class HeroCamp {
       knight:'Slows enemies for '+ULTIMATES.knight.frostDuration+'s',
       sovereign:'Pulls enemies toward the center',
     }[heroId];
-    info.append(level,look,bar,xpText,pointsText,h('small','signature',power.name+' · '+power.damage+' damage'),h('small','',effect));
+    info.append(level,bar,xpText,pointsText);
     const head = h('div', 'camp-head');
     const inspect = h('button','inspect-hero');
     inspect.type = 'button';
@@ -185,10 +188,23 @@ export class HeroCamp {
       stats.append(row);
     }
     const profile=h('section','sheet-profile');
-    profile.append(head,h('h3','','Starting stats'),stats);
+    const details = (id: string, label: string) => {
+      const group = h('details', 'hero-details');
+      group.id = id;
+      group.open = !!this.root.querySelector(`#${id}[open]`) && this.root.closest('dialog')?.open === true;
+      group.append(h('summary', '', label));
+      return group;
+    };
+    const attributes = details('heroStats', 'Starting stats, ultimate & appearance');
+    attributes.append(stats,h('small','signature',power.name+' · '+power.damage+' damage'),h('small','',effect),look);
+    profile.append(head,h('p','hero-role',name.description),attributes);
 
     const tree = h('div', 'camp-tree');
     const talents = heroTalents(heroId);
+    // Сначала доступные вершины, затем фирменный талант и базовые улучшения.
+    const available = talents.filter(t => record.talents[t.id] < t.maxLevel && !capstoneProgress(record, t.id)?.locked);
+    const suggested = available.find(t => capstoneProgress(record, t.id))
+      ?? available.find(t => t.id === 'signature') ?? available[0];
     for (const branch of Object.keys(HERO_PROGRESS.branches) as TalentBranch[]) {
       const column = h('div', 'camp-branch');
       const label = HERO_PROGRESS.branches[branch];
@@ -251,45 +267,109 @@ export class HeroCamp {
 
     // Фокус и прокрутка сохраняются между перерисовками, чтобы клавиатурой можно было тратить подряд.
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : null;
-    const scroll = this.root.scrollTop;
+    const scroller = this.root.closest('dialog') ?? this.root;
+    const scroll = scroller.scrollTop;
     const gear=data.inventory && data.wardrobe?.render(data.inventory,current,simulate);
     const talentsPage=h('section','sheet-talents');
-    talentsPage.append(tree,reset);
-    const pages = new Map([['Talents',talentsPage],['Shop',shop]]);
+    const pointHint = xp.need
+      ? `Earn ${xp.need - xp.into} more hero XP with ${name.name} for another point.`
+      : 'Maximum level. Reset talents to reassign your points.';
+    const ready = points > 0 && suggested;
+    const guide = h('div', 'hero-guide');
+    guide.append(h('small', '', `${name.name} · ${points} free ${points === 1 ? 'point' : 'points'}`));
+    if (ready) {
+      const rank = record.talents[ready.id] + 1;
+      guide.append(h('h3', '', `Recommended · ${ready.name}`), h('p', '', ready.description));
+      const learn = h('button', 'hero-action', `Spend 1 point · ${ready.name} rank ${rank}`);
+      learn.type = 'button';
+      learn.dataset.learn = ready.id;
+      learn.onclick = () => this.handlers.onSpendTalent(heroId, ready.id);
+      guide.append(learn);
+    } else {
+      guide.append(h('h3', '', points ? 'All talents mastered' : 'No free points'), h('p', '', pointHint));
+    }
+    const all = details('heroTree', 'All talents & reset');
+    all.append(h('p', '', 'Select a talent to spend 1 point. Reset returns all points to this hero.'),tree,reset);
+    talentsPage.append(guide,all);
+    const overview = h('section', 'hero-overview');
+    const pages = new Map([['Overview',overview],['Talents',talentsPage],['Shop',shop]]);
     pages.set('Runes',runeTree(heroId,xp.level));
     if(gear) pages.set('Inventory',gear);
     if(data.saveForge && data.inventory) pages.set('Forge',forgePanel({
       hero:heroId, inventory:data.inventory, gold:meta.gold, save:data.saveForge,
     }));
     pages.set('Legacy',legacyPanel(!!data.completed));
-    if(!pages.has(this.page)) this.page='Talents';
+    if(!pages.has(this.page)) this.page='Overview';
     const pane=h('div','sheet-pane');
     const nav=h('nav','sheet-nav');
-    nav.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
+    nav.setAttribute('aria-label', 'Character');
+    const more = details('heroMore', pages.has('Forge') ? 'Runes, forge, shop & legacy' : 'Runes, shop & legacy');
+    const tools = h('div', 'hero-tools');
+    more.append(tools);
     const select=(key:string)=>{
       this.page=key;
+      more.open = !!tools.querySelector(`[data-page="${key}"]`);
       for(const [id,body] of pages) body.hidden=id!==key;
       for(const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.page===key));
     };
-    for(const key of ['Inventory','Talents','Runes','Forge','Shop','Legacy']) {
+    const visit = (key: string) => {
+      select(key);
+      nav.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+      nav.scrollIntoView({block:'start'});
+    };
+    for(const key of ['Overview','Talents','Inventory','Runes','Forge','Shop','Legacy']) {
       if(!pages.has(key)) continue;
       const button=h('button','',key==='Talents' && points ? key+' · '+points : key);
       button.type='button';
       button.dataset.page=key;
-      button.addEventListener('click',()=>{
-        select(key);
-        if(matchMedia('(max-width:760px)').matches) nav.scrollIntoView({block:'start'});
+      button.addEventListener('click',()=>visit(key));
+      (['Overview','Talents','Inventory'].includes(key) ? nav : tools).append(button);
+    }
+    nav.append(more);
+
+    const steps = h('div', 'hero-steps');
+    const suggest = (page: string, title: string, hint: string, onVisit?: () => void) => {
+      const link = h('button', 'hero-step');
+      link.type = 'button';
+      link.append(h('b', '', title), h('span', '', hint));
+      link.onclick = () => {
+        visit(page);
+        onVisit?.();
+      };
+      steps.append(link);
+    };
+    if (ready) suggest('Talents', `Learn ${ready.name} · 1 point`, ready.description);
+    const inv = data.inventory;
+    const item = inv && ITEMS.find(i => inv.owned.includes(i.id) && !inv.equipped[heroId][i.slot]);
+    if (gear && item) {
+      suggest('Inventory', `Equip ${item.name}`, `Empty ${item.slot} slot · ${item.description}`, () => {
+        gear.querySelector<HTMLButtonElement>(`[data-slot="${item.slot}"]`)?.click();
+        gear.querySelector<HTMLButtonElement>(`[data-preview="${item.id}"]`)?.click();
       });
-      nav.append(button);
+    }
+    const upgrade = (['heart','speed'] as const).find(id => metaUpgradeLabel(meta,id).affordable);
+    if (upgrade) suggest('Shop', 'Upgrade all heroes', metaUpgradeLabel(meta,upgrade).text);
+    if (!steps.childElementCount) {
+      const count = RUNE_RANKS.filter(rank => rank <= xp.level).length;
+      suggest('Runes', 'Choose spell runes', `${count} of ${RUNE_RANKS.length} spells unlocked for runes · Switch for free`);
+    }
+    const summary = h('div','hero-guide');
+    summary.append(h('small','','Next steps'), h('h3','',`Prepare ${name.name}`), steps);
+    overview.append(summary);
+    if (!points && xp.need) overview.append(h('p','hero-tip',pointHint));
+    if (gear) {
+      overview.append(h('h3','',`Equipped · ${current.equipment.length} / ${SLOTS.length}`),
+        h('p','',current.equipment.map(i=>i.name).join(' · ') || 'Open chests during a run to find gear.'));
     }
     select(this.page);
     pane.append(nav,...pages.values());
     this.root.replaceChildren(header,tabs,profile,pane);
     if(open) this.portrait?.show(current,tier.index);
-    this.root.scrollTop = scroll;
+    scroller.scrollTop = scroll;
     const key = focused?.talent ? `[data-talent="${focused.talent}"]` : focused?.meta ? `[data-meta="${focused.meta}"]` : null;
     const next = key ? this.root.querySelector<HTMLButtonElement>(key) : null;
-    if (next && !next.disabled) next.focus();
+    if (next && !next.disabled) next.focus({preventScroll:true});
+    if (focused?.learn) all.querySelector('summary')?.focus({preventScroll:true});
   }
 
   /**
