@@ -38,7 +38,7 @@ try {
     verify(game.phase==='dead','Ожидалось поражение');
     const recap=document.querySelector('#deathRecap')!;
     verify(recap.checkVisibility() && recap.textContent!.includes('Grave Golem') && recap.textContent!.includes('Close contact'),'Нет причины смерти');
-    verify(recap.textContent!.includes('Lantern Village · start of the level'),'Неверная точка повтора без сохранения');
+    verify(recap.textContent!.includes('First Night · start of the level'),'Неверная точка повтора без сохранения');
     click('#lootGuide button');
     verify(!!document.querySelector('.gear-guide'),'Нет обучения при первой примерке');
     verify(!!document.querySelector('[data-preview="'+id+'"][aria-pressed=true]'),'Первая находка не выбрана');

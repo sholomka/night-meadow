@@ -1,9 +1,6 @@
 import '../../src/main';
-import { route } from '../../src/core/adventure';
-import { HERO_PROGRESS_KEY, parseHeroProgress } from '../../src/core/hero-progress';
-import { RUN_LENGTH, WAYPOINT_XP } from '../../src/core/config';
+import { RUN_LENGTH } from '../../src/core/config';
 import { LEVEL_PROGRESS_KEY, LEVELS } from '../../src/core/levels';
-import { spawnEnemy } from '../../src/core/systems/spawning';
 import { game } from './upgrade-cards-fixture';
 import { reportBrowserResult } from './report-result';
 
@@ -77,10 +74,7 @@ try {
     check(game.heroId === 'sovereign' && $('#introO .intro-hero-name').textContent === 'AI Sovereign',
       'Заставка и игра используют выбранного героя');
     await reportBrowserResult();
-  } else if (location.search.includes('endless')) {
-    const mode = $('#playMode') as HTMLSelectElement;
-    mode.value = 'classic';
-    mode.dispatchEvent(new Event('change'));
+  } else if (location.search.includes('dawn')) {
     button('#startB').click();
     await play('meadow-1', true);
     check(game.objective.target === RUN_LENGTH, 'Classic начинается с цели 10:00');
@@ -88,26 +82,9 @@ try {
     game.spawnTimer = game.swarm.nextAt = Infinity;
     game.time = RUN_LENGTH;
     check(await until(() => isOn('#wonO'), 1500), 'Рассвет открывает экран победы');
-    button('#continueNightB').click();
-    check(await until(() => !isOn('#wonO'), 1500), 'Продолжение закрывает экран победы');
-    check($('#nightII').textContent === 'Night II' && game.phase === 'playing', 'HUD показывает вторую ночь');
-    game.time = game.endless!.startedAt + 17;
-    game.player.hp = 1;
-    spawnEnemy(game, 'bat', game.player);
-    check(await until(() => isOn('#deadO'), 1500), 'Гибель завершает вторую ночь');
-    check($('#sum').textContent?.includes('Night II: 0:17 · Best: 0:17') === true, 'Итоги показывают время Night II');
-    const recap = $('#deathRecap');
-    check(recap.textContent?.includes('Night Bat') === true && recap.textContent.includes('first night'), 'Разбор называет убийцу и начало первой ночи');
-    check(Number(localStorage.getItem('night-meadow-endless-best')) >= 17, 'Рекорд сохраняется');
-    button('#menuB').click();
-    button('#dailyB').click();
-    check(!document.getElementById('nightII'), 'Новый забег очищает метку Night II');
-    $('#introO').dispatchEvent(new PointerEvent('pointerdown'));
-    game.gems = [];
-    game.time = game.objective.target;
-    check(await until(() => isOn('#deadO'), 1500), 'Daily заканчивается привычным экраном итогов');
-    check($('#deathRecap').hidden, 'После дожитого Daily нет разбора смерти');
-    check(!document.getElementById('continueNightB'), 'Daily не предлагает продолжение');
+    check(!document.getElementById('continueNightB'), 'Unexpected Endless action');
+    button('#againWonB').click();
+    check(!!game.magic && !game.story && !game.adventure && game.time === 0, 'Replay lost Classic magic');
     await reportBrowserResult();
   } else if (location.search.includes('legacy')) {
     if (!sessionStorage.getItem('legacy-seeded')) {
@@ -159,13 +136,7 @@ try {
     // Новая кампания: открыт только первый уровень.
     check(node('marsh-1').disabled && node('meadow-2').disabled, 'Дальние уровни закрыты');
     check(node('meadow-1').classList.contains('current'), 'Герой стоит на первом уровне');
-    const mode = $('#playMode') as HTMLSelectElement;
-    check($('#levelCard .lc-goal').textContent?.includes('Thorn Stag') === true, 'Карточка показывает босса маршрута');
-    mode.value = 'classic';
-    mode.dispatchEvent(new Event('change'));
     check($('#levelCard .lc-goal').textContent === 'Survive 10:00', 'Карточка показывает время до рассвета в Classic');
-    mode.value = 'adventure';
-    mode.dispatchEvent(new Event('change'));
     check($('#starTotal').textContent === '★ 0 / 36', 'Счёт звёзд пуст');
     check(document.querySelectorAll('#worldMap .wm-region[data-state="hidden"]').length === 3, 'Три неоткрытые локации скрыты туманом');
     check(document.querySelectorAll('#worldMap .wm-fog').length === 3, 'Над неоткрытыми локациями лежит туман');
@@ -179,15 +150,6 @@ try {
     await frame();
     await frame();
     check(game.time > 0, 'После заставки уровень идёт');
-    const first = route(game.levelId)[0]!;
-    game.player.x = first.x;
-    game.player.y = first.y;
-    game.adventure!.progress = first.target - .001;
-    check(await until(() => game.phase === 'levelUp', 1500), 'Нет награды у фонаря');
-    check($('#loot').textContent?.includes(route(game.levelId)[1]!.name) === true, 'Нет имени следующей цели');
-    check(parseHeroProgress(localStorage.getItem(HERO_PROGRESS_KEY))[game.heroId].xp === WAYPOINT_XP, 'Опыт за цель не сохранён');
-    button('#cards .card').click();
-    await frame();
     for (const [time, label] of [[35, 'Rush in'], [45, 'Enemy rush'], [60, 'Regroup']] as const) {
       game.time = time;
       await frame();

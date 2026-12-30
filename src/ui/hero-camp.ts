@@ -22,7 +22,6 @@ import './talent-tree.css';
 import { heroTier, newLookText, nextHeroTier, tierReached, type HeroTier } from '../render/hero-tiers';
 
 export interface CampData {
-  story?: boolean;
   completed?: boolean;
   saveForge?:(inventory:Inventory,gold:number)=>void;
   inventory?: Inventory;
@@ -134,7 +133,7 @@ export class HeroCamp {
     }
 
     const simulate=(inventory?:Inventory)=>{
-      const s=createGame({story:data.story, heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
+      const s=createGame({classicMagic:true, heroId, heroProgress:heroes, campaign, meta, inventory, seed:1});
       applyForge(s);
       return s;
     };

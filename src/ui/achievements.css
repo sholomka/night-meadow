@@ -57,6 +57,11 @@
   pointer-events: none;
 }
 
+body:has(#spellbar:not([hidden])) .achievement-toast {
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  font-size: 13px;
+}
+
 .achievement-toast:not(:empty) {
   padding: .55rem .85rem;
   color: var(--ink);

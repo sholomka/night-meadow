@@ -83,7 +83,7 @@ export function mountTalents(read: () => MetaProgress, write: (next: MetaProgres
       tree.append(column);
     }
 
-    form.replaceChildren(header, h('p', '', 'Permanent boons bought with run gold. They do not apply to the Daily Challenge.'), tree);
+    form.replaceChildren(header, h('p', '', 'Permanent boons bought with run gold.'), tree);
     // Фокус остаётся внутри диалога, даже если купленная кнопка стала недоступной.
     const same = focus ? form.querySelector<HTMLButtonElement>(`[data-talent="${focus}"]:not(:disabled)`) : null;
     if (focus) (same ?? done).focus();

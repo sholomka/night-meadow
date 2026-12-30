@@ -34,7 +34,7 @@ const button = node('button', 'Achievements');
 button.type = 'button';
 button.className = 'snd';
 button.setAttribute('aria-haspopup', 'dialog');
-document.getElementById('dailyB')?.after(button);
+document.getElementById('cinematics')?.after(button);
 
 const dialog = node('dialog');
 dialog.className = 'achievements-dialog';
@@ -78,7 +78,8 @@ button.addEventListener('click', () => {
   let earned = 0;
   list.replaceChildren();
 
-  for (const achievement of ACHIEVEMENTS) {
+  const visible = ACHIEVEMENTS.filter(a => a.metric !== 'dailyWins' || progress.unlocked.includes(a.id));
+  for (const achievement of visible) {
     if (group !== achievement.group) {
       group = achievement.group;
       section = node('section');
@@ -103,7 +104,7 @@ button.addEventListener('click', () => {
     if (unlocked) earned += 1;
   }
 
-  summary.textContent = `${earned} / ${ACHIEVEMENTS.length} unlocked`;
+  summary.textContent = `${earned} / ${visible.length} unlocked`;
   dialog.showModal();
   list.scrollTop = 0;
 });

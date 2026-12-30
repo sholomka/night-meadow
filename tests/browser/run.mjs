@@ -57,7 +57,7 @@ const server = await createServer({
       if (originalUrl?.includes('cinema-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/cinema.ts'},injectTo:'body'}];
       if (path === '/tests/browser/scene.html' || path === '/tests/browser/crowd.html') return;
       if (path === '/tests/browser/hero-contrast.html' || path === '/tests/browser/boss.html' || path === '/tests/browser/meadow.html' || path === '/tests/browser/music.html' || path === '/tests/browser/heroes.html' || path === '/tests/browser/hero-look.html') return;
-      if (originalUrl?.includes('story-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/story.ts'},injectTo:'body'}];
+      if (originalUrl?.includes('classic-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/classic.ts'},injectTo:'body'}];
       if (originalUrl?.includes('loot-test')) return [{tag:'script',attrs:{type:'module',src:'/tests/browser/loot.ts'},injectTo:'body'}];
       return [{ tag: 'script', attrs: { type: 'module', src: originalUrl?.includes('camp-test') ? '/tests/browser/camp.ts' : originalUrl?.includes('campaign-test') ? '/tests/browser/campaign.ts' : '/tests/browser/upgrade-cards.ts' }, injectTo: 'body' }];
     },
@@ -69,9 +69,9 @@ const scenarios = [
     flags: ['--window-size=390,790', '--enable-unsafe-swiftshader'], timeout: 60000 })),
   { path: '/?cinema-test', name: 'Cinematics', flags: ['--window-size=390,790'] },
   // В CI SwiftShader дважды загружает 3D-сцену при восстановлении из контрольной точки.
-  { path: '/?story-test', name: 'Переход из деревни в лес и сохранение навыка', timeout: 90_000, flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
+  { path: '/?classic-test', name: 'Classic magic and old save', timeout: 90_000, flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
   { path: '/?loot-test', name: 'Сундук, поражение, экипировка и новый забег', flags: ['--window-size=390,790','--enable-unsafe-swiftshader'] },
-  { path: '/tests/browser/crowd.html', name: 'WebGL 2: 600 врагов и три режима детализации', flags: ['--enable-unsafe-swiftshader'] },
+  { path: '/tests/browser/crowd.html', name: 'WebGL 2: 600 enemies, four quality profiles', flags: ['--enable-unsafe-swiftshader'] },
   { path: '/tests/browser/scene.html', name: 'WebGL 2: четыре локации и герои', flags: ['--enable-unsafe-swiftshader'] },
   { path: '/?campaign-test=sovereign', name: 'AI Sovereign на первой карте', flags: ['--window-size=390,790'] },
   { path: '/?campaign-test=legacy', name: 'Победа до кампании открывает вторую главу', flags: [] },
@@ -80,7 +80,7 @@ const scenarios = [
   { path: '/tests/browser/hero-look.html', name: 'Лагерь: новая ступень облика вспыхивает надписью New look', flags: [] },
   { path: '/?campaign-test', name: 'Карта мира, заставки, итоги уровня и сохранение прогресса', flags: [] },
   { path: '/?campaign-test=finale', name: 'Последний уровень ведёт к финалу кампании', flags: [] },
-  { path: '/?campaign-test=endless', name: 'Вторая ночь: переход, гибель, рекорд и завершение Daily', flags: [] },
+  { path: '/?campaign-test=dawn', name: 'Classic dawn and replay', flags: [] },
   { path: '/', name: 'Два повышения уровня подряд', flags: [] },
   { path: '/tests/browser/music.html', name: 'Музыка локаций: темы звучат, различаются и сменяются плавно', flags: [] },
   {

@@ -24,6 +24,11 @@ try {
   } else {
     check(stick.value === 'floating' && stick.options.length === 4, 'Missing floating default');
     check((el('graphics') as HTMLSelectElement).value === (location.search.endsWith('2d') ? '2d' : '3d-high'), 'Graphics default or preference lost');
+    if (!location.search.endsWith('2d')) {
+      const graphics = el('graphics') as HTMLSelectElement;
+      choose(graphics, '3d-ultra');
+      check(graphics.value === '3d-ultra' && localStorage.getItem('night-meadow-graphics') === '3d-ultra', 'Ultra selection lost');
+    }
     choose(stick, 'adaptive');
     check(el('world3d').hidden === location.search.endsWith('2d'), 'Unexpected renderer');
     function blocked(target: Element, type = 'touchstart') {

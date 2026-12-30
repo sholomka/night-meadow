@@ -130,7 +130,7 @@ jobs:
           app="$RUNNER_TEMP/Game.xcarchive/Products/Applications/App.app"
           codesign --verify --deep --strict "$app"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.sholomka.nightmeadow
-          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.1
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.2
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Game.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export"
       - name: Upload to App Store Connect for TestFlight

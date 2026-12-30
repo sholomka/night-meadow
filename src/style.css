@@ -482,8 +482,7 @@ h1 .shiver { animation: shiver 6s steps(1, end) infinite, flicker 5s ease-in-out
 }
 /* ===== Карта мира, заставки уровней, итоги уровня ===== */
 /* Строки по содержимому: карта с overflow: hidden иначе сжимается до высоты оверлея. */
-#startO :is(#playMode, #continueStory, #restartStory, #dailyB, #ghostB, #shopB),
-#wonO #continueNightB { display: none; }
+#startO #shopB { display: none; }
 #startO {
   --dim: #adb9c7;
   --edge: #38485b;

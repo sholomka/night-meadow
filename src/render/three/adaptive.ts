@@ -15,9 +15,9 @@ export class AdaptiveResolution {
     if (this.elapsed < 2.5) return false;
     const fps = this.frames / this.elapsed;
     this.frames = this.elapsed = 0;
-    this.fast = fps >= 53 ? this.fast+1 : 0;
+    this.fast = fps >= 57 ? this.fast+1 : 0;
     const old = this.scale;
-    if (fps < 32) this.scale = Math.max(.7,old-.15);
+    if (fps < 48) this.scale = Math.max(.7,old-.15);
     else if (this.fast >= 3) {
       this.scale = Math.min(1,old+.15);
       this.fast = 0;

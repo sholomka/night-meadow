@@ -8,10 +8,11 @@ it('caps Ultra on touch screens and skips the reflected skin pass', () => {
   const desktop=renderBudget('3d-ultra',false,1);
   const mobile=renderBudget('3d-ultra',true,1);
   expect(desktop).toMatchObject({ ...profiles['3d-ultra'], reflectActors:true });
-  expect(mobile).toMatchObject({ pixels:1_600_000, dpr:2, detail:72, lights:4, reflectActors:false });
+  expect(mobile).toMatchObject({ pixels:2_700_000, dpr:2.5, detail:96, lights:5, reflectActors:false });
   for(const key of ['pixels','dpr','detail','lights'] as const) {
     expect(desktop[key]).toBeGreaterThan(profiles['3d-high'][key]);
-    expect(mobile[key]).toBeLessThan(desktop[key]);
+    expect(mobile[key]).toBeGreaterThan(renderBudget('3d-high',true,1)[key]);
+    expect(mobile[key]).toBeLessThanOrEqual(desktop[key]);
   }
 });
 
@@ -22,7 +23,7 @@ it('sheds expensive passes under sustained pressure and restores Ultra gradually
     return renderBudget('3d-ultra',false,adaptive.scale);
   };
   expect(run(20,3).quality).toBe('3d-high');
-  expect(renderBudget('3d-ultra',true,adaptive.scale).quality).toBe('3d');
+  expect(renderBudget('3d-ultra',true,adaptive.scale).quality).toBe('3d-high');
   expect(run(20,3)).toMatchObject({quality:'3d-lite',reflectActors:false,lights:1,tails:8});
   expect(run(60,4).quality).toBe('3d-lite');
   expect(run(60,14).quality).toBe('3d-ultra');

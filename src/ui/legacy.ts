@@ -80,14 +80,16 @@ export function legacyPanel(completed: boolean): HTMLElement {
     }
     root.append(section);
   }
+  if (!data.relics.length) return root;
   const hunt = node('section');
-  hunt.append(node('h3', 'Secret duels'),
-    node('small', 'In Story, open the cache, step back a dash length and catch it in your ultimate.'));
+  hunt.append(node('h3', 'Legacy relics'),
+    node('small', 'Previously earned relics remain active.'));
   for (const secret of secrets) {
     const row = node('div');
     const earned = data.relics.includes(secret.relic);
-    row.classList.toggle('earned', earned);
-    row.append(node('span', cacheFor(secret).name), node('strong', earned ? 'Earned' : 'Unclaimed'),
+    if (!earned) continue;
+    row.classList.add('earned');
+    row.append(node('span', cacheFor(secret).name), node('strong', 'Earned'),
       node('small', `${secret.name} · ${secret.relic} grants permanent ${secret.reward.label}`));
     hunt.append(row);
   }

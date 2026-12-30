@@ -11,8 +11,8 @@ export type Quality = keyof typeof profiles;
 const mobile = {
   '3d-lite': profiles['3d-lite'],
   '3d': { pixels:850_000, dpr:1.4, detail:32, lights:2 },
-  '3d-high': { pixels:1_150_000, dpr:1.65, detail:48, lights:3 },
-  '3d-ultra': { pixels:1_600_000, dpr:2, detail:72, lights:4 },
+  '3d-high': { pixels:1_600_000, dpr:2, detail:48, lights:3 },
+  '3d-ultra': { pixels:2_700_000, dpr:2.5, detail:96, lights:5 },
 };
 
 // Разрешение уменьшаем от исходного бюджета, чтобы не применять снижение дважды.
@@ -20,7 +20,7 @@ export function renderBudget(requested:Quality, coarse:boolean, scale:number) {
   const table=coarse ? mobile : profiles;
   const base=table[requested];
   const quality=scale<.8 ? '3d-lite' :
-    scale<1 && requested!=='3d-lite' ? (requested==='3d-ultra' && !coarse ? '3d-high' : '3d') : requested;
+    scale<1 && requested!=='3d-lite' ? (requested==='3d-ultra' ? '3d-high' : '3d') : requested;
   const {detail,lights}=table[quality];
   return { quality, pixels:base.pixels, dpr:base.dpr, detail, lights,
     reflectActors:!coarse && (quality==='3d-high'||quality==='3d-ultra'),

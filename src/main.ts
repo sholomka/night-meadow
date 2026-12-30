@@ -10,8 +10,6 @@ import './style.css';
 import './spellbar.css';
 import './mobile.css';
 import './runes.css';
-import { hamletAction } from './core/hamlet';
-import { Arrival } from './ui/arrival';
 import { applyRunes } from './ui/runes';
 import { beginLegacy, trackLegacy } from './ui/legacy';
 import { applyForge, gather } from './ui/forge';
@@ -20,12 +18,10 @@ import './forge.css';
 import { spellsFor, spellCost } from './core/systems/magic';
 import { Spellbar } from './ui/spellbar';
 import { ULTIMATES } from './core/systems/ultimate';
-import { CAMPAIGN_HP_PER_CHAPTER, DAILY_STEP, ENEMIES, wavePace } from './core/config';
-import { createDailyGame, dailyChallenge } from './core/daily';
-import { encodeReplay } from './core/systems/replay';
+import { CAMPAIGN_HP_PER_CHAPTER, ENEMIES, wavePace } from './core/config';
 import { buyMetaUpgrade, goldForRun, parseMetaProgress } from './core/systems/meta';
 import {
-  awardWaypoint, heroLevel, awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
+  awardHeroXp, heroAwardLines, heroLevelUpNotice, HERO_PROGRESS_KEY, parseHeroProgress, resetTalents,
   serializeHeroProgress, spendTalent, talentPoints, type HeroAward,
 } from './core/hero-progress';
 import { HeroCamp } from './ui/hero-camp';
@@ -42,16 +38,9 @@ import { InputController } from './input/input';
 import { ITEMS, awardItem, equip, parseInventory } from './core/equipment';
 import { gearArt } from './ui/gear-art';
 import { Wardrobe } from './ui/inventory';
-import { AttackControl } from './input/attack';
-import { UltimateButton } from './ui/ultimate-button';
 import { Renderer } from './render/renderer';
 import { Scene } from './render/three/scene';
 import { profiles, type Quality } from './render/three/quality';
-import { journey, storyBrief, nearby, nextSite, verbs } from './core/story';
-import { storyProgress, storyGoal, storyEvent } from './ui/story-progress';
-import { area } from './core/areas';
-import { route } from './core/adventure';
-import { sentinel } from './core/systems/encounters';
 import { showDeathRecap } from './ui/death-recap';
 import { showBanner, hideBanner } from './ui/banner';
 import { announceWeather } from './ui/weather-banner';
@@ -77,9 +66,8 @@ import { browserFullscreenAvailable } from './ui/fullscreen';
 import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
-import { recordDailyBest } from './ui/daily-best';
-import { dailyGhostLog, mountGhostToggle } from './ui/daily-ghost';
-import { finishEndlessUi, prepareEndlessUi } from './ui/endless';
+import { classicDawnGoal, enableDawnRun } from './core/systems/endless';
+import { goalLabel } from './ui/level-text';
 import { beginAchievements, trackAchievements } from './ui/achievements';
 import { mountTalents } from './ui/talents';
 
@@ -95,46 +83,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 void preloadHeroes();
 
 const view = $('view');
-const autoButton = $<HTMLButtonElement>('autoFire');
-const fireKey = 'night-meadow-auto-fire';
-let automatic = false;
-try { automatic = localStorage.getItem(fireKey)==='on'; } catch { /* Только текущая сессия. */ }
-function displayFireMode() {
-  autoButton.setAttribute('aria-pressed',String(automatic));
-  autoButton.querySelector('span')!.textContent=automatic?'On':'Off';
-}
-displayFireMode();
-autoButton.onclick=()=>{
-  automatic=!automatic;
-  displayFireMode();
-  try { localStorage.setItem(fireKey,automatic?'on':'off'); } catch { /* Только текущая сессия. */ }
-};
-const conversation = $<HTMLDialogElement>('conversation');
-function resumeStory() {
-  input.clear();
-  attack.clear();
-  conversation.close();
-}
-conversation.querySelector('button')!.onclick=resumeStory;
-conversation.oncancel=e=>{ e.preventDefault(); resumeStory(); };
-function speak(name:string,text:string) {
-  input.clear();
-  attack.clear();
-  hideBanner();
-  $('speaker').textContent=name;
-  $('speech').textContent=text.startsWith(name+' · ')?text.slice(name.length+3):text;
-  conversation.showModal();
-}
-const arrival = new Arrival(view);
-const action = $<HTMLButtonElement>('storyAction');
-const dodge = $<HTMLButtonElement>('dodge');
-let interact = false, dash = false;
-action.onclick = () => { interact = true; };
-dodge.onclick = () => { dash = true; };
-
 let requested:number|undefined;
 const spellbar = new Spellbar($('spellbar'), slot => { requested = slot; });
-const ultimate = new UltimateButton($<HTMLButtonElement>('ultimate'));
 const surface = $<HTMLCanvasElement>('c');
 const world = $<HTMLCanvasElement>('world3d');
 const graphics = $<HTMLSelectElement>('graphics');
@@ -167,8 +117,7 @@ function chooseRenderer() {
   return classic ??= new Renderer(surface);
 }
 let renderer = chooseRenderer();
-const attack = new AttackControl(view,$<HTMLButtonElement>('attack'));
-const input = new InputController(view, () => !!state?.story);
+const input = new InputController(view, () => false);
 const overlays = {
   start: $('startO'), levelUp: $('lvlO'), dead: $('deadO'), won: $('wonO'), pause: $('pauseO'),
   intro: $('introO'), end: $('endO'),
@@ -311,7 +260,6 @@ function collectItem(s:GameState, source:'chest'|'clear'|'boss') {
   const {item,gold} = reward;
   const first = inventory.owned.length===0;
   inventory = reward.inventory;
-  if (s.story) s.ownedGear = inventory.owned;
   if (gold) {
     salvage += gold;
     meta = {...meta, gold:meta.gold+gold};
@@ -382,7 +330,7 @@ function updateShop(): void {
   const heroId = heroForLevel(selectedLevel);
   const points = talentPoints(heroProgress[heroId]);
   shopButton.textContent = `Camp · ${meta.gold} gold${points ? ` · ${points} talent point${points === 1 ? '' : 's'}` : ''}`;
-  heroCamp.update({ completed:clearedCampaign(),saveForge,story:playMode.value === 'story' && !!journey(selectedLevel), heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
+  heroCamp.update({ completed:clearedCampaign(),saveForge,heroes: heroProgress, meta, campaign, heroId, inventory, wardrobe });
   if(firstGear) {
     const note = document.createElement('div');
     note.className='gear-guide';
@@ -434,7 +382,7 @@ for (const id of ['playSettings', 'pauseSettings']) {
   const button = $(id);
   button.addEventListener('pointerdown', e => e.stopPropagation());
   button.addEventListener('click', () => {
-    if (!state || intro.active || conversation.open) return;
+    if (!state || intro.active) return;
     if (state.phase === 'playing') togglePause(state);
     if (state.phase !== 'paused') return;
     input.clear();
@@ -474,7 +422,7 @@ export function heroRewardLines(): string[] {
   return lastHeroAward ? heroAwardLines(lastHeroAward) : [];
 }
 function awardHero(events: GameEvent[]): void {
-  if (!state || daily) return;
+  if (!state) return;
   const done = events.find((e) => e.type === 'levelComplete');
   if (!done && !events.some((e) => e.type === 'victory')) return;
   const stars = done && done.type === 'levelComplete' ? done.stars : 1;
@@ -494,53 +442,9 @@ function dispatch(events: GameEvent[]): void {
     rewardToast(`${synergy.name}: ${synergy.description}`);
   }
   if (state) for (const e of events) if (e.type === 'chestOpened') {
-    const loot = daily ? 'Elite chest' : collectItem(state,'chest');
+    const loot = collectItem(state,'chest');
     if (e.reward === 'upgrade') $('loot').textContent = loot;
     else showBanner(loot+' · Health restored');
-  }
-  if (state) for (const e of events) if (e.type === 'waypoint') {
-    const id = state.heroId;
-    const before = heroProgress[id];
-    heroProgress = awardWaypoint(heroProgress, id);
-    saveHeroProgress();
-    const gain = heroProgress[id].xp - before.xp;
-    routeXp += gain;
-    const rank = heroLevel(heroProgress[id]);
-    const promotion = rank > heroLevel(before) ? ' · Rank ' + rank + ' · +1 talent point' : '';
-    const next = state.story ? nextSite(state.story) : route(state.levelId)[e.index]!;
-    const reward = gain ? '+' + gain + ' hero XP' : 'Max hero rank';
-    const effect = state.chapterId!=='meadow' ? '' : state.story?.zone === 'bridge' ? 'Sluice opened · ' :
-      state.story?.zone === 'crypt' && next.kind === 'gate' ? 'Traps disarmed · ' : '';
-    const message = effect + reward + promotion + ' · Next: ' + next.name;
-    if (state.phase === 'levelUp') waypointChoice = message;
-    else showBanner(message);
-  }
-  if (state?.story) for (const e of events) {
-    lastStoryEvent = storyEvent(state.levelId, state.story, e) ?? lastStoryEvent;
-    if (e.type === 'purchase' && !inventory.owned.includes(e.item.id)) {
-      inventory = {...inventory,owned:[...inventory.owned,e.item.id]};
-      found.push(e.item.name);
-      saveInventory();
-      if(inventory.owned.length===1) guide(e.item.id);
-    }
-    if (e.type === 'bossSpawn' || (e.type === 'dialogue' && state.story.guard!==undefined && state.story.zone === 'bridge' && (e.text.startsWith('The Toll Keeper') || e.text.startsWith('The guardian bars')))) {
-      arrival.show(state,true,reducedMotion.matches);
-      continue;
-    }
-    if (e.type === 'dialogue') {
-      if (e.speaker) speak(e.speaker,e.text);
-      else showBanner(e.text,2600);
-    }
-    if (e.type === 'passage') {
-      const {level, xp} = state.player;
-      attack.clear();
-      const saved = savePassage(state, {level, xp, skills: state.story.skills,
-        tempered:state.story.tempered, charm:state.story.charm});
-      renderer.reset(state);
-      arrival.show(state,false,reducedMotion.matches);
-      showBanner(area(state.story.zone,state.levelId).name + (saved ? ' · Checkpoint saved' : ''));
-    }
-    if (e.type === 'levelComplete') savePassage(state, null);
   }
   awardHero(events);
   for (const e of events) if (e.type === 'levelComplete') completion = e;
@@ -554,8 +458,6 @@ const runStats = new RunStats();
 
 /** Выбор улучшения открыт сундуком, а не новым уровнем: так и подписываем экран. */
 let chestChoice = false;
-let waypointChoice = '';
-let routeXp = 0;
 
 const SWARM_SIDE: Record<string, string> = { left: 'from the left', right: 'from the right', top: 'from above', bottom: 'from below' };
 
@@ -572,13 +474,11 @@ function announce(events: GameEvent[]): void {
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let state: GameState | null = null;
-let daily: ReturnType<typeof dailyChallenge> | undefined;
-let dailyElapsed = 0;
 let size = { w: 800, h: 500 };
 
 function resizeGame() {
   size = renderer.resize(view.clientWidth, view.clientHeight);
-  if (state && !daily) state.view = size;
+  if (state) state.view = size;
 }
 const resizeObserver = new ResizeObserver(resizeGame);
 resizeObserver.observe(view);
@@ -630,33 +530,6 @@ function renderChoices<T extends string>(
 const tallMap = matchMedia('(max-width: 600px)');
 tallMap.addEventListener('change', () => renderCampaign());
 
-const playMode = $('playMode') as HTMLSelectElement;
-try {
-  const saved = localStorage.getItem('nightMeadow.mode');
-  if (saved === 'classic' || saved === 'adventure') playMode.value = saved;
-} catch { /* Хранилище недоступно. */ }
-function savePlayMode() {
-  try { localStorage.setItem('nightMeadow.mode', playMode.value); } catch { /* Только на эту сессию. */ }
-}
-playMode.addEventListener('change', () => {
-  savePlayMode();
-  renderCampaign();
-  updateShop();
-});
-
-const { passage, savePassage, latestPassage } = storyProgress(() => localStorage);
-let lastStoryEvent = '';
-$('continueStory').onclick = () => {
-  const saved = latestPassage(levels);
-  if (!saved) return renderCampaign();
-  selectedLevel = saved.levelId;
-  playMode.value = 'story';
-  savePlayMode();
-  chooseHero(saved.heroId);
-  startSelectedLevel();
-  intro.skip();
-};
-
 function renderCampaign(animation: JourneyPlan | null = null): void {
   selectedLevel = selectNode(levels, selectedLevel);
   const heroId = heroForLevel(selectedLevel);
@@ -671,24 +544,8 @@ function renderCampaign(animation: JourneyPlan | null = null): void {
     },
   });
   const card = levelCard(levels, selectedLevel);
-  const pair = journey(selectedLevel);
-  const story = playMode.value === 'story' && pair;
-  $('attackHint').textContent = story ? (matchMedia('(pointer: coarse)').matches ?
-    'Tap Auto to fire at nearby enemies or drag Attack to aim.' : 'Click to aim and fire. R toggles Auto. Cast spells with 1–4.') : 'Your hero attacks automatically.';
-  $('combatKeys').textContent = story ? 'R auto fire · Hold click to aim · F target nearest · E interact · Space dash · 1–4 spells · Q ultimate' : 'Spells automatically seek enemies.';
-  const resume = story && passage(selectedLevel, heroId);
-  const latest = latestPassage(levels);
-  $('continueStory').hidden = !latest;
-  $('continueSummary').textContent = latest?.summary ?? '';
-  $('restartStory').hidden = !resume;
-  playMode.options[0]!.textContent = pair ? 'Story' : 'Story · Adventure';
-  if (story) {
-    card.goal = (resume ? 'Resume in ' + area(story[1],selectedLevel).name : area(story[0],selectedLevel).name + ' → ' + area(story[1],selectedLevel).name)
-      + ' · ' + sentinel(selectedLevel).name;
-    if (resume) card.playLabel = 'Resume';
-  } else if (playMode.value !== 'classic') {
-    card.goal = route(selectedLevel).length + ' sites · Defeat ' + sentinel(selectedLevel).name;
-  }
+  $('attackHint').textContent = 'Auto attack. Tap a spell to spend mana.';
+  $('combatKeys').textContent = 'Auto attack / 1-4 spells / Q ultimate';
   renderLevelCard($('levelCard'), card);
   $('startB').textContent = card.playLabel;
   const total = starTotal(levels);
@@ -709,92 +566,52 @@ mountTalents(() => meta, (next) => { meta = next; saveMeta(); updateShop(); });
 function showOverlay(which: keyof typeof overlays | null): void {
   if (which) {
     if (which === 'pause') input.clear();
-    ultimate.hide();
-    arrival.clear();
     spellbar.hide();
     requested = undefined;
-    attack.show(false);
-    autoButton.hidden = true;
-    action.hidden = dodge.hidden = true;
-    interact = dash = false;
   }
   for (const [name, el] of Object.entries(overlays)) el.classList.toggle('on', name === which);
 }
 
-$('restartStory').onclick = () => startRun(selectedLevel, true);
-function startDaily(): void {
-  startRun('meadow-1', false, dailyChallenge(new Date()));
-}
-
-function retryRun(): void {
-  if (daily) startDaily();
-  else startRun(runLevel);
-}
+function retryRun(): void { startRun(runLevel); }
 
 /** Создаём забег сразу, а симуляцию запускаем после заставки. */
-function startRun(levelId: LevelId = selectedLevel, fresh = false, challenge?: typeof daily): void {
-  daily = challenge;
-  dailyElapsed = 0;
-  $('goldChip').hidden = $('bestChip').hidden = !!daily;
+function startRun(levelId: LevelId = selectedLevel): void {
   runLevel = levelId;
-  if (!daily) selectedLevel = levelId;
-  const heroId = daily ? 'mage' : heroForLevel(levelId);
+  selectedLevel = levelId;
+  const heroId = heroForLevel(levelId);
   lastPhase = null;
   shownChoices = null;
   completion = null;
   found.length = 0;
   salvage = 0;
   chestChoice = false;
-  waypointChoice = '';
-  routeXp = 0;
-  const story = !daily && playMode.value === 'story' && !!journey(levelId);
-  state = daily
-    ? createDailyGame(daily.seed, dailyGhostLog(daily.date))
-    : createGame({ story, checkpoint: story && !fresh ? passage(levelId, heroId) : undefined,
-      adventure: !story && playMode.value !== 'classic', view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
-  beginAchievements(state, !!daily);
-  arrival.clear();
-  if (!daily) {
-    applyForge(state);
-    applyRunes(state);
-    beginLegacy(state,clearedCampaign());
-  } else {
-    $('combatKeys').textContent = 'Spells automatically seek enemies.';
-  }
-  if (fresh) savePassage(state, null);
+  state = createGame({ classicMagic: true, view: size, meta, heroProgress, levelId, heroId, campaign, inventory });
+  enableDawnRun(state);
+  beginAchievements(state, false);
+  applyForge(state);
+  applyRunes(state);
+  beginLegacy(state, clearedCampaign());
   renderer.reset(state);
   runStats.reset();
   hideBanner();
   lastLevel = 1;
-  const view = introFor(levelId, daily ? null : lastChapter, heroId, state.heroRank);
-  prepareEndlessUi(state, !daily && playMode.value === 'classic', view);
-  if (daily) {
-    view.chapterTitle = 'Daily Challenge';
-    view.stage = daily.date;
-  }
-  if (state.story) {
-    view.stage = area(state.story.zone,state.levelId).name;
-    lastStoryEvent = 'Reached ' + view.stage;
-    view.description = storyBrief(levelId,state.story.zone);
-    view.goal = (matchMedia('(pointer: coarse)').matches ? 'Hold Attack or drag to aim' : 'Click to fire · F targets nearest · E to interact') + ' · ' + verbs[nextSite(state.story).kind] + ' ' + nextSite(state.story).name;
-  }
-  if (state.adventure) view.goal = 'Follow the trail to ' + route(levelId)[0]!.name + ' · Earn skills and hero XP';
-  if (!daily) lastChapter = view.chapterId;
+  const view = introFor(levelId, lastChapter, heroId, state.heroRank);
+  const dawn = classicDawnGoal(levelId);
+  if (dawn) view.goal = goalLabel(dawn);
+  lastChapter = view.chapterId;
   showOverlay('intro');
   updateHud(state);
   intro.show(view, () => {
     showOverlay(null);
     last = performance.now();
-    if (challenge) showBanner('Daily Challenge · ' + challenge.date);
-    else if (state?.story) showBanner(storyBrief(levelId,state.story.zone),4500);
-    else showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
+    showBanner(getLevel(levelId).name + ' · ' + HEROES.find(h => h.id === heroId)!.name);
   });
 }
 
 function returnToMenu(): void {
   intro.cancel();
   state = null;
-  daily = undefined;
+
   $('goldChip').hidden = $('bestChip').hidden = false;
   lastPhase = null;
   showOverlay('start');
@@ -947,25 +764,12 @@ function renderSummary(box: HTMLElement, s: GameState, gold?: number): void {
   box.replaceChildren(top);
   if (kinds.length) box.append(el('div', 'sec', 'Defeated'), kills);
   if (taken.length) box.append(el('div', 'sec', 'Upgrades'), ups);
-  if (routeXp) box.append(el('div', 'loot-line', 'Sites secured · +' + routeXp + ' hero XP saved'));
   if (found.length) box.append(el('div','sec','New equipment · Camp'),el('div','loot-line',found.join(' · ')));
   if (salvage) box.append(el('div','loot-line',`Duplicate gear · +${salvage} gold`));
 }
 
 function finishRun(s: GameState): void {
-  showDeathRecap(s, { daily: !!daily, checkpoint: s.story && passage(runLevel, heroForLevel(runLevel)) });
-  if (finishEndlessUi(s, renderSummary)) return;
-  if (daily) {
-    const result = recordDailyBest(daily.date, { time: s.time, kills: s.kills },
-      s.recording && encodeReplay(s.recording));
-    const label = daily.date === dailyChallenge(new Date()).date ? "Today's best" : 'Daily best';
-    $('deadTitle').textContent = 'Daily Challenge';
-    $('deadTagline').textContent = daily.date;
-    $('sum').textContent = `${label}: ${fmt(result.time)} · ${result.kills} kills`;
-    renderSummary($('sumD'), s);
-    document.getElementById('lootGuide')?.remove();
-    return;
-  }
+  showDeathRecap(s, { daily: false, checkpoint: undefined });
   $('deadTitle').textContent = 'The night won';
   $('deadTagline').textContent = 'Darkness closed over the meadow.';
   if (s.time > best) {
@@ -993,14 +797,6 @@ function finishRun(s: GameState): void {
   $('wonSum').textContent = lastResult
     ? `You stood your ground for ${fmt(s.time)}. Campaign stars: \u2605 ${lastResult.totalStars} / ${lastResult.maxStars}.`
     : '';
-  if (s.story) {
-    $('sum').textContent = 'Fell in ' + area(s.story.zone,s.levelId).name + ' · ' + fmt(s.time);
-    $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · Passage secured';
-  }
-  if (s.adventure) {
-    $('sum').textContent = 'Reached ' + route(s.levelId)[s.adventure.index]!.name + ' · ' + fmt(s.time);
-    $('wonSum').textContent = sentinel(s.levelId).name + ' defeated · ' + fmt(s.time) + ' · All sites secured';
-  }
   renderCampaign();
   renderSummary($(s.phase === 'won' ? 'sumW' : 'sumD'), s, gold);
   document.getElementById('lootGuide')?.remove();
@@ -1030,7 +826,7 @@ let lastLevel = 1;
 
 function updateHud(s: GameState): void {
   const wave = wavePace(s.time);
-  waveStatus.hidden = !!s.story || s.phase !== 'playing' || wave.phase === 'normal';
+  waveStatus.hidden = s.phase !== 'playing' || wave.phase === 'normal';
   if (!waveStatus.hidden) {
     const label = wave.phase === 'warning' ? 'Rush in' : wave.phase === 'rush' ? 'Enemy rush' : 'Regroup';
     const text = `${label} ${wave.seconds}s`;
@@ -1052,20 +848,14 @@ function updateHud(s: GameState): void {
   }
   lastLevel = p.level;
   $('hpT').textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
-  if (!daily) $('gd').textContent = String(goldForRun(s) + salvage);
+  $('gd').textContent = String(goldForRun(s) + salvage);
   $('hpB').style.width = `${(100 * p.hp) / p.maxHp}%`;
   document.querySelector('.hud')?.classList.toggle('low', p.hp > 0 && p.hp / p.maxHp <= 0.3);
   $('xpB').style.width = `${(100 * p.xp) / p.xpToNext}%`;
   $('lv').textContent = String(p.level);
   $('tm').textContent = fmt(s.time);
   $('kl').textContent = String(s.kills);
-  const goal = s.story ? {
-    text: area(s.story.zone,s.levelId).name,
-    fraction: s.objective.current / s.objective.target,
-  } : s.adventure ? {
-    text: 'Site ' + (s.adventure.index + 1) + '/' + s.objective.target,
-    fraction: s.objective.current / s.objective.target,
-  } : objectiveHud(s.objective, getLevel(s.levelId).goal, s.time);
+  const goal = objectiveHud(s.objective, classicDawnGoal(s.levelId) ?? getLevel(s.levelId).goal, s.time);
   $('objT').textContent = goal.text;
   $('objB').style.width = `${100 * goal.fraction}%`;
   $('bt').textContent = fmt(best);
@@ -1081,21 +871,14 @@ function syncOverlay(s: GameState): void {
   lastPhase = s.phase;
   if (s.phase === 'levelUp') {
     shownChoices = s.upgradeChoices;
-    $('lvlT').textContent = waypointChoice ? 'Site secured' : chestChoice ? 'The chest creaks open' : 'You grow stronger';
-    if (waypointChoice) $('loot').textContent = waypointChoice;
-    $('loot').hidden = !chestChoice && !waypointChoice;
-    waypointChoice = '';
+    $('lvlT').textContent = chestChoice ? 'The chest creaks open' : 'You grow stronger';
+    $('loot').hidden = !chestChoice;
     chestChoice = false;
     renderUpgradeCards(s);
     showOverlay('levelUp');
   } else if (s.phase === 'dead') { finishRun(s); showOverlay('dead'); }
-  else if (s.phase === 'won') { finishRun(s); showOverlay(daily ? 'dead' : 'won'); }
+  else if (s.phase === 'won') { finishRun(s); showOverlay('won'); }
   else if (s.phase === 'paused') {
-    $('pauseStory').hidden = !s.story;
-    if (s.story) {
-      $('pauseEvent').textContent = lastStoryEvent;
-      $('pauseGoal').textContent = 'Next · ' + storyGoal(s.levelId, s.story);
-    }
     showOverlay('pause');
   }
   else showOverlay(null);
@@ -1104,15 +887,14 @@ function syncOverlay(s: GameState): void {
 let last = performance.now();
 
 function advanceRun(current: GameState, dt: number): void {
-  const fire = current.story && attack.read((x,y,drag)=>renderer.aim(current,x,y,drag));
   const slot = requested;
   const advancing = current.phase === 'playing';
   const events = step(current, {
     ...input.read((x, y) => renderer === scene ? scene.movementDirection(x, y) : renderer.aim(current, x, y, false)),
-    attack:fire, autoFire:automatic, spell:slot, ultimate:slot === 4 || ultimate.consume(), interact, dash,
+    spell:slot, ultimate:slot === 4,
   }, dt);
-  const resources = !daily && advancing && events.length ? gather(current,events) : undefined;
-  const progress = !daily && advancing ? trackLegacy(current,events,dt) : undefined;
+  const resources = advancing && events.length ? gather(current,events) : undefined;
+  const progress = advancing ? trackLegacy(current,events,dt) : undefined;
   dispatch(events);
   if (progress || resources) rewardToast([progress,resources].filter(Boolean).join(' · '));
   if (slot !== undefined && slot < 4 && current.magic && current.phase === 'playing'
@@ -1122,38 +904,25 @@ function advanceRun(current: GameState, dt: number): void {
     showBanner(message,1100);
   }
   requested = undefined;
-  interact = dash = false;
   if (current.phase === 'playing' && current.fireTimer === current.stats.cooldown) sound.playerShot();
 }
 
 function frame(now: number): void {
   const elapsed = (now - last) / 1000;
   if (state?.phase === 'playing' && !intro.active && isCoarse && renderer === scene) scene.adapt(elapsed);
-  const dt = Math.min(0.05, elapsed) * arrival.speed(now);
+  const dt = Math.min(0.05, elapsed);
   last = now;
   input.pollGamepad();
   if (state) {
     // Пока идёт заставка, поле видно, но время уровня стоит.
-    if (!intro.active && !conversation.open) {
-      if (daily) {
-        dailyElapsed += dt;
-        while (state.phase === 'playing' && dailyElapsed >= DAILY_STEP) {
-          dailyElapsed -= DAILY_STEP;
-          advanceRun(state, DAILY_STEP);
-        }
-        if (state.phase !== 'playing') dailyElapsed = 0;
-      } else {
-        advanceRun(state, dt);
-      }
+    if (!intro.active) {
+      advanceRun(state, dt);
       syncOverlay(state);
     }
-    if (!conversation.open) renderer.updateEffects(dt);
+    renderer.updateEffects(dt);
     renderer.draw(state, input.joystick, input.displayRadius);
     updateHud(state);
-    const playing = state.phase === 'playing' && !intro.active && !conversation.open;
-    autoButton.hidden = !state.story || !playing;
-    if (playing && !state.magic) ultimate.update(state);
-    else ultimate.hide();
+    const playing = state.phase === 'playing' && !intro.active;
     const magic = state.magic;
     if (playing && magic) {
       spellbar.update({
@@ -1164,25 +933,14 @@ function frame(now: number): void {
         })),
       });
     } else spellbar.hide();
-    attack.show(!!state.story && playing,
-      1-Math.min(1,state.fireTimer/state.stats.cooldown));
-    if (state.story && playing) {
-      const site = nearby(state,state.story);
-      const prompt = site ? verbs[site.kind] + ' ' + site.name : hamletAction(state);
-      action.hidden = !prompt;
-      if (prompt && action.textContent !== prompt) action.textContent = prompt;
-      dodge.hidden = false;
-      dodge.disabled = state.story.cooldown > 0;
-      dodge.textContent = dodge.disabled ? state.story.cooldown.toFixed(1) : 'Dash';
-    } else action.hidden = dodge.hidden = true;
   }
   // Пауза и выбор улучшения не прерывают музыку: она играет тише и продолжается.
-  const hold = !document.hidden && (conversation.open || state?.phase === 'levelUp' || state?.phase === 'paused');
+  const hold = !document.hidden && (state?.phase === 'levelUp' || state?.phase === 'paused');
   sound.setTension(state?.phase === 'playing' && !document.hidden
     ? {
       hpFraction: state.player.hp / state.player.maxHp,
       danger: nearbyDanger(state.player, state.enemies,
-        !!state.swarm.pending || (!state.story && wavePace(state.time).phase === 'rush')),
+        !!state.swarm.pending || (wavePace(state.time).phase === 'rush')),
     } : null,
     hold, state ? musicCue(state) : undefined);
   requestAnimationFrame(frame);
@@ -1201,13 +959,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 addEventListener('keydown', (e) => {
-  if (conversation.open) {
-    if (['KeyE','Enter','Space','Escape'].includes(e.code)) {
-      e.preventDefault();
-      if (!e.repeat) resumeStory();
-    }
-    return;
-  }
   if (settings.open || camp.open || cinema.open) return;
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (intro.active) {
@@ -1221,25 +972,16 @@ addEventListener('keydown', (e) => {
     if ((e.target as Element | null)?.closest?.('button,select')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
-      if (state?.phase === 'won' && !daily) goNext();
+      if (state?.phase === 'won') goNext();
       else if (state) retryRun();
       else startRun(selectedLevel);
     }
     return;
   }
-  if (state.story && state.phase === 'playing' && (e.code === 'KeyE' || e.code === 'Space')) {
-    e.preventDefault();
-    if (!e.repeat) {
-      if (e.code === 'KeyE') interact = true;
-      else dash = true;
-    }
-  }
   if (state.phase === 'playing' && !intro.active && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (state.story && e.code==='KeyR') autoButton.click();
     if (state.magic && /^Digit[1-4]$/.test(e.code)) requested = Number(e.code.slice(5))-1;
     if (e.code === 'KeyQ') {
       if (state.magic) requested = 4;
-      else ultimate.request();
     }
   }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause(state);
@@ -1257,11 +999,6 @@ function startSelectedLevel() {
   startRun(selectedLevel);
 }
 $('startB').addEventListener('click', startSelectedLevel);
-$('dailyB').addEventListener('click', () => {
-  if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
-  startDaily();
-});
-mountGhostToggle($('dailyB'));
 $('againB').addEventListener('click', retryRun);
 $('againWonB').addEventListener('click', () => startRun(runLevel));
 $('nextB').addEventListener('click', goNext);

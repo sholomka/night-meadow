@@ -27,7 +27,7 @@ try {
   }
   spawnEnemy(s,'boss',{x:120,y:-82});
   const sizes=[];
-  for(const quality of ['3d-lite','3d','3d-high','3d-lite']){
+  for(const quality of ['3d-lite','3d','3d-high','3d-ultra','3d-lite']){
     calls.clear();
     scene.quality=quality;
     s.view=scene.resize(390,420);
@@ -41,8 +41,8 @@ try {
     const pixel=new Uint8Array(4);
     gl.readPixels(world.width>>1,world.height>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
     if(gl.getError()!==gl.NO_ERROR || pixel[3]!==255) throw Error('Crowd frame failed');
-    // У скелетных моделей только в High есть отдельный проход для отражения в воде.
-    if(!calls.has(null) || calls.size!==(quality==='3d-high'?3:2))
+    // У скелетных моделей только в High / Ultra есть отдельный проход для отражения в воде.
+    if(!calls.has(null) || calls.size!==(quality==='3d-high'||quality==='3d-ultra'?3:2))
       throw Error('Unexpected crowd passes in '+quality);
     for(const draws of calls.values()){
       const count=draws.reduce((sum,n)=>sum+n,0);
