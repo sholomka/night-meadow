@@ -73,6 +73,7 @@ import {
   MAP_SEEN_KEY, journeyPlan, parseJourneySeen, seenFor, serializeJourneySeen, type JourneyPlan,
 } from './ui/map-journey';
 import { introFor, LevelIntro } from './ui/level-intro';
+import { browserFullscreenAvailable } from './ui/fullscreen';
 import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
@@ -1251,7 +1252,7 @@ $('pauseO').addEventListener('click', e => {
   if (state?.phase === 'paused' && !settings.open) togglePause(state);
 });
 function startSelectedLevel() {
-  // На телефоне «Начать» сразу открывает полный экран (нужен жест пользователя).
+  // В мобильном браузере полный экран можно открыть по жесту пользователя.
   if (isCoarse && canFullscreen && !document.fullscreenElement) toggleFullscreen();
   startRun(selectedLevel);
 }
@@ -1269,16 +1270,15 @@ $('menuWonB').addEventListener('click', returnToMenu);
 $('endMapB').addEventListener('click', returnToMenu);
 soundBtn.addEventListener('click', () => { toggleSound(); soundBtn.blur(); });
 soundTouch.addEventListener('click', () => { toggleSound(); soundTouch.blur(); });
-// Полный экран: Android и планшеты — через Fullscreen API; iPhone его не даёт, там работает установка на экран «Домой».
 const fsButton = $<HTMLButtonElement>('fsB');
 const isCoarse = matchMedia('(pointer: coarse)').matches;
-const canFullscreen = document.fullscreenEnabled === true;
+const canFullscreen = browserFullscreenAvailable(nativeIOS, document.fullscreenEnabled);
 fsButton.hidden = !canFullscreen;
 function toggleFullscreen(): void {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
-fsButton.addEventListener('click', toggleFullscreen);
+if (canFullscreen) fsButton.addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => {
   sound.recover();
   fsButton.textContent = document.fullscreenElement ? '\u2715' : '\u26F6';
