@@ -42,6 +42,7 @@ export { timeToDawn } from './systems/dawn';
 const STARTING_WEAPON = { mage: null, warden: 'orbit', seer: 'lightning', knight: null, sovereign: 'lightning' } as const;
 
 export interface CreateGameOptions {
+  classicMagic?: boolean;
   adventure?: boolean;
   story?: boolean;
   checkpoint?: Checkpoint;
@@ -122,6 +123,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     startStory(state, options.checkpoint);
     initMagic(state);
   } else {
+    if (options.classicMagic && !state.adventure) initMagic(state);
     // Погода живёт только в свободных забегах: сюжет не должен получать сюрпризов.
     state.weather = createWeather(state.rng.fork());
   }

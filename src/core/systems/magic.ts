@@ -38,8 +38,8 @@ function direction(s:GameState, aim?:Vec) {
   return angle;
 }
 
-function rayLength(area:ReturnType<typeof terrain>, p:Vec, end:(d:number)=>Vec, range:number) {
-  if (clearPath(area,p,end(range))) return range;
+function rayLength(area:ReturnType<typeof terrain> | undefined, p:Vec, end:(d:number)=>Vec, range:number) {
+  if (!area || clearPath(area,p,end(range))) return range;
   let lo = 0, hi = range;
   while (hi-lo > .5) {
     const mid = (lo+hi)/2;
@@ -51,7 +51,7 @@ function rayLength(area:ReturnType<typeof terrain>, p:Vec, end:(d:number)=>Vec, 
 
 export function updateMagic(s:GameState, input:Input, dt:number, events:GameEvent[]) {
   const m = s.magic, q = s.story, p = s.player, slot = input.spell;
-  if (!m || !q) return;
+  if (!m) return;
   m.mana = Math.min(m.maxMana, m.mana + dt * MAGIC.regen);
   m.cooldowns.forEach((v,i) => m.cooldowns[i] = Math.max(0, v - dt));
   if (slot === undefined || !Number.isInteger(slot) || m.cooldowns[slot] !== 0) return;
@@ -60,8 +60,9 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
   const cost = spellCost(m,slot,s.heroId);
   if (m.mana < cost) return;
   const potency = m.power?.[slot] ?? 1;
-  const area = terrain(q), points:Vec[] = [];
-  const aim = typeof input.attack === 'object' ? input.attack : q.aim;
+  const area = q && terrain(q), points:Vec[] = [];
+  const reachable = (from:Vec, to:Vec) => !area || clearPath(area,from,to);
+  const aim = q && (typeof input.attack === 'object' ? input.attack : q.aim);
   let origin:Vec = p;
   const hit = (e:Enemy, power:number, element:'FIRE'|'ICE'|'BOLT') => {
     const factor = resistance(e) === element ? CLASS_MAGIC.resisted : 1;
@@ -89,7 +90,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
       for (const e of s.enemies) {
         const x = e.x-p.x, y = e.y-p.y, d = x*dx+y*dy;
         if (e.dead || struck.has(e) || d < 0 || d > length ||
-            Math.abs(x*dy-y*dx) > shot.radius+enemyRadius(e) || !clearPath(area,p,e)) continue;
+            Math.abs(x*dy-y*dx) > shot.radius+enemyRadius(e) || !reachable(p,e)) continue;
         if ('single' in shot) {
           first = e;
           length = d;
@@ -114,7 +115,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
         for (const e of s.enemies) {
           const x = e.x-p.x, y = e.y-p.y, d = x*dx+y*dy;
           if (!e.dead && d >= 0 && d < range && Math.abs(x*dy-y*dx) <= enemyRadius(e)
-              && clearPath(area,p,e)) range = d;
+              && reachable(p,e)) range = d;
         }
         const end = (d:number) => ({x:p.x+d*dx,y:p.y+d*dy});
         origin = end(rayLength(area,p,end,range));
@@ -122,7 +123,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
     }
     for (const e of s.enemies) {
       const x = e.x-origin.x, y = e.y-origin.y, d = Math.hypot(x,y);
-      if (e.dead || d > frost.radius || !clearPath(area,origin,e)) continue;
+      if (e.dead || d > frost.radius || !reachable(origin,e)) continue;
       if ('minCos' in frost && axis && x*axis.x+y*axis.y < d*frost.minCos) continue;
       e.frostTime = Math.max(e.frostTime ?? 0, frost.slow);
       hit(e,frost.power,'ICE');
@@ -137,7 +138,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
         if (e.dead || struck.has(e) || (!points.length && !isOnScreen(s,e))) continue;
         if (!points.length && aim && (e.x-p.x)*aim.x+(e.y-p.y)*aim.y < 0) continue;
         const d = Math.hypot(e.x-from.x,e.y-from.y);
-        if (d <= distance && clearPath(area,from,e)) { best = e; distance = d; }
+        if (d <= distance && reachable(from,e)) { best = e; distance = d; }
       }
       if (!best) break;
       struck.add(best);
@@ -155,7 +156,7 @@ export function updateMagic(s:GameState, input:Input, dt:number, events:GameEven
     }
     if ('slow' in ward) {
       for (const e of s.enemies) {
-        if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=ward.radius && clearPath(area,p,e))
+        if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=ward.radius && reachable(p,e))
           e.frostTime = Math.max(e.frostTime ?? 0, ward.slow);
       }
     }
