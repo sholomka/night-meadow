@@ -93,7 +93,7 @@ try {
     });
     button('#shareWon').click();
     await frame();
-    check(shared[0]?.url === 'https://apps.apple.com/app/night-meadow/id6849500361'
+    check(shared[0]?.url === 'https://apps.apple.com/app/apple-store/id6849500361?pt=130025510&ct=nm_share&mt=8'
       && !!shared[0].text?.includes('10:00') && $('#wonO .share-options').hidden, 'Share link and cancellation');
     const card = shared[0]!.files![0]!;
     const bitmap = await createImageBitmap(card);

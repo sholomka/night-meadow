@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { resultPng, resultText, type RunCard } from './result-card';
 
-export const appLink = 'https://apps.apple.com/app/night-meadow/id6849500361';
+export const appLink = 'https://apps.apple.com/app/apple-store/id6849500361?pt=130025510&ct=nm_share&mt=8';
 const ios = registerPlugin<{
   share(data: { png: string; text: string; url: string }): Promise<void>;
   review(): Promise<void>;
