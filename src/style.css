@@ -203,6 +203,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #graphics { min-height: 44px; padding: 6px 10px; font: inherit; background: #141824; color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; }
 
 .menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.share-options:not([hidden]) { display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:center; }
+.share-options a { color:#ffdb91; padding:12px; }
+.share-options textarea { user-select:text; -webkit-user-select:text; font-size:16px; width:min(80vw, 360px); height:100px; }
 .settings .snd { white-space: normal; }
 .privacy-link { display: grid; place-items: center; min-height: 44px; color: var(--ink); }
 .settings.privacy-reader[open] {

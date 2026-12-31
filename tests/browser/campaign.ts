@@ -83,6 +83,28 @@ try {
     game.time = RUN_LENGTH;
     check(await until(() => isOn('#wonO'), 1500), 'Рассвет открывает экран победы');
     check(!document.getElementById('continueNightB'), 'Unexpected Endless action');
+    const shared: ShareData[] = [];
+    Object.defineProperties(navigator, {
+      canShare: { value: () => true, configurable: true },
+      share: { value: async (data: ShareData) => {
+        shared.push(data);
+        throw new DOMException('Cancelled', 'AbortError');
+      } },
+    });
+    button('#shareWon').click();
+    await frame();
+    check(shared[0]?.url === 'https://apps.apple.com/app/night-meadow/id6849500361'
+      && !!shared[0].text?.includes('10:00') && $('#wonO .share-options').hidden, 'Share link and cancellation');
+    const card = shared[0]!.files![0]!;
+    const bitmap = await createImageBitmap(card);
+    check(card.type === 'image/png' && bitmap.width === 1080 && bitmap.height === 1080, 'Result PNG');
+    bitmap.close();
+    Object.defineProperty(navigator, 'canShare', { value: () => false });
+    button('#shareWon').click();
+    check($<HTMLAnchorElement>('#wonO a[download]').href.startsWith('data:image/png;base64,'), 'Save PNG fallback');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    button('#wonO .share-options button').click();
+    check($<HTMLTextAreaElement>('#wonO textarea').value.includes(shared[0]!.url!), 'Manual copy fallback');
     button('#againWonB').click();
     check(!!game.magic && !game.story && !game.adventure && game.time === 0, 'Replay lost Classic magic');
     await reportBrowserResult();

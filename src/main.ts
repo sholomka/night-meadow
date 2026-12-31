@@ -65,6 +65,7 @@ import {
 import { introFor, LevelIntro } from './ui/level-intro';
 import { browserFullscreenAvailable } from './ui/fullscreen';
 import { levelResult, nextLabel, outcomeStars, type LevelResult } from './ui/level-result';
+import { bindShare, cancelReview, eligibleForReview, scheduleReview } from './ui/result-actions';
 import { objectiveHud } from './ui/level-hud';
 import { levelPlace } from './ui/level-text';
 import { classicDawnGoal, enableDawnRun } from './core/systems/endless';
@@ -588,6 +589,7 @@ renderCampaign(takeJourney());
 updateShop();
 
 function showOverlay(which: keyof typeof overlays | null): void {
+  if (which !== 'won') cancelReview();
   if (which) {
     if (which === 'pause') input.clear();
     spellbar.hide();
@@ -838,7 +840,12 @@ function finishRun(s: GameState): void {
     selectedLevel = lastResult.next ?? s.levelId;
     const loot = collectItem(s,s.objective.type === 'boss' ? 'boss' : 'clear');
     renderLevelResult(lastResult,loot);
+    if (eligibleForReview(lastResult.previousBest, Object.keys(levels.stars).length)) scheduleReview();
   }
+  bindShare($(lastResult ? 'shareWon' : 'shareDead') as HTMLButtonElement, {
+    level: getLevel(s.levelId).name, hero: HEROES.find(h => h.id === s.heroId)!.name,
+    time: fmt(s.time), kills: s.kills, stars: lastResult?.stars ?? 0,
+  });
   meta = { ...meta, gold: meta.gold + gold };
   saveMeta();
   updateShop();
@@ -1019,7 +1026,7 @@ addEventListener('keydown', (e) => {
   if (overlays.end.classList.contains('on')) return;
   if (!state || state.phase === 'dead' || state.phase === 'won') {
     // Кнопки выбора главы и героя нажимаются сами: Enter и пробел не должны запускать забег.
-    if ((e.target as Element | null)?.closest?.('button,select')) return;
+    if ((e.target as Element | null)?.closest?.('button,select,a,textarea')) return;
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
       if (state?.phase === 'won') goNext();
