@@ -35,7 +35,7 @@ final class GameBridgeController: CAPBridgeViewController {
 final class RunResultPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "RunResultPlugin"
     let jsName = "RunResult"
-    let pluginMethods = [
+    let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise)
     ]
